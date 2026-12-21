@@ -10,7 +10,7 @@
 
 - 在根目錄執行 `python3 -B -W error -m unittest discover -v`，25 項皆通過。舊範例 `python3 -B -W error ADEngine/ADEngine.py` 退出 0。詳見[進度與限制](DEVELOPMENT_STATUS.md)。
 - 開新 Cloud 任務請選 `work`。用 `git log -1 -- docs/DEVELOPMENT_HANDOFF.md` 查交接版本，按 [AGENTS.md](../AGENTS.md) 核對本機及遠端。保留 `main`。
-- [參考用資料夾](../參考用/)的總索引及七份主題說明已納入版控。接手時先查看各主題下新增的檔案。這次只收錄說明，尚未取得一維模擬器、尺度化與電路建模的參考原件。引用前核對來源、授權、單位及適用條件。
+- 接手時查看[參考用資料夾](../參考用/)下各主題的新增檔案，也要查看 [other](../參考用/other/) 中跨主題或難以分類的整套程式與文件。目前僅有分類說明，引用新增資料前請核對來源、授權、單位及適用條件。
 - 獨立審查後已修正次正規數斜率的捨入順序，並封住透過 size 建立矩陣、透過可變 mode 改變求解器設定的路徑。極小斜率在乘導數種子前仍可能下溢，重現案例見[尚未處理](DEVELOPMENT_STATUS.md#尚未處理)。
 
 ## 接下來
