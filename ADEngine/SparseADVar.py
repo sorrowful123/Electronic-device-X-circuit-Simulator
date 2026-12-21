@@ -186,6 +186,16 @@ def aux2(x):
     return _unary(x, _numerics.aux2(x.val))
 
 
+def bernoulli(x):
+    """x / expm1(x), with B(0) = 1."""
+    return _unary(x, _numerics.bernoulli(x.val))
+
+
+def expm1(x):
+    """exp(x) - 1, retaining small arguments."""
+    return _unary(x, _numerics.expm1(x.val))
+
+
 def erf(x):
     val = special.erf(x.val)
     coeff = 2.0 / math.sqrt(math.pi) * math.exp(-x.val**2)

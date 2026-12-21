@@ -183,6 +183,16 @@ def aux2(x):
     return _unary(x, _numerics.aux2(x.val))
 
 
+def bernoulli(x):
+    """x / expm1(x), with B(0) = 1."""
+    return _unary(x, _numerics.bernoulli(x.val))
+
+
+def expm1(x):
+    """exp(x) - 1, retaining small arguments."""
+    return _unary(x, _numerics.expm1(x.val))
+
+
 def mapADVar(advar, new_size, mapping_dict):
     """ 
     在 Dense 模式中，mapping 意味著將舊向量的元素搬移到新向量的指定位置

@@ -3,14 +3,17 @@
 ## 目前可執行的路徑
 
 ```text
-ADEngine.initialize(mode, size) → ADEngine.Var(val, idx)
+ADEngine.initialize(mode, size) → 預設 ADContext → ADEngine.Var(val, idx)
+ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
   ├─ dense  → DenseADVar.ADVar       → float + NumPy 向量
-  └─ 其他值 → SparseADVar.SparseADVar → float + dict[索引, 導數]
+  └─ sparse → SparseADVar.SparseADVar → float + dict[索引, 導數]
                   ↓
         運算子與數學函數 → getVal() / getDeriv(idx)
 ```
 
-[入口](../ADEngine/ADEngine.py)依賴同目錄的 [Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py)。兩者使用 SciPy 特殊函數。匯入會執行範例並修改類別狀態，請在每個案例明確初始化。[舊版 ADVar](../ADEngine/ADVar.py) 含 Python 2 語法，現行入口未依賴它。可重跑例子及介面限制見[進度](DEVELOPMENT_STATUS.md)。
+[入口](../ADEngine/ADEngine.py)匯入時預設 Sparse，範例只在直接執行時跑。舊入口仍共用預設設定，獨立求解器應各自建立不可變的 `ADContext`。模式限 `dense` 和 `sparse`。比較與維度規則見 [TDR-0002](decisions/technical/TDR-0002-math.md)。
+
+[Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py) 使用 SciPy 特殊函數。兩者透過 [_numerics](../ADEngine/_numerics.py) 取得 aux1、aux2、bernoulli、expm1 的純量值與斜率，再各自乘上輸入導數。[舊版 ADVar](../ADEngine/ADVar.py) 含 Python 2 語法，現行入口未依賴它。驗證範圍見[進度](DEVELOPMENT_STATUS.md)。
 
 ## 目標與責任邊界
 

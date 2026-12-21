@@ -6,3 +6,18 @@
 
 - [最新交接](docs/DEVELOPMENT_HANDOFF.md) · [進度與驗證指令](docs/DEVELOPMENT_STATUS.md)
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
+
+## 在倉庫根目錄試用 ADEngine
+
+使用 Python 3.12、NumPy 和 SciPy。以下用獨立的 Dense 設定求兩個偏導數。
+
+```python
+from ADEngine import ADContext
+
+ctx = ADContext("dense", size=2)
+x, y = ctx.Var(2., 0), ctx.Var(3., 1)
+f = x*x + x*y
+assert (f.getVal(), f.getDeriv(0), f.getDeriv(1)) == (10., 7., 2.)
+```
+
+改用 `ctx = ADContext()` 即採 Sparse。請以 `python3 -B -W error -m unittest discover -v` 執行回歸測試。

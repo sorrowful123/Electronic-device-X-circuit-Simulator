@@ -1,10 +1,10 @@
 # 開發進度
 
-更新日期 2026-12-21。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已核准，採方案 A，以下盤點為實作前基準。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-21。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已按方案 A 實作。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
-| M0 自動微分 | 部分實作，已重現失敗基準 | 依計畫建立可重跑測試，逐項處理匯入、設定、比較、維度及數值穩定性 |
+| M0 自動微分 | 計畫內 23 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
 | M1 Mesh、Field、DOF | 未實作 | 資料結構、索引與邊界契約 |
 | M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
@@ -12,40 +12,29 @@
 | GPU、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
 
-## M0 執行紀錄
+## M0 驗證
 
-- M0-1　匯入、模式驗證與獨立 ADContext 完成，6 項測試通過。
-
-- M0-2　逐分量比較、Dense 維度防護與一般運算回歸，累計 15 項通過。
-
-- M0-3　aux1、aux2 共用穩定公式，累計 19 項通過。
-
-## 可重現驗證
-
-從倉庫根目錄執行。已用 Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0 驗證，這些是實測版本。專案尚未鎖定依賴，無常駐服務。使用未開啟最佳化的 Python 以保留斷言。
+從倉庫根目錄執行，實測 Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。尚未鎖定依賴或建立 CI。以 `git log -1 -- tests ADEngine` 查實作與測試版本。
 
 ```sh
-(
-cd ADEngine && python3 -B - <<'PY'
-from ADEngine import ADEngine as AD
-for mode in ("dense", "sparse"):
-    AD.initialize(mode=mode, size=2)
-    x, y = AD.Var(2., idx=0), AD.Var(3., idx=1)
-    f = x*x + x*y
-    result = (f.getVal(), f.getDeriv(0), f.getDeriv(1))
-    assert result == (10., 7., 2.), (mode, result)
-    print(mode, result)
-PY
-)
+python3 -B -W error -m unittest discover -v
+python3 -B -W error ADEngine/ADEngine.py
 ```
 
-- 最近重跑兩種模式都得到函數值 10、偏導數 7 和 2。這只覆蓋一個多項式。
-- 根目錄 `python3 -B -m unittest discover -v` 在上述環境得到 0 項測試、退出碼 5。尚無正式套件測試或 CI。先前臨時檢查的 28 項一般運算未存為測試檔，不能當成持續驗證。
-- 功能完成時記錄日期、程式碼版本、工作目錄、命令、預期與實際結果。保留失敗及未跑的項目，實作與驗證分開標示。
+兩條指令退出碼均為 0。共 23 項通過，無失敗、錯誤或跳過。以下以測試方法計數，含兩種模式及多個子案例。
 
-## M0 計畫審閱前的基準
+| 測試 | 項數 | 驗證內容 |
+| --- | ---: | --- |
+| [入口](../tests/test_engine.py) | 6 | 兩種匯入路徑、無副作用、獨立設定、拒絕未知模式、多項式值與偏導為 (10, 7, 2) |
+| [導數](../tests/test_derivatives.py) | 9 | 零值、大常數、逐分量誤差、純量及 Dense 維度、解析導數 |
+| [輔助函數](../tests/test_auxiliary.py) | 4 | aux1、aux2 值與斜率，含零點、切換點以及 ±400、±710、±749、±1000 |
+| [通量數學](../tests/test_flux_math.py) | 4 | Bernoulli、expm1、非單位種子、局部方向導數 |
 
-在記憶體中執行 9 個 unittest 測試方法，多項式一項通過，其餘 8 項合計 14 個失敗（含子案例），退出碼 1。下表供核對預期行為，正式測試仍待寫入 `tests/`。
+兩種 AD 的方向導數均為 −1.5563578227225277，中心差分為 −1.5563578227295594，正規化誤差約 4.52 × 10⁻¹²，低於 10⁻⁵。[SDR-0004](decisions/scientific/SDR-0004-ad-numerics.md) 記錄無因次測試式與數值界限。尚未驗證全域 Jacobian 或 PN 接面。
+
+## 修正前的基準
+
+`work@3cf0bba` 尚無正式測試，探索結果為 0 項、退出碼 5。在記憶體中執行 9 個 unittest 測試方法，多項式一項通過，其餘 8 項合計 14 個失敗（含子案例），退出碼 1。下表僅記錄修正前的行為。
 
 | 條件 | 觀察結果 | 失敗數 |
 | --- | --- | --- |
@@ -56,16 +45,9 @@ PY
 | 兩模式的 aux1、aux2 在 400 的導數，溢位警告視為失敗 | Dense 觸發 RuntimeWarning，Sparse 發生 OverflowError | 4 |
 | 兩模式查找 bernoulli、expm1 | 各缺兩個新介面，每模式計一次 | 2 |
 
-另以 80 位與 160 位 Decimal 計算計畫所列非零點的參考結果，轉成雙精度後一致。任務 4 的獨立解析方向導數為 −1.5563578227225279，步長 10⁻⁶ 的中心差分為 −1.5563578227295594。兩者正規化誤差約 4.52 × 10⁻¹²，尚待實際 AD 結果比對。
+BUG-002、003 是匯入問題，BUG-004 是輔助函數溢位，BUG-005 是近似比較，BUG-006 是維度廣播。以上均有回歸測試。
 
-## 已知限制與重現線索
+## 尚未處理
 
-| 編號 | 現象 | 位置 |
-| --- | --- | --- |
-| BUG-001、007 | Python 3 解析到 `print a` 失敗。舊版純量 cos 分支呼叫 sin | [ADVar.py](../ADEngine/ADVar.py) |
-| BUG-002、003 | 從根目錄匯入 `from ADEngine.ADEngine import ADEngine` 找不到 SparseADVar。在模組目錄匯入後模式變為 dense、size 100 | [ADEngine.py](../ADEngine/ADEngine.py) |
-| BUG-004 | 導數種子為 1 時，aux1(400)、aux2(400) 的 Dense 導數溢位後為負零，Sparse 拋 OverflowError | [Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py) |
-| BUG-005 | 零值變數 z 自比，兩模式的 `z.derivApproxEq(z)` 都回傳 False | 同上 |
-| BUG-006 | Dense 長度 1 和 2 的導數向量可被廣播相加，存在無聲錯誤風險 | Dense 算術運算 |
-
-另需界定未知模式回退、兩模式的次方支援差異，以及 `mapADVar` 多對一時的覆寫行為。這些都尚未修正。
+- BUG-001、007　[舊版 ADVar.py](../ADEngine/ADVar.py) 含 Python 2 的 `print a`，舊純量 cos 分支呼叫 sin。現行入口未載入它。
+- 一般次方的定義域與模式差異尚未統一。`mapADVar` 多對一採覆寫，不能用於累加相鄰元素。尚未定義跨模式運算。

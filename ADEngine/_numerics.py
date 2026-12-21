@@ -24,3 +24,27 @@ def aux2(x: float) -> tuple[float, float]:
     t = math.exp(-abs(x))
     den = 1 + t
     return (t if x >= 0 else 1.) / den, -t / (den*den)
+
+
+def bernoulli(x: float) -> tuple[float, float]:
+    """x / expm1(x), continued through zero."""
+    a = abs(x)
+    if a < 0.01:
+        z = x*x
+        value = 1 - x/2 + z*(1/12 + z*(-1/720 + z/30240))
+        slope = -0.5 + x*(1/6 + z*(-1/180 + z/5040))
+        return value, slope
+
+    half = math.exp(-a/2)
+    den = -math.expm1(-a)
+    value = (a*half)*half / den
+    slope = value * (1/a - 1/den)
+    if x < 0:
+        # Differentiate B(-a) = B(a) + a with respect to a.
+        return value + a, -slope - 1
+    return value, slope
+
+
+def expm1(x: float) -> tuple[float, float]:
+    """exp(x) - 1. For large negative x, the value can round to exactly -1."""
+    return math.expm1(x), math.exp(x)

@@ -4,4 +4,11 @@
 
 電路元件和離散網格都產生局部方程貢獻。共用組裝可避免電路與元件分別維護索引及加總邏輯，也能保留不同電路建模法。組裝時要驗證相鄰元素的重複貢獻是否累加。目前兩個 `mapADVar` 對同一目標索引採覆寫，不能直接當作累加器。
 
-**Proposed**　局部 Dense AD、全域稀疏矩陣、獨立 AD 設定與阻尼 Newton 是[草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)中的組合。可比較 Gummel 分裂法。尺度化公式、索引契約與求解器選擇尚待審閱。日後以解析導數與非平衡方向差分檢查 Jacobian。
+**Accepted · M0 · 2026-12-21**　負責人選定方案 A 執行 [M0 計畫](../../superpowers/plans/2026-12-21-m0-adengine.md)。以下是兩種表示法的共用契約。
+
+- 以不可變的 `ADContext` 隔離求解器設定。保留 `ADEngine.initialize` 和 `Var` 作為共用預設入口。未知模式拋出 `ValueError`，先前設定保留。
+- `derivApproxEq(other, tol=1e-6, *, atol=0.0)` 對函數值及每個偏導各用一次 `math.isclose`，全部通過才相等。有限數 a、b 的條件為 `|a−b| ≤ max(atol, tol × max(|a|, |b|))`。舊版以函數值決定所有容許差，令零值自比失敗，也讓大常數遮蔽斜率差。接近零時依問題的尺度明訂絕對容許差。此比較只供同模式 AD 物件使用。
+- Sparse 比較索引聯集，缺項當零。Dense 比較要求形狀相同，四則運算只允許等長向量或無種子的空向量常數，避免長度 1 被廣播到多個自由度。實作另拒絕非一維的 Dense 導數輸入，既有欄矩陣須先轉成一維向量。
+- 兩個模組共用純量函數與斜率，數值依據見 [SDR-0004](../scientific/SDR-0004-ad-numerics.md)。回歸測試見 [tests](../../../tests/)。
+
+**Proposed**　將局部 Dense AD、全域稀疏矩陣和阻尼 Newton 結合仍屬[草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)。可比較 Gummel 分裂法。尺度化公式、索引契約與求解器選擇尚待審閱。日後須另驗證組裝後的 Jacobian。
