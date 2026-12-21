@@ -6,6 +6,7 @@
 
 - [最新交接](docs/DEVELOPMENT_HANDOFF.md) · [進度與驗證指令](docs/DEVELOPMENT_STATUS.md)
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
+- [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 ## 在倉庫根目錄試用 ADEngine
 
