@@ -1,6 +1,8 @@
 # 最新交接
 
-**2026-12-21 · 開發線 `work` · M0 ADEngine**
+**2026-12-21 · 開發線 `work` · M0 ADEngine 已完成，開發暫停於此**
+
+接手時以 `33775d2` 為 M0 程式與測試基準。可用 `git log --oneline 33775d2..HEAD` 查看後續變更。M1 尚未啟動，等負責人指定下次工作範圍。
 
 ## 本次成果
 
@@ -9,7 +11,7 @@
 - 在根目錄執行 `python3 -B -W error -m unittest discover -v`，25 項皆通過。舊範例 `python3 -B -W error ADEngine/ADEngine.py` 退出 0。詳見[進度與限制](DEVELOPMENT_STATUS.md)。
 - 開新 Cloud 任務請選 `work`。用 `git log -1 -- docs/DEVELOPMENT_HANDOFF.md` 查交接版本，按 [AGENTS.md](../AGENTS.md) 核對本機及遠端。保留 `main`。
 - 原工作區有八份未追蹤的 `參考用/` 說明，不納入提交。新檢出可能沒有該目錄。尚未取得一維模擬器、尺度化與電路建模的參考原件，引用前核對來源、授權、單位及適用條件。
-- 獨立審查後已修正次正規數斜率的捨入順序，並封住透過 size 建立矩陣、透過可變 mode 改變求解器設定的路徑。
+- 獨立審查後已修正次正規數斜率的捨入順序，並封住透過 size 建立矩陣、透過可變 mode 改變求解器設定的路徑。極小斜率在乘導數種子前仍可能下溢，重現案例見[尚未處理](DEVELOPMENT_STATUS.md#尚未處理)。
 
 ## 接下來
 
