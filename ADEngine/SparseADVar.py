@@ -64,15 +64,15 @@ class SparseADVar(object):
         if self.val != other.val: return False
         return self.deriv == other.deriv
 
-    def derivApproxEq(self, other, tol=1e-6):
-        abs_tol = max(abs(self.val), abs(other.val)) * tol
-        if abs(self.val - other.val) >= abs_tol: return False
-        
-        all_indices = set(self.deriv.keys()) | set(other.deriv.keys())
-        for i in all_indices:
-            if abs(self.deriv.get(i, 0.0) - other.deriv.get(i, 0.0)) >= abs_tol:
-                return False
-        return True
+    def derivApproxEq(self, other, tol=1e-6, *, atol=0.0):
+        """Compare each component independently. Missing partials are zero."""
+        if not isinstance(other, SparseADVar):
+            return False
+        return math.isclose(self.val, other.val, rel_tol=tol, abs_tol=atol) and all(
+            math.isclose(self.deriv.get(i, 0.0), other.deriv.get(i, 0.0),
+                         rel_tol=tol, abs_tol=atol)
+            for i in self.deriv.keys() | other.deriv.keys()
+        )
 
     # --- 四則運算 ---
     def __add__(self, other):

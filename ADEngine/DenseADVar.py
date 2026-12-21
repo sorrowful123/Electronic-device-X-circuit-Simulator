@@ -13,7 +13,9 @@ class ADVar(object):
         self.val = float(val)
         
         if deriv is not None:
-            self.deriv = deriv
+            self.deriv = np.asarray(deriv, dtype=float)
+            if self.deriv.ndim != 1:
+                raise ValueError("deriv must be a one-dimensional vector")
         elif size is not None:
             self.deriv = np.zeros(size)
             if idx >= 0:
@@ -53,33 +55,51 @@ class ADVar(object):
         if not self.val == other.val: return False
         return np.array_equal(self.deriv, other.deriv)
 
-    def derivApproxEq(self, other, tol=1e-6):
-        abs_tol = max(abs(self.val), abs(other.val)) * tol
-        if abs(self.val - other.val) >= abs_tol: return False
-        return np.allclose(self.deriv, other.deriv, atol=abs_tol)
+    def derivApproxEq(self, other, tol=1e-6, *, atol=0.0):
+        """Compare the value and each partial separately using math.isclose."""
+        if not isinstance(other, ADVar) or self.deriv.shape != other.deriv.shape:
+            return False
+        return math.isclose(self.val, other.val, rel_tol=tol, abs_tol=atol) and all(
+            math.isclose(a, b, rel_tol=tol, abs_tol=atol)
+            for a, b in zip(self.deriv, other.deriv)
+        )
+
+    def _partials(self, other):
+        """Only an unseeded scalar (empty vector) can adopt another dimension."""
+        a, b = self.deriv, other.deriv
+        if a.shape == b.shape:
+            return a, b
+        if not a.size:
+            return 0.0, b
+        if not b.size:
+            return a, 0.0
+        raise ValueError(f"incompatible derivative dimensions: {a.size} and {b.size}")
 
     # --- 算術運算 (重寫所有魔法方法) ---
     def __add__(self, other):
         if isinstance(other, ADVar):
-            return ADVar(self.val + other.val, self.deriv + other.deriv)
+            da, db = self._partials(other)
+            return ADVar(self.val + other.val, da + db)
         return ADVar(self.val + other, self.deriv.copy())
 
     def __radd__(self, other): return self.__add__(other)
 
     def __sub__(self, other):
         if isinstance(other, ADVar):
-            return ADVar(self.val - other.val, self.deriv - other.deriv)
+            da, db = self._partials(other)
+            return ADVar(self.val - other.val, da - db)
         return ADVar(self.val - other, self.deriv.copy())
 
     def __rsub__(self, other):
         if isinstance(other, ADVar):
-            return ADVar(other.val - self.val, other.deriv - self.deriv)
+            return other.__sub__(self)
         return ADVar(other - self.val, -self.deriv)
 
     def __mul__(self, other):
         if isinstance(other, ADVar):
             # 乘法法則: d(ab) = b*da + a*db
-            return ADVar(self.val * other.val, other.val * self.deriv + self.val * other.deriv)
+            da, db = self._partials(other)
+            return ADVar(self.val * other.val, other.val * da + self.val * db)
         return ADVar(self.val * other, self.deriv * other)
 
     def __rmul__(self, other): return self.__mul__(other)
@@ -87,8 +107,9 @@ class ADVar(object):
     def __truediv__(self, other):
         if isinstance(other, ADVar):
             # 除法法則: d(a/b) = (b*da - a*db) / b^2
+            da, db = self._partials(other)
             new_val = self.val / other.val
-            new_deriv = (other.val * self.deriv - self.val * other.deriv) / (other.val**2)
+            new_deriv = (other.val * da - self.val * db) / (other.val**2)
             return ADVar(new_val, new_deriv)
         return ADVar(self.val / other, self.deriv / other)
 
