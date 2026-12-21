@@ -3,6 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 from ADEngine import ADContext, ADEngine as AD
 
 
@@ -54,6 +56,14 @@ class TestFactories(unittest.TestCase):
     def test_invalid_dense_size_rejected_at_initialization(self):
         with self.assertRaises(ValueError):
             AD.initialize("dense", size=-1)
+
+    def test_invalid_settings_do_not_replace_default(self):
+        for mode, size in ((np.array("dense"), 2), ("dense", True)):
+            with self.subTest(mode=mode, size=size):
+                AD.initialize("dense", size=np.int64(2))
+                with self.assertRaises(ValueError):
+                    AD.initialize(mode, size)
+                self.assertEqual(tuple(AD.Var(3., 1).getDeriv()), (0., 1.))
 
     def test_existing_polynomial(self):
         for mode in ("dense", "sparse"):

@@ -1,11 +1,18 @@
 import numpy as np
 import math
+from numbers import Integral
 from scipy import special
 
 if __package__:
     from . import _numerics
 else:
     import _numerics
+
+
+def _validate_size(size):
+    """NumPy also accepts shape tuples, which would seed entire rows."""
+    if isinstance(size, bool) or not isinstance(size, Integral) or size < 0:
+        raise ValueError("size must be a nonnegative integer")
 
 
 class ADVar(object):
@@ -23,6 +30,7 @@ class ADVar(object):
             if self.deriv.ndim != 1:
                 raise ValueError("deriv must be a one-dimensional vector")
         elif size is not None:
+            _validate_size(size)
             self.deriv = np.zeros(size)
             if idx >= 0:
                 self.deriv[idx] = 1.0

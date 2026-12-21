@@ -1,7 +1,6 @@
 """Factories for dense and sparse forward-mode differentiation."""
 
 from dataclasses import dataclass
-from numbers import Integral
 
 if __package__:
     from . import DenseADVar as D, SparseADVar as S
@@ -18,10 +17,9 @@ class ADContext:
     size: int = 0
 
     def __post_init__(self):
-        if self.mode not in ("dense", "sparse"):
+        if not isinstance(self.mode, str) or self.mode not in ("dense", "sparse"):
             raise ValueError("mode must be 'dense' or 'sparse'")
-        if not isinstance(self.size, Integral) or self.size < 0:
-            raise ValueError("size must be a nonnegative integer")
+        D._validate_size(self.size)
 
     def Var(self, val, idx=-1):
         if self.mode == "dense":

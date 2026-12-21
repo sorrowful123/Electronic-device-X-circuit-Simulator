@@ -51,6 +51,10 @@ class TestDimensions(unittest.TestCase):
         with self.assertRaises(ValueError):
             DenseADVar.ADVar(1., deriv=[[1.], [0.]])
 
+    def test_size_cannot_seed_a_matrix(self):
+        with self.assertRaises(ValueError):
+            DenseADVar.ADVar(1., size=(1, 2), idx=0)
+
     def test_incompatible_dimensions(self):
         x = ADContext("dense", 1).Var(1., 0)
         y = ADContext("dense", 2).Var(1., 1)

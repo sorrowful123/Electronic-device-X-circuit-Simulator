@@ -5,7 +5,8 @@ from ADEngine import ADContext, DenseADVar, SparseADVar
 
 MODES = ((ADContext("dense", 2), DenseADVar), (ADContext("sparse"), SparseADVar))
 SMALL = (0., 1e-8, math.nextafter(0.01, 0.), 0.01, math.nextafter(0.01, 1.), 1.)
-LARGE = (400., 710., 749., 1000.)
+# In the subnormal tail, values and slopes can round to different magnitudes.
+LARGE = (400., 710., 744., 747.9, 748., 749., 750.5, 751.755, 752.449, 1000.)
 
 
 def check_pair(case, result, value, slope):

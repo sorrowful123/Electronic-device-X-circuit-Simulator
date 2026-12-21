@@ -6,7 +6,7 @@
 
 **Accepted · M0 · 2026-12-21**　負責人選定方案 A 執行 [M0 計畫](../../superpowers/plans/2026-12-21-m0-adengine.md)。以下是兩種表示法的共用契約。
 
-- 以不可變的 `ADContext` 隔離求解器設定。保留 `ADEngine.initialize` 和 `Var` 作為共用預設入口。未知模式拋出 `ValueError`，先前設定保留。
+- 以不可變的 `ADContext` 隔離求解器設定。保留 `ADEngine.initialize` 和 `Var` 作為共用預設入口。模式限字串 `dense` 或 `sparse`。size 必須是非負整數，拒絕布林值及形狀元組。初始化參數無效時拋出 `ValueError`，先前設定保留。
 - `derivApproxEq(other, tol=1e-6, *, atol=0.0)` 對函數值及每個偏導各用一次 `math.isclose`，全部通過才相等。有限數 a、b 的條件為 `|a−b| ≤ max(atol, tol × max(|a|, |b|))`。舊版以函數值決定所有容許差，令零值自比失敗，也讓大常數遮蔽斜率差。接近零時依問題的尺度明訂絕對容許差。此比較只供同模式 AD 物件使用。
 - Sparse 比較索引聯集，缺項當零。Dense 比較要求形狀相同，四則運算只允許等長向量或無種子的空向量常數，避免長度 1 被廣播到多個自由度。實作另拒絕非一維的 Dense 導數輸入，既有欄矩陣須先轉成一維向量。
 - 兩個模組共用純量函數與斜率，數值依據見 [SDR-0004](../scientific/SDR-0004-ad-numerics.md)。回歸測試見 [tests](../../../tests/)。

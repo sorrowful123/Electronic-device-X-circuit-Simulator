@@ -14,8 +14,10 @@ def aux1(x: float) -> tuple[float, float]:
     # Split exp(-a) so that it cannot underflow before multiplication by a.
     half = math.exp(-a/2)
     den = -math.expm1(-2*a)
-    value = (a*half*2)*half / den
-    slope = value * (1/a - (1 + math.exp(-2*a))/den)
+    # Round the value and slope separately, even for subnormal results.
+    scaled = (a*half*2) / den
+    value = scaled * half
+    slope = scaled * (1/a - (1 + math.exp(-2*a))/den) * half
     return value, slope if x > 0 else -slope
 
 
@@ -37,8 +39,9 @@ def bernoulli(x: float) -> tuple[float, float]:
 
     half = math.exp(-a/2)
     den = -math.expm1(-a)
-    value = (a*half)*half / den
-    slope = value * (1/a - 1/den)
+    scaled = (a*half) / den
+    value = scaled * half
+    slope = scaled * (1/a - 1/den) * half
     if x < 0:
         # Differentiate B(-a) = B(a) + a with respect to a.
         return value + a, -slope - 1
