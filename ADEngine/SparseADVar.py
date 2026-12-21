@@ -5,6 +5,12 @@ import math
 import numpy as np
 from scipy import special
 
+if __package__:
+    from . import _numerics
+else:
+    import _numerics
+
+
 class SparseADVar(object):
     def __init__(self, val=0.0, deriv=None, idx=-1):
         self.val = float(val)
@@ -165,21 +171,20 @@ def Pow(x, p):
         return SparseADVar(val, {i: dp * coeff for i, dp in p.deriv.items()})
     return x.__pow__(p)
 
+def _unary(x, pair):
+    value, slope = pair
+    return SparseADVar(value, {i: slope * dx for i, dx in x.deriv.items()})
+
+
 def aux1(x):
-    y = x.val
-    if abs(y) < 1e-4: # 泰勒展開處理接近 0 的情況
-        z = 1.0 - y**2 / 6.0
-        pd = -y / 3.0
-    else:
-        z = y / math.sinh(y)
-        pd = (math.sinh(y) - y * math.cosh(y)) / (math.sinh(y)**2)
-    return SparseADVar(z, {i: dx * pd for i, dx in x.deriv.items()})
+    """x / sinh(x)"""
+    return _unary(x, _numerics.aux1(x.val))
+
 
 def aux2(x):
-    y = x.val
-    z = 1.0 / (1.0 + math.exp(y))
-    pd = -math.exp(y) / ((1.0 + math.exp(y))**2)
-    return SparseADVar(z, {i: dx * pd for i, dx in x.deriv.items()})
+    """1 / (1 + exp(x))"""
+    return _unary(x, _numerics.aux2(x.val))
+
 
 def erf(x):
     val = special.erf(x.val)

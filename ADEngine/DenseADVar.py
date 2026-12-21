@@ -2,6 +2,12 @@ import numpy as np
 import math
 from scipy import special
 
+if __package__:
+    from . import _numerics
+else:
+    import _numerics
+
+
 class ADVar(object):
     def __init__(self, val=0.0, deriv=None, idx=-1, size=None):
         """
@@ -162,24 +168,20 @@ def erfc(x):
     return ADVar(val, deriv)
 
 # --- 物理模擬專用輔助函式 ---
+def _unary(x, pair):
+    value, slope = pair
+    return ADVar(value, slope * x.deriv)
+
+
 def aux1(x):
-    """ x/sinh(x) """
-    y = x.val
-    # 數值穩定性處理 (與你原本代碼邏輯一致)
-    if abs(y) < 1e-3:
-        z = 1.0 - y**2 / 6.0
-        pd = -y / 3.0
-    else:
-        z = y / np.sinh(y)
-        pd = (np.sinh(y) - y * np.cosh(y)) / (np.sinh(y)**2)
-    return ADVar(z, pd * x.deriv)
+    """x / sinh(x)"""
+    return _unary(x, _numerics.aux1(x.val))
+
 
 def aux2(x):
-    """ 1/(1+exp(x)) """
-    y = x.val
-    z = 1.0 / (1.0 + np.exp(y))
-    pd = -np.exp(y) / ((1.0 + np.exp(y))**2)
-    return ADVar(z, pd * x.deriv)
+    """1 / (1 + exp(x))"""
+    return _unary(x, _numerics.aux2(x.val))
+
 
 def mapADVar(advar, new_size, mapping_dict):
     """ 

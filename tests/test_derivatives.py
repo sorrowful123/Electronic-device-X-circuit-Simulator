@@ -2,10 +2,8 @@ import math
 import operator
 import unittest
 
-from ADEngine import ADContext, DenseADVar, SparseADVar
-
-
-MODES = ((ADContext("dense", 2), DenseADVar), (ADContext("sparse"), SparseADVar))
+from ADEngine import ADContext, DenseADVar
+from .ad_cases import MODES
 
 
 class TestComparison(unittest.TestCase):
