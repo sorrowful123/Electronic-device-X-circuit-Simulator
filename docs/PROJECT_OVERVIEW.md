@@ -1,0 +1,19 @@
+# Electronic Device × Circuit Simulator
+
+研究目標是從半導體內部的電場與載子輸運，追蹤到端點電流和外部電路的行為，並研究製程變異如何改變一批電晶體及電路的統計特性。
+
+## 三個同等重要、可各自執行的分支
+
+| 分支 | 想回答的問題 |
+| --- | --- |
+| Circuit Simulator | 給定元件與連線，電路的節點電壓及支路電流如何變化？ |
+| Compact Model & Neural Network | 如何由簡化緊湊模型生成訓練資料，再以 PyTorch 研究 MOSFET 樣本的分布？ |
+| Device Simulator | 摻雜、材料、幾何與偏壓如何影響電位、載子和電流？ |
+
+最上層的 Mixed-Mode Simulation 將元件物理與電路耦合。長期可用同一個電路比較物理元件、緊湊模型及不同製程樣本。詳見[架構](ARCHITECTURE.md)與[決策索引](decisions/README.md)。
+
+## 第一個研究案例
+
+以一維矽 PN 接面作為有限體積法與漂移擴散方程組的驗證對象。使用者應能檢查熱平衡分布、正逆偏 I–V 與總電流守恆。二維 Poisson 案例用來分離網格和離散誤差。雪崩崩潰留作後續挑戰。
+
+上述是研究方向。請先看[實際進度與測試](DEVELOPMENT_STATUS.md)。[MVP 草案](superpowers/specs/2026-12-21-device-mvp-design.md)記錄候選數值方案，整份仍待審閱。切換對話時從 [AGENTS.md](../AGENTS.md) 與[最新交接](DEVELOPMENT_HANDOFF.md)開始。
