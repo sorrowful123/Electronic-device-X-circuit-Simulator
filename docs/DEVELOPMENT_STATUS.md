@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-21。M0 基準 `work@9d29379`，與 `d4cd5f6` 的 `ADEngine/` 內容相同。[M0 實作計畫](superpowers/plans/2026-12-21-m0-adengine.md)已提交於 `f6cf301`，待審閱及選定執行方式。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-21。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已核准，採方案 A，以下盤點為實作前基準。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
@@ -11,6 +11,10 @@
 | M4–M6 二維矩形、三角 Poisson 與動態細分 | 未實作 | 通量守恆、誤差及細分前後比較 |
 | GPU、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
+
+## M0 執行紀錄
+
+- M0-1　匯入、模式驗證與獨立 ADContext 完成，6 項測試通過。
 
 ## 可重現驗證
 

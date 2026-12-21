@@ -1,30 +1,50 @@
-# ADEngine.py
-import SparseADVar as S
-import DenseADVar as D
+"""Factories for dense and sparse forward-mode differentiation."""
+
+from dataclasses import dataclass
+from numbers import Integral
+
+if __package__:
+    from . import DenseADVar as D, SparseADVar as S
+else:  # Running ADEngine.py or importing it from the module directory.
+    import DenseADVar as D
+    import SparseADVar as S
+
+
+@dataclass(frozen=True)
+class ADContext:
+    """An independent variable factory for one derivative space."""
+
+    mode: str = "sparse"
+    size: int = 0
+
+    def __post_init__(self):
+        if self.mode not in ("dense", "sparse"):
+            raise ValueError("mode must be 'dense' or 'sparse'")
+        if not isinstance(self.size, Integral) or self.size < 0:
+            raise ValueError("size must be a nonnegative integer")
+
+    def Var(self, val, idx=-1):
+        if self.mode == "dense":
+            return D.ADVar(val, idx=idx, size=self.size)
+        return S.SparseADVar(val, idx=idx)
+
 
 class ADEngine:
-    _mode = 'sparse'
-    _size = 0
+    """Compatibility interface. Use ADContext for independent solvers."""
+
+    _default = ADContext()
 
     @staticmethod
     def initialize(mode='sparse', size=0):
-        ADEngine._mode = mode
-        ADEngine._size = size
+        ADEngine._default = ADContext(mode, size)
 
     @staticmethod
     def Var(val, idx=-1):
-        if ADEngine._mode == 'dense':
-            return D.ADVar(val, idx=idx, size=ADEngine._size)
-        else:
-            return S.SparseADVar(val, idx=idx)
+        return ADEngine._default.Var(val, idx)
 
-# 使用範例
-from ADEngine import ADEngine as AD
 
-# 1. 跑電路模擬器
-AD.initialize(mode='sparse')
-v_node = AD.Var(5.0, idx=1) 
-
-# 2. 跑 PDE Subdomain
-AD.initialize(mode='dense', size=100)
-v_flux = AD.Var(0.0, idx=50)
+if __name__ == "__main__":
+    ADEngine.initialize(mode="sparse")
+    v_node = ADEngine.Var(5.0, idx=1)
+    ADEngine.initialize(mode="dense", size=100)
+    v_flux = ADEngine.Var(0.0, idx=50)
