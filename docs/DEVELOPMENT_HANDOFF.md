@@ -2,13 +2,19 @@
 
 **2026-12-22 · 開發線 `work` · M0、M1 與 M2 一維 CPU 版完成**
 
-本次從 `work@59e749a` 接手。M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@d8b5f2e` 接手，當時遠端 `main` 也在同一提交。只整理研究與[里程碑](DEVELOPMENT_STATUS.md#里程碑)，M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+
+## 本輪研究交接
+
+[SDR-0007](decisions/scientific/SDR-0007-poisson-charge.md) 保存重跑條件、解析參考解與[峰值圖](decisions/scientific/figures/poisson-sheet-charge.svg)。高斯電荷的取樣誤差可能被極小殘差掩蓋，指數衰減案例可用來比較初始網格。集中源分配到兩個頂點時，原有頂點電位正確，電荷位置的插值仍低估 41.21%，整條曲線峰高低估 38.46%。
+
+[M2.1–M2.5](DEVELOPMENT_STATUS.md#m2-後續研究提案) 暫列研究方向，尚未核准為 M3 的前置工作。若先做基準測試，建議以 4,096 段、seed 42 的高斯案例核對兩種源項輸入與參考解，再比較分段耗時。若直接進入 M3，先確認下節的 PN 設計問題。
 
 ## M2 成果與下一步
 
 負責人核准 [C 方案](decisions/technical/TDR-0002-math.md)與[設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。按[計畫](superpowers/plans/2026-12-22-m2-assembly-poisson-1d.md)完成五組測試驅動開發。從 [README](../README.md) 的非均勻網格範例開始。
 
-- [Assembly](../assembly/core.py) 累加重複列欄及長方形區塊，[ADAdapter](../assembly/ad.py) 接受 Dense 局部方向對應的全域欄號或 Sparse 的全域鍵。保留兩種 AD，未量測效能。
+- [Assembly](../assembly/core.py) 累加重複列欄及長方形區塊，[ADAdapter](../assembly/ad.py) 接受 Dense 局部方向對應的全域欄號或 Sparse 的全域鍵。保留兩種 AD，[CPU 計時](decisions/technical/TDR-0002-math.md#m2-效能試跑)僅為試跑。
 - [一維 Poisson](../device/poisson.py) 採頂點中心 Box 法，固定 ρ、逐段 ε、兩端 Dirichlet。`assemble_poisson` 回傳 R 和 CSR Jacobian。`solve_poisson` 更新 φ 並回傳驗過的殘差。三路均顯式選模式。邊界須依左、右順序提供，字典或集合會被拒絕。
 - 根目錄 `python3 -B -W error -m unittest discover -v` 共 75 項通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
 

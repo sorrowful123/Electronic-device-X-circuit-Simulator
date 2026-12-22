@@ -16,6 +16,7 @@
 | [SDR-0004](scientific/SDR-0004-ad-numerics.md) | M0 輔助函數的值、導數與局部驗證 | 元件物理、全域 Jacobian 另驗 |
 | [SDR-0005](scientific/SDR-0005-rectangular-poisson.md) | 先比較矩形動態細分的求解速度與準確度，再評估四元樹三角化 | 粗細子面通量、對照案例、精度與計時細節 |
 | [SDR-0006](scientific/SDR-0006-control-volume-transfer.md) | 研究中，尚未選定改網轉移方法 | 新舊控制體積相交、載子總量與局部峰值、跨材料轉移 |
+| [SDR-0007](scientific/SDR-0007-poisson-charge.md) | 研究中，已記錄一維 Poisson 三組算例 | 高斯電荷積分、指數衰減與初始網格、面電荷的表示及峰值重建 |
 
 ## 更新方法
 

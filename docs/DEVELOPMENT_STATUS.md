@@ -2,15 +2,33 @@
 
 更新日期 2026-12-22。M0、M1 與 M2 一維 CPU 版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
+## 里程碑
+
+目前編號涵蓋共用數學核心與元件模擬器。下一個主線目標是 M3。沿用 `d8b5f2e` 的分組，M4–M6 尚未逐項分配工作。
+
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
-| M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版與一般次方差異見文末。全域組裝見 M2 |
-| M1 Mesh、Field、DOF | [一維第一版](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)已完成，新增 20 項測試 | [分區延至一維 Poisson 開工後](decisions/technical/TDR-0003-mesh.md)，材料側拆分與二維擴充待設計 |
-| M2 一維 Poisson | [組裝方案 C](decisions/technical/TDR-0002-math.md)與[一維設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)已實作，新增 30 項，三路均達二階 | 固定電荷、兩端定電位，尚未比較 AD 效能或分區 |
-| M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
-| M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |
-| GPU 分區、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
-| 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
+| M0 自動微分 | 已完成 · [25 項](#m0-驗證基準)。獨立 ADContext、DenseAD、SparseAD、數值函數 | 舊版與一般次方差異見文末 |
+| M1 Mesh、Field、DOF | 已完成 · [20 項](#m1-一維驗證)。一維非均勻網格、場、局部與全域編號 | [分區、材料側拆分及二維擴充](decisions/technical/TDR-0003-mesh.md)待設計 |
+| M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
+| M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
+| M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
+
+**其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## M2 後續研究提案
+
+以下是討論用暫編號。範圍與順序尚未核准，可與 M3 交錯安排。原 MVP 草案先在矩形案例做動態細分，是否提前在一維驗證仍待決定。
+
+| 暫編號 | 研究方向 | 第一個可檢查的結果 |
+| --- | --- | --- |
+| M2.1 | 解析參考解與[效能測試](decisions/technical/TDR-0002-math.md#m2-效能試跑) | 同一網格比較解析偏導、DenseAD、SparseAD 的誤差、分段耗時與記憶體 |
+| M2.2 | [源項積分與集中電荷](decisions/scientific/SDR-0007-poisson-charge.md) | 固定網格切換取樣方法，核對積分電荷、峰值位置及通量跳躍 |
+| M2.3 | [依物理分布生成初始網格](decisions/scientific/SDR-0007-poisson-charge.md#指數衰減與初始網格) | 以相同段數比較均勻與局部加密，另查達到同一精度的成本 |
+| M2.4 | 一維自適應細分與[場轉移](decisions/scientific/SDR-0006-control-volume-transfer.md) | 細分及粗化後核對總量、局部峰值與重新編號 |
+| M2.5 | [分區、Ghost Cell 與 GPU](decisions/technical/TDR-0003-mesh.md) | 確認交界歸屬，與未分區結果逐段比較通量、殘差、Jacobian 及電位 |
+
+**2026-12-22 研究核對**　以 `work@d8b5f2e` 的既有 M2 在記憶體重跑 [SDR-0007](decisions/scientific/SDR-0007-poisson-charge.md) 三組算例。高斯電荷 4,096 段的五組種子均觀察到積分平均降低誤差。指數衰減的五種段數及兩種集中源配置皆核對三路解。這些數值實驗未加入 75 項測試，未新增求解器功能。初步計時另見 TDR-0002。
 
 ## M2 一維驗證
 

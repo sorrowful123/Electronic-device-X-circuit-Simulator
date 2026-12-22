@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 410" width="860" height="410"
+     role="img" aria-labelledby="title desc">
+  <title id="title">一維集中電荷的電位峰值</title>
+  <desc id="desc">解析解在 0.35 微米有 0.2275 伏特的尖峰。拿掉該頂點後，其餘頂點位置上的解仍吻合，但線性插值只得 0.13375 伏特，低估 41.21%。</desc>
+  <rect width="860" height="410" fill="#fafbfe"/>
+  <g font-family="sans-serif" font-size="16" fill="#192f43">
+    <path d="M84 31h44" stroke="#006d77" stroke-width="4"/>
+    <text x="138" y="37">解析解與設有介面頂點的解</text>
+    <path d="M440 31h44" stroke="#b64819" stroke-width="4" stroke-dasharray="8 5"/>
+    <text x="494" y="37">移除介面頂點後的線性插值</text>
+    <path d="M84 130H804M84 230H804M228 200V330M516 190V330M804 80V330"
+          fill="none" stroke="#ced7e1" stroke-dasharray="4 4"/>
+    <path d="M84 80V330H804" fill="none" stroke="#405b70" stroke-width="1.5"/>
+    <text x="49" y="69">φ (V)</text>
+    <g text-anchor="end">
+      <text x="72" y="136">0.2</text>
+      <text x="72" y="236">0.1</text>
+      <text x="72" y="336">0</text>
+      <text x="805" y="393">x (μm)</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="84" y="358">0</text>
+      <text x="228" y="358">0.2</text>
+      <text x="336" y="358" font-weight="bold">0.35</text>
+      <text x="516" y="358">0.6</text>
+      <text x="804" y="358">1</text>
+    </g>
+    <!-- x = 84 + 720 x_um, y = 330 - 1000 phi_V -->
+    <path d="M228 200L336 102.5 516 190Z" fill="#ffead4"/>
+    <path d="M336 196.25V330" stroke="#8998ad" stroke-dasharray="4 4"/>
+    <path d="M84 330L228 200 336 102.5 516 190 804 330" fill="none" stroke="#006d77" stroke-width="4"/>
+    <path d="M84 330L228 200 516 190 804 330" fill="none" stroke="#b64819" stroke-width="3" stroke-dasharray="9 6"/>
+    <g fill="#192f43">
+      <circle cx="84" cy="330" r="5"/><circle cx="228" cy="200" r="5"/>
+      <circle cx="516" cy="190" r="5"/><circle cx="804" cy="330" r="5"/>
+    </g>
+    <path d="M336 102.5V196.25" stroke="#a33b0e" stroke-width="2"/>
+    <circle cx="336" cy="102.5" r="6" fill="#006d77"/>
+    <circle cx="336" cy="196.25" r="6" fill="#b64819"/>
+    <g font-weight="bold">
+      <text x="336" y="86" text-anchor="middle" fill="#006d77">0.2275 V</text>
+      <text x="346" y="220" fill="#a33b0e">0.13375 V</text>
+      <text x="346" y="172" fill="#a33b0e">−41.21%</text>
+    </g>
+    <text x="169" y="190">0.13 V</text>
+    <text x="527" y="185">0.14 V</text>
+  </g>
+</svg>
