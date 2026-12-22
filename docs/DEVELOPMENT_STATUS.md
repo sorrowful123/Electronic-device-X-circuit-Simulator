@@ -5,7 +5,7 @@
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
 | M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
-| M1 Mesh、Field、DOF | [已確認各網格可選不同細分方法](decisions/technical/TDR-0003-mesh.md)，未實作 | 資料結構、索引與邊界契約 |
+| M1 Mesh、Field、DOF | 已確認[一維優先](decisions/technical/TDR-0003-mesh.md)，[第一版設計](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)待審閱 | 一維資料結構、索引與邊界契約 |
 | M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |

@@ -6,7 +6,9 @@
 
 ## M1 討論
 
-本輪從 `work@e84bf2a` 接手，僅更新決策、草案與交接。負責人已確認 MVP 的矩形動態細分採四元樹管理，細分可先留在 CPU。CPU 和實體 GPU 都須求解矩形 Poisson，先比較速度與準確度，再評估四元樹三角化。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md) 與 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md)。尚無 CPU／GPU 求解結果或加速比。硬體、後端、比較門檻與粗細介面通量公式待選。
+本輪從 `work@36bd122` 接手。負責人選擇一維優先，讓 M2 Poisson 早點取得可用的 Mesh、Field 與 DOF。見 [M1 第一版設計](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)。一維分區適合先檢查 Ghost 資料與 GPU 開銷。
+
+後續矩形動態細分採四元樹管理，細分可先留在 CPU。CPU 和實體 GPU 都須求解矩形 Poisson，先比較速度與準確度，再評估四元樹三角化。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md) 與 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md)。尚無 CPU／GPU 求解結果或加速比。硬體、後端、比較門檻與粗細介面通量公式待選。
 
 已核對矩形格心差分的[子面通量反例](DEVELOPMENT_STATUS.md)，整面總量正確仍可能掩蓋兩個子面的誤差。不同網格可選不同細分方法。[SDR-0001](decisions/scientific/SDR-0001-discretization.md) 的六類三角模板、1,024 組線性場與十組跨格覆蓋檢查均為獨立實驗。待矩形比較完成，再研究接觸端點或材料轉角的保護、重剖分後的 DOF 與電荷轉移。
 
@@ -21,4 +23,4 @@
 
 ## 接下來
 
-M0 範圍內無已知阻塞。先審閱[元件 MVP 草案](superpowers/specs/2026-12-21-device-mvp-design.md)的 M1 Mesh、Field 與 DOF 契約。用一粗格接兩細格，列出有效格、兩段子面、法向、邊界與局部至全域編號，檢查改網後兩後端能否取用同一組資料。現有 `mapADVar` 會覆寫重複索引。全域組裝須另驗相鄰元素共用列的累加。M0 僅驗證局部導數，後續數值方案和 PN 細節仍待審閱。
+先以 x=(0,1,3) m 核對控制長度 (0.5,1.5,1) m，並檢查兩端的接觸標記及第二段的局部至全域編號。M2 可用無因次座標 (0,1,3)、φ=x²、ε=1 核對中點的通量差 −4−(−1)=−3，等於源項 −2 乘控制長度 1.5。現有 `mapADVar` 會覆寫重複索引。全域組裝須另驗相鄰元素共用列的累加。
