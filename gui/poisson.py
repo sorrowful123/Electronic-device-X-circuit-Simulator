@@ -5,6 +5,7 @@ import re
 import numpy as np
 
 from device import Field, Mesh1D, solve_poisson
+from .meshing import Distribution, MeshPlan
 
 
 MAX_SEGMENTS = 16384
@@ -147,7 +148,70 @@ def _painted(mesh, paint):
     return mesh, np.array(eps)[edges], rho, tuple(volts[i] for i in points), edge_rho
 
 
-def solve_case(data):
+def _generated(data, scale, preview):
+    plan = MeshPlan(data["mesh"], data.get("meshOptions"), scale, MAX_SEGMENTS)
+    paint = data.get("paint")
+    if "paint" in data:
+        _, eps, _, boundary, densities = _painted(Mesh1D(plan.bounds), paint)
+
+        def evaluate(x):
+            owners = plan.owners(x)
+            return Distribution("constant", densities[owners]), eps[owners]
+    else:
+        eps = _numbers(data, "epsilon", len(plan.rows), broadcast=True)
+        if np.any(eps <= 0):
+            raise InputError("epsilon", "每一區的介電常數都必須大於零。")
+        boundary = (_scalar(data, "left"), _scalar(data, "right"))
+        profile = data.get("profile")
+        if profile == "custom":
+            if data["mesh"] != "manual":
+                raise InputError("profile", "自動改網無法轉移逐點電荷，請改用手動網格或連續分布。")
+            source = Distribution("custom", 0.)
+        elif profile == "gaussian":
+            sigma = _scalar(data, "sigma")*scale
+            if sigma <= 0:
+                raise InputError("sigma", "高斯分布的標準差必須為正。")
+            source = Distribution(profile, _scalar(data, "rho"), _scalar(data, "center")*scale, sigma)
+        else:
+            source = Distribution(profile, _scalar(data, "rho"))
+
+        def evaluate(x):
+            return source, eps[plan.owners(x)]
+
+    x = plan.initial(evaluate)
+    if preview:
+        return dict(x=x.tolist(), meshInfo=plan.info(x, []))
+    history = []
+    if plan.adaptive:
+        _scalar(data, "initial")  # Per-vertex guesses are tied to a single mesh.
+    while True:
+        mesh = Mesh1D(x)
+        src, values = evaluate(x)
+        extra = {}
+        if paint is not None:
+            edges = np.array(paint["edges"])[plan.owners(x)]
+            mesh, values, charge, boundary, edge_rho = _painted(
+                mesh, dict(paint, edges=edges.tolist()))
+            extra.update(regions=list(mesh.regions), contacts=list(mesh.contacts),
+                         edge_rho=edge_rho.tolist())
+        elif src.kind == "custom":
+            charge = _numbers(data, "rho", mesh.n_vertices)
+        else:
+            charge = src.averages(x)
+        result = _solve(data, mesh, values, charge, boundary, extra)
+        if not plan.adaptive:
+            break
+        indicator = np.maximum(np.abs(np.diff(result["phi"])), src.curvature(x, values))
+        history.append(dict(segments=mesh.n_edges, indicator=float(indicator.max())))
+        updated = plan.next_mesh(x, indicator, len(history))
+        if updated is None:
+            break
+        x = updated
+    result["meshInfo"] = plan.info(x, history)
+    return result
+
+
+def solve_case(data, *, preview=False):
     """Run one independent form submission, including M2's residual check."""
     if not isinstance(data, dict):
         raise InputError(None, "請提供一組模擬設定。")
@@ -158,7 +222,17 @@ def solve_case(data):
     if mode not in ("analytic", "dense", "sparse"):
         raise InputError("mode", "請選擇微分模式。")
 
+    if data.get("mesh") in ("manual", "rules", "adaptive"):
+        try:
+            with np.errstate(over="raise", divide="raise", invalid="raise"):
+                return _generated(data, UNITS[unit], preview)
+        except InputError:
+            raise
+        except (ValueError, ArithmeticError) as exc:
+            raise InputError("meshPanel", f"請檢查網格參數。{exc}") from exc
     mesh = _mesh(data, UNITS[unit])
+    if preview:
+        return dict(x=list(mesh.x))
     extra = {}
     if "paint" in data:
         mesh, values, charge, boundary, edge_rho = _painted(mesh, data["paint"])
@@ -170,13 +244,17 @@ def solve_case(data):
             raise InputError("epsilon", "每一段的介電常數都必須大於零。")
         charge = _charges(data, mesh, UNITS[unit])
         boundary = (_scalar(data, "left"), _scalar(data, "right"))
+    return _solve(data, mesh, values, charge, boundary, extra)
+
+
+def _solve(data, mesh, values, charge, boundary, extra):
     epsilon = Field(mesh, "epsilon", location="edge", role="parameter", unit="F/m",
                     values=values)
     rho = Field(mesh, "rho", location="vertex", role="parameter", unit="C/m^3",
                 values=charge)
     phi = Field(mesh, "phi", location="vertex", role="unknown", unit="V",
                 values=_numbers(data, "initial", mesh.n_vertices, broadcast=True))
-    residual = solve_poisson(phi, epsilon, rho, boundary, mode=mode)
+    residual = solve_poisson(phi, epsilon, rho, boundary, mode=data["mode"])
     with np.errstate(over="raise", invalid="raise"):
         field = -np.diff(phi.values) / mesh.edge_lengths
     return dict(x=list(mesh.x), phi=phi.values.tolist(), field=field.tolist(),

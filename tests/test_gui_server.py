@@ -38,6 +38,21 @@ class BrowserServerTests(unittest.TestCase):
         for path in ("/../README.md", "/device/poisson.py", "/.git/config"):
             self.assertEqual(self.request(path)[0], 404)
 
+    def test_preview_matches_initial_coordinates_without_solving(self):
+        from tests.test_mesh_modes import config
+        from unittest.mock import patch
+        case = config(rows=[dict(width="7", h1="1", h2="4")])
+        with patch("gui.poisson.solve_poisson") as solve:
+            status, body = self.request("/api/mesh", json.dumps(case))
+            self.assertEqual(status, 200)
+            solve.assert_not_called()
+        preview = json.loads(body)
+        self.assertNotIn("phi", preview)
+        self.assertEqual(preview["meshInfo"]["counts"], [3])
+        status, body = self.request("/api/poisson", json.dumps(case))
+        self.assertEqual(status, 200)
+        self.assertEqual(preview["x"], json.loads(body)["x"])
+
     def test_solve_and_invalid_request(self):
         status, body = self.request("/api/poisson", json.dumps(CASE))
         self.assertEqual(status, 200)

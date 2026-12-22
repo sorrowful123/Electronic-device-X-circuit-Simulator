@@ -46,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, content, mime)
 
     def do_POST(self):
-        if self.path != "/api/poisson":
+        if self.path not in ("/api/poisson", "/api/mesh"):
             return self._json(404, error="找不到這項模擬。")
         if self.headers.get_content_type() != "application/json":
             return self._json(415, error="請使用 JSON 格式。")
@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # Serialize solves so simultaneous tabs cannot overlap warning contexts.
             with self.server.solve_lock:
-                result = solve_case(data)
+                result = solve_case(data, preview=self.path == "/api/mesh")
             self._json(200, **result)
         except InputError as exc:
             self._json(422, error=str(exc), field=exc.field)
