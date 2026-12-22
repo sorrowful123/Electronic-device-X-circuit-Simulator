@@ -1,0 +1,74 @@
+"""Local, stateless HTTP adapter. Serve only the workbench's own assets."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from threading import Lock
+
+from .poisson import InputError, solve_case
+
+
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/plot.js": ("plot.js", "text/javascript"),
+    "/paint.js": ("paint.js", "text/javascript"),
+    "/style.css": ("style.css", "text/css"),
+}
+MAX_BODY = 2 * 1024 * 1024
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 30
+
+    def _send(self, status, content, mime):
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+                         "frame-ancestors 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def _json(self, status, **data):
+        content = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
+        self._send(status, content, "application/json")
+
+    def do_GET(self):
+        asset = ASSETS.get(self.path.partition("?")[0])
+        if not asset:
+            return self._json(404, error="找不到頁面。")
+        filename, mime = asset
+        content = (Path(__file__).parent / "static" / filename).read_bytes()
+        self._send(200, content, mime)
+
+    def do_POST(self):
+        if self.path != "/api/poisson":
+            return self._json(404, error="找不到這項模擬。")
+        if self.headers.get_content_type() != "application/json":
+            return self._json(415, error="請使用 JSON 格式。")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= MAX_BODY:
+                return self._json(413, error="設定內容須介於 1 byte 至 2 MiB。")
+            data = json.loads(self.rfile.read(size).decode("utf-8"))
+        except (ValueError, RecursionError):
+            return self._json(400, error="無法解析模擬設定。")
+        try:
+            # Serialize solves so simultaneous tabs cannot overlap warning contexts.
+            with self.server.solve_lock:
+                result = solve_case(data)
+            self._json(200, **result)
+        except InputError as exc:
+            self._json(422, error=str(exc), field=exc.field)
+        except (ValueError, ArithmeticError, RuntimeError) as exc:
+            self._json(422, error=f"求解失敗，請檢查網格與數值尺度。{exc}")
+
+
+def create_server(host, port):
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.solve_lock = Lock()
+    return server

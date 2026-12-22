@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>一維 Poisson 模擬器 · Device Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.8c0-1.1.9-1.5 1.8-1l12 7.2c.8.45.8 1.55 0 2l-12 7.2c-.9.5-1.8.1-1.8-1Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3c-1.4.9-2 1.3-2 2.7m0 3v.1"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.4 10a8.8 8.8 0 1 1 .8 6"/></symbol>
+    <symbol id="i-load" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 20l3-9h16l-3 9Z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4ZM8 3v6h8V3M8 21v-7h9v7"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6M4 14v6h6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h18v18H3ZM3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c5 0 4-9 8-9s1 18 5 18 3-9 7-9"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-13h-8Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v6h6M3.4 10a8.8 8.8 0 1 1 .8 6M12 7v5l3 2"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M3 14.5h18M10 9v11"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="i-remove" viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-curve" viewBox="0 0 24 24"><path d="M3 4v16h18M6 15c6 0 4-9 9-9s3 6 6 6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M4 17 11 10l4 4 6-8m-6 0h6v6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m4 6 7 7 4-4 6 8m-6 0h6v-6"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="wrap top">
+      <svg class="mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+        <rect width="38" height="38" rx="10" fill="#42dfc5"/>
+        <path d="M5 21h5c5 0 3-13 8-13s2 22 7 22 3-13 8-13" stroke="#102836" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <strong class="brand">Device Lab</strong>
+      <h1>一維 Poisson 模擬器</h1>
+      <div class="spacer"></div>
+      <span class="cpu"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg> CPU</span>
+      <button id="help" class="help" aria-label="操作說明"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg><span>操作說明</span></button>
+      <button id="run" class="primary" form="settings" type="submit" title="執行模擬 (Ctrl + Enter)"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>執行模擬</span></button>
+    </div>
+    <nav aria-label="跳到操作區">
+      <a href="#settings">設定</a><a class="paintOnly" href="#painting">著色</a>
+      <a href="#chart">曲線</a><a href="#records">紀錄</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <form class="card" id="settings" autocomplete="off">
+      <div class="toolbar">
+        <h2><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg> 模擬設定</h2>
+        <button type="button" id="reset" class="light" title="回到預設範例"><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg> 重設</button>
+      </div>
+      <fieldset id="inputs">
+        <section class="preset">
+          <label for="preset">載入範例</label>
+          <select id="preset">
+            <option value="paint">雙區著色 · 16 段</option>
+            <option value="interface">著色驗證 · 非均勻交界</option>
+            <option value="sine">正弦電荷分布</option>
+            <option value="three">三頂點驗證 · 非均勻網格</option>
+            <option value="layer">雙層介電質</option>
+            <option value="gaussian">高斯電荷分布</option>
+            <option value="constant">均勻電荷分布</option>
+            <option value="edited" disabled>自訂設定</option>
+          </select>
+          <div class="choice" id="editor">
+            <button type="button" id="paintMode">著色建模</button>
+            <button type="button" id="numericMode">數值輸入</button>
+          </div>
+        </section>
+        <section>
+          <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> 網格與材料</h3>
+            <select class="compact" aria-label="網格類型" name="mesh" id="mesh">
+              <option value="uniform">均勻網格</option><option value="custom">自訂座標</option>
+            </select>
+          </div>
+          <div class="pair">
+            <div id="uniformSize">
+              <label for="length">長度 L</label>
+              <input name="length" id="length" inputmode="decimal">
+            </div>
+            <div id="customSize" hidden><label for="coordinates">頂點座標 x</label>
+              <textarea id="coordinates" name="coordinates" rows="1" spellcheck="false"></textarea>
+            </div>
+            <div><label for="unit">長度單位</label>
+              <select id="unit" name="unit">
+                <option value="m">m</option><option value="mm">mm</option>
+                <option value="um">μm</option><option value="nm">nm</option>
+              </select>
+            </div>
+            <div id="count"><label for="segments">線段數</label>
+              <input name="segments" id="segments" inputmode="numeric">
+            </div>
+          </div>
+          <div class="row numeric"><label for="epsilon">介電常數 ε</label>
+            <div class="input"><input name="epsilon" id="epsilon" title="可輸入共用值或依序填寫每段數值" spellcheck="false"><span>F/m</span></div>
+          </div>
+        </section>
+        <section class="paintOnly">
+          <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg> 線段色票</h3>
+            <button type="button" id="addRegion">＋ 新增區域</button></div>
+          <div id="regions" class="swatches" aria-label="選擇區域"></div>
+          <div class="row"><label for="paintEpsilon">區域 <b class="letter"></b> · 介電常數 ε</label>
+            <div class="input"><input id="paintEpsilon" spellcheck="false"><span>F/m</span></div></div>
+          <div class="row"><label for="paintRho">區域 <b class="letter"></b> · 電荷密度 ρ</label>
+            <div class="input"><input id="paintRho" spellcheck="false"><span>C/m³</span></div></div>
+          <small>修改色票會同步更新所有同色線段。</small>
+        </section>
+        <section class="paintOnly">
+          <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg> 端點色票</h3><span class="subtle">Dirichlet</span></div>
+          <div id="contacts" class="swatches" aria-label="選擇端點電位"></div>
+          <div class="row"><label for="paintV">色票 <b id="pointLetter"></b> · 指定電位</label>
+            <div class="input"><input id="paintV" spellcheck="false"><span>V</span></div></div>
+        </section>
+        <section class="numeric">
+          <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg> 電荷分布</h3>
+            <select class="compact" aria-label="電荷分布" name="profile" id="profile">
+              <option value="sine">正弦波</option><option value="gaussian">高斯</option>
+              <option value="constant">均勻</option><option value="custom">逐點輸入</option>
+            </select>
+          </div>
+          <label for="rho" id="rhoLabel">電荷密度振幅 ρ₀</label>
+          <div class="input"><textarea name="rho" id="rho" rows="1" spellcheck="false"></textarea><span>C/m³</span></div>
+          <div class="pair row" id="gauss" hidden>
+            <div><label for="center">中心位置</label><div class="input"><input name="center" id="center"><span class="dist"></span></div></div>
+            <div><label for="sigma">標準差 σ</label><div class="input"><input name="sigma" id="sigma"><span class="dist"></span></div></div>
+          </div>
+          <small id="sampling"></small>
+        </section>
+        <section class="numeric">
+          <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg> 邊界電位</h3><span class="subtle">Dirichlet</span></div>
+          <div class="pair">
+            <div><label for="left">左端</label><div class="input"><input name="left" id="left"><span>V</span></div></div>
+            <div><label for="right">右端</label><div class="input"><input name="right" id="right"><span>V</span></div></div>
+          </div>
+        </section>
+        <section>
+          <h3><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg> 微分模式</h3>
+          <div class="choice">
+            <label><input type="radio" name="mode" value="analytic"><span>解析</span></label>
+            <label><input type="radio" name="mode" value="dense"><span>DenseAD</span></label>
+            <label><input type="radio" name="mode" value="sparse"><span>SparseAD</span></label>
+          </div>
+          <details id="advanced">
+            <summary>進階設定 <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <label for="initial">初始電位 φ₀</label>
+            <div class="input"><textarea name="initial" id="initial" rows="1"></textarea><span>V</span></div>
+            <small>共用值或每個頂點一個值，以逗號分隔。</small>
+          </details>
+        </section>
+        <div class="file-tools">
+          <input id="file" type="file" accept=".json" hidden>
+          <button type="button" id="load"><svg class="ico" aria-hidden="true"><use href="#i-load"/></svg> 匯入設定</button>
+          <button type="button" id="save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> 儲存設定</button>
+        </div>
+      </fieldset>
+    </form>
+    <div class="results">
+      <div id="error" role="alert" hidden></div>
+      <section class="card paintOnly" id="painting" tabindex="-1">
+        <div class="toolbar">
+          <h2><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> 區域著色</h2>
+          <div class="tools">
+            <span id="meshInfo"></span>
+            <button id="undo" class="light" disabled><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg>復原</button>
+          </div>
+        </div>
+        <div class="paintBody">
+          <div id="mismatch" hidden><span></span> <button id="resetEdges">重新分段並全塗 A</button></div>
+          <div id="lineEditor">
+            <div class="paintHint">
+              <span>點選或拖曳線段套用 <b id="edgeHint"></b></span>
+              <span>點選左右圓點套用 <b id="pointHint"></b></span>
+            </div>
+            <div class="track">
+              <button id="leftPoint" class="point"></button>
+              <canvas id="strip" aria-label="按實際長度繪製的線段，亦可在下方指定段號著色"></canvas>
+              <button id="rightPoint" class="point"></button>
+            </div>
+            <div class="ends"><span id="leftLabel"></span><span id="rightLabel"></span></div>
+            <div class="range">
+              <span id="inspect" role="status"></span>
+              <div class="tools">第 <input id="from" aria-label="起始段" inputmode="numeric"> 至
+                <input id="to" aria-label="結束段" inputmode="numeric"> 段
+                <button id="applyRange">著色</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="card" id="chart">
+        <div class="toolbar">
+          <div class="tabs" aria-label="顯示物理量">
+            <button data-quantity="phi" aria-pressed="true">電位 φ</button>
+            <button data-quantity="field" aria-pressed="false">電場 E</button>
+            <button data-quantity="rho" aria-pressed="false">電荷密度 ρ</button>
+          </div>
+          <div class="tools">
+            <label class="check"><input type="checkbox" id="dots" checked>頂點</label>
+            <button id="expand" class="icon" title="放大圖表" aria-label="放大圖表"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          </div>
+        </div>
+        <div class="summary">
+          <div id="state" role="status" aria-live="polite">準備中</div>
+          <div id="legend"></div>
+        </div>
+        <div id="viewport">
+          <svg id="plot" role="img" tabindex="0" aria-label="位置與電位曲線，可用方向鍵讀取數值"></svg>
+        </div>
+        <div class="metrics">
+          <div><span><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg> 最高電位</span><strong id="maximum">—</strong> V</div>
+          <div><span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg> 最低電位</span><strong id="minimum">—</strong> V</div>
+          <div><span>最大內點殘差</span><strong id="interior">—</strong> C/m²</div>
+          <div><span>最大邊界殘差</span><strong id="boundary">—</strong> V</div>
+        </div>
+      </section>
+      <section class="card records" id="records">
+        <div class="toolbar">
+          <div class="tabs">
+            <button id="historyTab" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg> 模擬紀錄 <span id="total">0</span></button>
+            <button id="dataTab" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg> 數值表</button>
+          </div>
+          <button id="csv" class="light" title="匯出目前選取的結果" disabled><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span>匯出 CSV</span></button>
+        </div>
+        <div id="history">
+          <div class="scroll">
+            <table>
+              <thead><tr><th>疊圖</th><th>模擬案例</th><th>左端 → 右端</th><th>線段數</th><th>微分模式</th><th>操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">勾選紀錄疊圖比較。載入可還原該次設定與結果。</p>
+        </div>
+        <div id="values" hidden>
+          <div class="scroll"><table>
+            <thead><tr><th>頂點</th><th>x (m)</th><th>φ (V)</th><th>頂點 ρ (C/m³)</th><th>右段 E (V/m)</th><th>殘差</th><th>單位</th><th>右段區域</th><th>右段 ε (F/m)</th><th>右段 ρ (C/m³)</th><th>端點</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <div class="pager"><button id="previous">上一頁</button><span id="page"></span><button id="next">下一頁</button></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="toolbar"><h2 id="guideTitle">操作說明</h2><button id="close" class="icon" aria-label="關閉"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <article>
+      <h3>一維 Poisson 方程</h3>
+      <p>−d(ε dφ/dx)/dx = ρ。固定電荷、兩端定電位，使用頂點中心 Box 法。電場 E = −Δφ/Δx，顯示在各線段上。</p>
+      <h3>用顏色設定環境</h3>
+      <p>在線段色票選 A、B 或新增區域，填入絕對介電常數及電荷密度，再點選或拖曳線段。密集網格可指定第 1 至第 N 段。端點請先選 P 或 Q 並設定電位，再點左右圓點。相同色票共用參數。復原可撤銷上次著色。</p>
+      <p>線段電荷密度為分段常數。交界頂點按相鄰半段長度加權。曲線上方色帶保留主紀錄求解時的配色。電荷圖顯示線段原值，數值表另列頂點值。</p>
+      <p>變更座標但段數相同時依段號保留顏色，改變段數須重新分段。切換「數值輸入」可用另一組參數。儲存設定前先選好要保留的模式。</p>
+      <h3>試做兩次模擬</h3>
+      <p>選「三頂點驗證」並執行，再將右端從 9 V 改成 12 V 重跑。中間頂點應由 1 V 變成 2 V。相同範圍會自動疊上前次曲線，可在模擬紀錄勾選或取消。</p>
+      <h3>輸入與單位</h3>
+      <p>長度單位適用於座標、長度及高斯參數，切換單位會重新解讀原數字。自訂網格請輸入遞增座標，用空格或逗號分隔。可設 1–16,384 段。ε 可填一個共用值或每段各填一個，電荷密度逐點輸入時須與頂點數相同。</p>
+      <h3>讀取與保存</h3>
+      <p>圖表移動游標、點按或用方向鍵查看求解點。曲線連線為線性插值，密集網格會省略部分圓點。表格與 CSV 使用 SI 單位，殘差摘要為絕對值。按 Ctrl / ⌘ + Enter 執行。</p>
+      <p>此分頁保留最近 12 筆成功紀錄，重新整理即清除。儲存設定可下載目前的輸入，匯出 CSV 則下載圖表主紀錄的數據。</p>
+    </article>
+  </dialog>
+  <noscript>請啟用 JavaScript 操作模擬器。</noscript>
+</body>
+</html>
