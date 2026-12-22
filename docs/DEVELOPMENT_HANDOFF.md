@@ -1,12 +1,18 @@
 # 最新交接
 
-**2026-12-22 · 開發線 `work` · M0 與 M1 一維版完成，M2 組裝方案已選，設計稿待審閱**
+**2026-12-22 · 開發線 `work` · M0、M1 與 M2 一維 CPU 版完成**
 
-本次從 `work@b333134` 接手，只更新設計與交接文件。M1 程式與測試基準為 `b987b73`，M0 維持 `33775d2`。無已知環境阻塞或需接手的未提交程式變更。實際工作區與遠端版本須按 [AGENTS.md](../AGENTS.md) 重新核對。
+本次從 `work@59e749a` 接手。M2 程式與範例基準 `d4b8070`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
-## M2 下一步
+## M2 成果與下一步
 
-負責人已選 [C 方案](decisions/technical/TDR-0002-math.md)，以共用數值核心搭配 AD 轉換層，保留 DenseAD、SparseAD，未來再比較實際效能。[一維 Poisson 設計稿](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)的介面、求解方法與驗收條件仍待負責人審閱。尚未實作 M2。審閱後先寫實作計畫，再用測試驗證重複索引的累加、兩種 AD 及解析偏導的一致性。算例預期值見[進度](DEVELOPMENT_STATUS.md#m2-設計核對)。
+負責人核准 [C 方案](decisions/technical/TDR-0002-math.md)與[設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。按[計畫](superpowers/plans/2026-12-22-m2-assembly-poisson-1d.md)完成五組測試驅動開發。從 [README](../README.md) 的非均勻網格範例開始。
+
+- [Assembly](../assembly/core.py) 累加重複列欄及長方形區塊，[ADAdapter](../assembly/ad.py) 接受 Dense 局部方向對應的全域欄號或 Sparse 的全域鍵。保留兩種 AD，未量測效能。
+- [一維 Poisson](../device/poisson.py) 採頂點中心 Box 法，固定 ρ、逐段 ε、兩端 Dirichlet。`assemble_poisson` 回傳 R 和 CSR Jacobian。`solve_poisson` 更新 φ 並回傳驗過的殘差。三路均顯式選模式。
+- 根目錄 `python3 -B -W error -m unittest discover -v` 共 73 項通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
+
+**建議下一步，待決定**　若先驗證一維分區，沿用 M2 的非均勻兩段與分段 ε 案例，先決定每區按線段或頂點計數、交界方程由誰累加。再比對未分區的逐段通量、R、J 與解。若先做 M3，從 [PN 接面草案](superpowers/specs/2026-12-21-device-mvp-design.md)確認未知量、尺度化與平衡時的接觸條件。固定電荷的單次線性修正只適用 M2。
 
 ## M1 一維成果
 
@@ -18,7 +24,7 @@
 
 ## 留待後續
 
-分區等一維 Poisson 開工後再做。負責人希望把固定格數的相鄰網格分區，評估以 GPU shared memory 暫存 Ghost 資料。按線段或頂點分區、尾區與交界歸屬、跨區塊交換均未定案。一維可先比對未分區解，再測傳輸與求解開銷。
+一維 Poisson 已有未分區基準。負責人希望把固定格數的相鄰網格分區，評估以 GPU shared memory 暫存 Ghost 資料。按線段或頂點分區、尾區與交界歸屬、跨區塊交換均未定案。一維可先比對未分區解，再測傳輸與求解開銷。
 
 後續矩形動態細分採四元樹管理，細分可先留在 CPU。CPU 和實體 GPU 都須求解矩形 Poisson，先比較速度與準確度，再評估四元樹三角化。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md) 與 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md)。尚無 CPU／GPU 求解結果或加速比。硬體、後端、比較門檻與粗細介面通量公式待選。
 
@@ -40,7 +46,3 @@
 - 開新 Cloud 任務請選 `work`。用 `git log -1 -- docs/DEVELOPMENT_HANDOFF.md` 查交接版本，按 [AGENTS.md](../AGENTS.md) 核對本機及遠端。保留 `main`。
 - 接手時查看[參考用資料夾](../參考用/)下各主題的新增檔案。[other](../參考用/other/) 已有 pyEDA、GSS 手冊與原始碼（基準 `8da5a25`）。引用前核對來源、授權、單位及適用條件。
 - 獨立審查後已修正次正規數斜率的捨入順序，並封住透過 size 建立矩陣、透過可變 mode 改變求解器設定的路徑。極小斜率在乘導數種子前仍可能下溢，重現案例見[尚未處理](DEVELOPMENT_STATUS.md#尚未處理)。
-
-## M2 第一個物理算例
-
-建議 M2 先寫一個無因次的一維 Poisson 組裝測試。取 x=(0,1,3)、φ=x²、ε=1，兩端 Dirichlet 值為 0 和 9。採通量 F=−ε dφ/dx，內點的通量差為 −4−(−1)=−3，等於源項 −2 乘控制長度 1.5。若殘差定為右通量減左通量再減積分源項，內點殘差應為 0，該列對三個電位的偏導為 (−1,1.5,−0.5)。現有 `mapADVar` 會覆寫重複索引，須驗證相鄰段的貢獻能正確累加。組裝通過後再驗解析解與網格收斂。

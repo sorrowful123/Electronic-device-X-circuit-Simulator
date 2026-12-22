@@ -25,7 +25,18 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 | [Field](../device/field.py) | 同一網格上頂點或線段的一維 float64 純量場。單位只作標記 | `values` 是唯讀檢視，`assign()` 先驗證整組值再更新。位置、角色不隨更新改變 |
 | [DofMap](../device/dof.py) | 按宣告順序為各 `unknown` 場分配從 0 開始的連續欄號，場內按實體編號排列 | `index(name, entity)` 與 `key(column)` 互查。`local(keys)` 按局部 AD 的順序取回全域欄號，保留重複項 |
 
-同一個 `DofMap` 中的場必須共用同一個網格物件，名稱不得重複。`parameter` 與 `derived` 不占欄號。材料交界共用幾何頂點，每個頂點未知場在該處只有一個值。跨材料拆分、Dirichlet 方程與全域累加尚未實作。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md)。
+同一個 `DofMap` 中的場必須共用同一個網格物件，名稱不得重複。`parameter` 與 `derived` 不占欄號。材料交界共用幾何頂點，每個頂點未知場在該處只有一個值。跨材料拆分待設計。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md)。
+
+### 共用組裝器與一維 Poisson
+
+| 入口 | 責任 |
+| --- | --- |
+| [`assembly.Assembly(N)`](../assembly/core.py) | `add_block(rows, cols, r, K)` 先驗整筆再累加。允許長方形、重複列欄與空欄。每次 `finish()` 產生獨立的 float64 殘差與 CSR Jacobian。核心只依賴 Python、NumPy 和 SciPy |
+| [`assembly.ad.ADAdapter(a)`](../assembly/ad.py) | `add_ad(row, expr, columns=None)` 將一個 AD 純量轉成一個數值區塊。Dense 要列出各局部位置對應的全域欄號，Sparse 已有全域鍵，空導數也保留函數值 |
+| [`device.assemble_poisson`](../device/poisson.py) | 非均勻線段各自提供一對反號通量，經解析區塊或兩列 AD 送入同一個組裝器。頂點電荷只積分一次。最後以 Dirichlet 單位列替換兩端，內點保留對端點的依賴，矩陣一般不對稱 |
+| [`device.solve_poisson`](../device/poisson.py) | SciPy `spsolve` 解 J Δφ = −R。以候選電位重新組裝，逐列通過誤差檢查後才呼叫 `phi.assign()`。不切換 ADEngine 的共用預設 |
+
+兩個元件入口都接收 `(phi, epsilon, rho, boundary, *, mode)`。同一時刻的場值與求解過程中的候選電位分開處理。詳見 [M2 設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)與[可執行範例](../README.md)。
 
 ## 目標與責任邊界
 

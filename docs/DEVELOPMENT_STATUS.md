@@ -1,20 +1,43 @@
 # 開發進度
 
-更新日期 2026-12-22。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已按方案 A 實作。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-22。M0、M1 與 M2 一維 CPU 版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
-| M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
+| M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版與一般次方差異見文末。全域組裝見 M2 |
 | M1 Mesh、Field、DOF | [一維第一版](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)已完成，新增 20 項測試 | [分區延至一維 Poisson 開工後](decisions/technical/TDR-0003-mesh.md)，材料側拆分與二維擴充待設計 |
-| M2 一維 Poisson | 已選[組裝方案 C](decisions/technical/TDR-0002-math.md)，[設計稿](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)待審閱 | 共用組裝器、AD 轉換、Poisson 求解與收斂驗證均未實作 |
+| M2 一維 Poisson | [組裝方案 C](decisions/technical/TDR-0002-math.md)與[一維設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)已實作，新增 28 項，三路均達二階 | 固定電荷、兩端定電位，尚未比較 AD 效能或分區 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |
 | GPU 分區、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
 
-## M2 設計核對
+## M2 一維驗證
 
-2026-12-22 從 `work@b333134` 核對[算例](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。用有理數重算重複索引的合計、內點殘差、邊界修正量及分段介電常數的通量。依 [SDR-0001](decisions/scientific/SDR-0001-discretization.md) 的正弦模態公式，8、16、32 段的預期無因次誤差約為 0.00915756、0.00227615、0.000568215，末兩組預期階數約 2.0021。這些是解析預測，尚未執行 M2 求解。DenseAD 和 SparseAD 的實際效能比較延後。
+從 `work@59e749a` 依[實作計畫](superpowers/plans/2026-12-22-m2-assembly-poisson-1d.md)先跑各組失敗測試，再實作及回歸。程式與範例基準 `d4b8070`。Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。根目錄全套 M0 25 項、M1 20 項、M2 28 項，共 73 項通過，無失敗、錯誤或跳過，退出碼 0。[README](../README.md) 三個 Python 範例均可獨立執行。
+
+```sh
+python3 -B -W error -m unittest discover -v
+python3 -B -W error -m examples.poisson_1d
+```
+
+| 測試 | 項數 | 已驗證 |
+| --- | ---: | --- |
+| [數值組裝](../tests/test_assembly.py) | 7 | 2×3 重複索引得 R₀=5、J₀=(7,0,14)。跨塊反序、空欄、快照、拒絕部分寫入與溢位 |
+| [AD 轉換](../tests/test_assembly_ad.py) | 4 | Dense 重複欄相加，Sparse 全域鍵 2 和 10000，空導數、非法映射 |
+| [方程](../tests/test_poisson.py) | 7 | x=(0,1,3) m、ε=1 F/m、ρ=−2 C/m³，φ=(0,1,9) V 時內列為 (−1,1.5,−0.5) F/m²，將內點改為 1.25 V 得殘差 0.375 C/m²。另驗端點替換前抵消、單位與異常輸入 |
+| [求解](../tests/test_poisson_solve.py) | 8 | 初值 (2,0,4) V 經一次修正 (−2,1,5) V 得 (0,1,9) V。ε=(1,4) F/m、ρ=0、端點 (0,3) V 得 (0,2,3) V，兩段通量均 −2 C/m²。另驗單段、100 nm 尺度、逐列容差，模擬奇異警告和不合格更新時原場不變 |
+| [正弦解](../tests/test_poisson_convergence.py) | 2 | 三路誤差皆逐次降低，符合 [SDR-0001](decisions/scientific/SDR-0001-discretization.md) 正弦特徵值公式，絕對差 ≤ 10⁻¹² V |
+
+非解狀態 φ=(2,0.25,4) V、ε=(1,4) F/m、ρ=−2 C/m³，方向 v=(0.5,−1.5,2) V。各列以 1 V 或 1 C/m² 為基準，三路皆得 Jv=(0.5,−9,2)。步長 10⁻⁶ 的中心差分正規化最大差約 4.11×10⁻¹¹，低於 10⁻⁵。
+
+[CPU 範例](../examples/poisson_1d.py)的解析偏導、DenseAD、SparseAD 在下列精度一致。計算誤差使用控制長度加權。此處只比正確性，尚無耗時或加速比。
+
+| 等長段數 | RMS 電位誤差 (V) | log₂(E粗 / E細) |
+| ---: | ---: | ---: |
+| 8 | 9.1575608285×10⁻³ | — |
+| 16 | 2.2761515840×10⁻³ | 2.008367 |
+| 32 | 5.6821522629×10⁻⁴ | 2.002087 |
 
 ## M1 一維驗證
 
@@ -71,7 +94,7 @@ python3 -B -W error ADEngine/ADEngine.py
 | [輔助函數](../tests/test_auxiliary.py) | 4 | aux1、aux2 值與斜率，含零點、切換點以及 ±400、±710、±744 到 ±752.449 的次正規數案例與 ±1000 |
 | [通量數學](../tests/test_flux_math.py) | 4 | Bernoulli、expm1、非單位種子、局部方向導數 |
 
-兩種 AD 的方向導數均為 −1.5563578227225277，中心差分為 −1.5563578227295594，正規化誤差約 4.52 × 10⁻¹²，低於 10⁻⁵。[SDR-0004](decisions/scientific/SDR-0004-ad-numerics.md) 記錄無因次測試式與數值界限。尚未驗證全域 Jacobian 或 PN 接面。
+兩種 AD 的方向導數均為 −1.5563578227225277，中心差分為 −1.5563578227295594，正規化誤差約 4.52 × 10⁻¹²，低於 10⁻⁵。[SDR-0004](decisions/scientific/SDR-0004-ad-numerics.md) 記錄無因次測試式與數值界限。M0 僅驗局部導數，一維 Poisson 全域 Jacobian 見 M2。PN 接面仍待驗證。
 
 獨立審查後已補測 Dense 直接建構的二維 size、可變 mode 與布林 size。另對兩模式補測 aux1(750.5) 和 B(747.9) 等案例。這些位置若用捨入後的函數值計算斜率，結果會相差一個最小浮點刻度，現已分開捨入。
 

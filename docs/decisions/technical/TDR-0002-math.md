@@ -27,4 +27,6 @@
 
 **待驗證**　電路全域矩陣稀疏是負責人考慮字典儲存導數的動機。單一元件的局部偏導仍可能稠密，字典查找的速度優勢尚待量測。先前單一電阻與通量算式的 Python 微型計時排除了播種、映射、組裝和求解，不能據此指定各模擬器永久採用哪個模式。後續以相同輸入、精度與解誤差對照分段及端到端耗時。
 
-**Proposed**　[M2 設計稿](../../superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)提出以一維 Poisson 交叉核對兩種 AD 與解析導數。線性求解器、介面與門檻待審閱。[MVP 草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)中的阻尼 Newton、Gummel 分裂法、尺度化及跨求解器索引另議。
+**Accepted**　負責人核准 [M2 設計](../../superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。以一維線性 Poisson 交叉核對兩種 AD 與解析導數。每次評估使用新的組裝器，局部索引可重複，數值區塊須驗完整筆才寫入。全域 Jacobian 用 CSR，保留端點欄，替換端點列。使用稀疏直接法求一次修正量，驗解後才寫回。單位與殘差門檻見 [SDR-0001](../scientific/SDR-0001-discretization.md)。
+
+**實作**　[數值核心](../../../assembly/core.py)逐項加殘差，COO 轉 CSR 時加總重複座標。[轉換層](../../../assembly/ad.py)保留 Dense 的每個局部位置，Sparse 只走訪現有鍵值。[元件端](../../../device/poisson.py)逐段建立兩個種子，組裝和求解可獨立呼叫。實測見[進度](../../DEVELOPMENT_STATUS.md#m2-一維驗證)。[MVP 草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)中的阻尼 Newton、Gummel 分裂法、尺度化及跨求解器索引另議。
