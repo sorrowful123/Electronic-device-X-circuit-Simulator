@@ -1,9 +1,11 @@
 """Vertex-centred 1D Poisson equation in SI units, per unit cross section."""
 
 from math import isfinite
+import warnings
 
 import numpy as np
 from scipy.sparse import csr_matrix
+from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
 from ADEngine import ADContext
 from assembly import Assembly
@@ -106,6 +108,25 @@ class _Poisson1D:
         _check_finite(residual, "Dirichlet residual")
         return residual, jacobian.tocsr()
 
+    def verify(self, candidate):
+        residual, jacobian = self.assemble(candidate)
+        # At zero potential all fluxes vanish. Only charge and contacts remain.
+        constant = self.source.copy()
+        constant[0], constant[-1] = (-v for v in self.boundary)
+        with np.errstate(over="ignore"):
+            scale = np.abs(constant) + abs(jacobian) @ np.abs(candidate)
+        _check_finite(scale, "residual scale")
+        tolerance = 1e-12 + 1e-10 * scale
+        bad = np.flatnonzero(np.abs(residual) > tolerance)
+        if bad.size:
+            i = bad[0]
+            unit = "V" if i in (0, self.dofs.size - 1) else "C/m^2"
+            raise ValueError(
+                f"{self.name} residual at row {i} is {residual[i]} {unit}, "
+                f"outside ±{tolerance[i]} {unit}"
+            )
+        return residual
+
 
 def assemble_poisson(
     phi: Field, epsilon: Field, rho: Field, boundary, *, mode: str
@@ -117,3 +138,27 @@ def assemble_poisson(
     """
     problem = _Poisson1D(phi, epsilon, rho, boundary, mode)
     return problem.assemble(phi.values)
+
+
+def solve_poisson(
+    phi: Field, epsilon: Field, rho: Field, boundary, *, mode: str
+) -> np.ndarray:
+    """Apply one linear correction to phi and return the recomputed residual.
+
+    Inputs and units follow assemble_poisson. No field is written unless the
+    candidate passes the residual check separately at every vertex.
+    """
+    problem = _Poisson1D(phi, epsilon, rho, boundary, mode)
+    residual, jacobian = problem.assemble(phi.values)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", MatrixRankWarning)
+        try:
+            delta = spsolve(jacobian, -residual)
+        except MatrixRankWarning as exc:
+            raise ValueError(f"singular Poisson system for {phi.name}") from exc
+    with np.errstate(over="ignore"):
+        candidate = phi.values + delta
+    _check_finite(candidate, phi.name)
+    updated_residual = problem.verify(candidate)
+    phi.assign(candidate)
+    return updated_residual
