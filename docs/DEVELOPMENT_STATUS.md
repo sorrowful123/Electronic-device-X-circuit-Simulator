@@ -4,7 +4,7 @@
 
 ## 里程碑
 
-目前編號涵蓋共用數學核心與元件模擬器。下一個主線目標是 M3。沿用 `d8b5f2e` 的分組，M4–M6 尚未逐項分配工作。
+目前 M 系列涵蓋共用數學核心與元件模擬器，下一個數值模擬目標是 M3。沿用 `d8b5f2e` 的分組，M4–M6 尚未逐項分配工作。
 
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
@@ -13,6 +13,7 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
+| GUI 圖形使用者介面 | [必要功能已確認](decisions/technical/TDR-0005-gui.md)，尚未實作 | 跨分支追蹤，平台、框架與交付時程待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 

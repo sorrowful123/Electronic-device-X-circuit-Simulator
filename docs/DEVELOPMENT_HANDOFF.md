@@ -2,9 +2,13 @@
 
 **2026-12-22 · 開發線 `work` · M0、M1 與 M2 一維 CPU 版完成**
 
-本次從 `work@d8b5f2e` 接手，當時遠端 `main` 也在同一提交。只整理研究與[里程碑](DEVELOPMENT_STATUS.md#里程碑)，M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@bdd0335` 接手，遠端 `main` 為 `d8b5f2e`。只更新 GUI 需求、架構與[里程碑](DEVELOPMENT_STATUS.md#里程碑)。M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
-## 本輪研究交接
+## GUI 需求交接
+
+負責人確認產品必須提供 GUI，尚未實作。[TDR-0005](decisions/technical/TDR-0005-gui.md) 分開記錄已確認需求與操作提案。下一步先確認首版要讓使用者完成的工作及使用環境，再選框架。以 M2 一維 Poisson 改參數、求解、比較曲線是候選方案。GUI 的時程及是否納入元件 MVP 尚未決定。
+
+## 一維 Poisson 研究交接
 
 [SDR-0007](decisions/scientific/SDR-0007-poisson-charge.md) 保存重跑條件、解析參考解與[峰值圖](decisions/scientific/figures/poisson-sheet-charge.svg)。高斯電荷的取樣誤差可能被極小殘差掩蓋，指數衰減案例可用來比較初始網格。集中源分配到兩個頂點時，原有頂點電位正確，電荷位置的插值仍低估 41.21%，整條曲線峰高低估 38.46%。
 

@@ -49,8 +49,11 @@ Mixed-Mode Simulation
 
 三個分支可以單獨開發及驗證。電路與元件求解共用數學核心。訓練模型可獨立執行，CPU 元件案例應可在無 PyTorch、無 GPU 的環境執行。詳見 [TDR-0001](decisions/technical/TDR-0001-architecture.md)。
 
+**使用者操作**　[圖形使用者介面（GUI）](decisions/technical/TDR-0005-gui.md)已列為產品必要功能。下表的 GUI 資料流是提案。Mixed-Mode 仍負責頂層耦合，各分支保留獨立執行能力。
+
 | 路徑 | 預期資料流 | 仍需決定 |
 | --- | --- | --- |
+| GUI | 選擇案例 → 編輯參數及單位 → 呼叫所選分支或耦合模擬 → 顯示結果與診斷 | 平台、框架、各分支的操作流程 |
 | 元件 | Mesh + Field → 離散方程 → 局部殘差與導數 → 全域組裝 → 求解 → 更新場 | [網格細分與 GPU 策略](decisions/technical/TDR-0003-mesh.md) |
 | 電路 | 元件與拓撲 → 方程貢獻 → 全域組裝 → 電壓、電流 | 方程建構法，MNA 僅為候選 |
 | 共用數學 | 自由度編號 → 局部微分 → 殘差與 Jacobian 組裝 → 線性或非線性求解 | [求解器、尺度化與索引契約](decisions/technical/TDR-0002-math.md) |
