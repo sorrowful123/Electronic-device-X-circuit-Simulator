@@ -45,6 +45,12 @@ python3 -B -m tests.gui_browser
 
 以 `work@efa4c36` 的 M2 做[同段數比較](decisions/scientific/SDR-0007-poisson-charge.md#固定段數調整窄峰附近的初始間距)，3 種段數 × 2 種布點 × 3 種微分模式共 18 次求解。32 段局部加密的最大取樣電位誤差約 150.50 μV，均勻為 903.49 μV。[二維邊界例](decisions/scientific/SDR-0005-rectangular-poisson.md#二維邊界與初始布點)只核對邊界取樣。另查 GSS 手冊及原始碼，未執行 GSS。
 
+## 材料定義域與集中電荷
+
+2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。現有 GUI 仍按段號著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
+
+在 `work@0bab4f2` 用既有 M2 重跑[雙材料解析驗證](decisions/scientific/SDR-0007-poisson-charge.md#雙材料解析驗證)。材料內部或交界 × 正負電荷 × 粗細網格 × 三種微分模式，共 24 次求解。最大頂點電位誤差低於 5.56×10⁻¹⁷ V，最大電通量密度跳躍誤差低於 4.07×10⁻²⁰ C/m²。位置及等效密度由求解器外指定。另以 `python3 -B -W error -m unittest discover -v` 重跑既有 84 項測試，全部通過。這次僅更新文件，未新增自動測試。
+
 ## M2 後續研究提案
 
 以下是討論用暫編號。範圍與順序尚未核准，可與 M3 交錯安排。原 MVP 草案先在矩形案例做動態細分，是否提前在一維驗證仍待決定。

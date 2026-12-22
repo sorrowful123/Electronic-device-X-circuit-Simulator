@@ -2,13 +2,13 @@
 
 **2026-12-22 · 開發線 `work` · M2 一維 Poisson 可透過 GUI 著色建模與求解**
 
-本次從 `work@efa4c36` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@0bab4f2` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
 ## 本次決策與下一步
 
-負責人確認[初始密度](decisions/technical/TDR-0003-mesh.md#初始網格與使用者調整)應考慮源項分布及二維邊界，並保留使用者調整。已核對 GSS 手冊與程式、[18 次一維求解及二維邊界取樣](DEVELOPMENT_STATUS.md#初始網格密度)。本次只更新文件與[對照圖](decisions/scientific/figures/initial-mesh.svg)，沒有自動布點或二維求解實作。
+負責人確認[求解前以實體座標定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。[初始密度](DEVELOPMENT_STATUS.md#初始網格密度)要考慮源項分布與二維邊界，使用者可調整。現行 GUI 仍綁定段號。本次只更新文件，[既有 84 項測試與 24 次獨立求解](DEVELOPMENT_STATUS.md#材料定義域與集中電荷)通過。
 
-下一步建議用既有著色案例討論「每個特徵寬度至少幾段」與局部間距限制，同時確認如何固定材料交界和接觸位置。現有 GUI 綁定段號，重新分段會重設配色。參數和布點演算法尚未核准。
+下一步建議用[雙材料案例](decisions/scientific/SDR-0007-poisson-charge.md#材料內部與交界的集中源)確認集中源是否採位置與帶符號面電荷密度、建網時保留頂點。先比對電荷在材料內與交界時的電位和兩側 εE，再討論密度參數與舊著色檔轉換。自動布點及集中源輸入尚未實作。二維優先研究界面電荷、暫緩孤立點源屬建議。
 
 負責人已選[獨立函數源項方案 A](decisions/technical/TDR-0005-gui.md#獨立函數源項)，各項與背景電荷按正負相加。[短設計](superpowers/specs/2026-12-22-m2-additive-sources-design.md)中的作用範圍及離散方式待審閱。選 A 並未定案求積演算法。
 

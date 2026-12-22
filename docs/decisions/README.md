@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [TDR-0001](technical/TDR-0001-architecture.md) | Mixed-Mode 與三個獨立分支、PyTorch 的角色 | 耦合介面與電路建模法 |
 | [TDR-0002](technical/TDR-0002-math.md) | 物理方程 AD、M0 設定與比較契約、M2 方案 C（數值組裝核心與 DenseAD、SparseAD 轉換層） | 兩種 AD 的實際效能比較、跨求解器索引、非線性求解與尺度化 |
-| [TDR-0003](technical/TDR-0003-mesh.md) | M1 先做一維 Mesh、Field、DOF。初始密度依源項及二維邊界分布並可調。各網格可選不同細分方法。MVP 矩形四元樹可由 CPU 管理，CPU 與 GPU 均實跑 Poisson | 密度參數、分區與一維 GPU 加速、細分準則與跨格三角形的四元樹映射 |
+| [TDR-0003](technical/TDR-0003-mesh.md) | M1 先做一維 Mesh、Field、DOF。先定義材料範圍，啟動求解才建網。初始密度依源項及二維邊界分布並可調。各網格可選不同細分方法。MVP 矩形四元樹可由 CPU 管理，CPU 與 GPU 均實跑 Poisson | 密度參數、分區與一維 GPU 加速、細分準則與跨格三角形的四元樹映射 |
 | [TDR-0004](technical/TDR-0004-handoff.md) | 可替換技能與跨對話交接 | 外掛品牌及版本不綁定 |
 | [TDR-0005](technical/TDR-0005-gui.md) | GUI 先操作一維 Poisson，以著色指定環境及邊界。獨立函數源項與背景相加。M3 完成後透過 GUI 驗收 | 函數輸入與作用範圍、PN 驗收細節、其他分支操作與長期平台 |
 | [SDR-0001](scientific/SDR-0001-discretization.md) | FVM、Box Method、M2 一維 Poisson 方程與正弦解收斂門檻 | 二維通量公式與收斂門檻、接縫模板與跨格面積驗證的適用範圍 |
@@ -17,7 +17,7 @@
 | [SDR-0004](scientific/SDR-0004-ad-numerics.md) | M0 輔助函數的值、導數與局部驗證 | 元件物理、全域 Jacobian 另驗 |
 | [SDR-0005](scientific/SDR-0005-rectangular-poisson.md) | 先比較矩形動態細分的求解速度與準確度，再評估四元樹三角化 | 粗細子面通量、對照案例、精度與計時細節 |
 | [SDR-0006](scientific/SDR-0006-control-volume-transfer.md) | 研究中，尚未選定改網轉移方法 | 新舊控制體積相交、載子總量與局部峰值、跨材料轉移 |
-| [SDR-0007](scientific/SDR-0007-poisson-charge.md) | 研究中，含窄峰取樣反例、GUI 著色線段換算及三組算例 | 函數求積、指數衰減與初始網格、面電荷的表示及峰值重建 |
+| [SDR-0007](scientific/SDR-0007-poisson-charge.md) | 研究中，含窄峰取樣反例、GUI 著色換算與材料內部及交界的集中電荷驗證 | 函數求積、指數衰減與初始網格、一維集中源輸入、二維界面與孤立點的範圍 |
 
 ## 更新方法
 
