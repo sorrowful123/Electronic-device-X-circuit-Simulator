@@ -8,11 +8,13 @@
 | M1 Mesh、Field、DOF | [已確認各網格可選不同細分方法](decisions/technical/TDR-0003-mesh.md)，未實作 | 資料結構、索引與邊界契約 |
 | M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
-| M4–M6 二維矩形、三角 Poisson 與動態細分 | 未實作 | 通量守恆、誤差及細分前後比較 |
-| GPU、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
+| M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |
+| GPU 分區、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
 
-2026-12-22 的[接縫研究與重現條件](decisions/scientific/SDR-0001-discretization.md)分為以下三組。獨立實驗未計入 M1 或二維 Poisson 驗收，版本庫保留模板表、幾何與數值基準，未納入實驗腳本。
+2026-12-22 核對 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md) 的矩形粗細介面反例。把座標和子面長度同乘 h=2⁻ᵏ（k=0…5），測四個法向與 φ=1、1+x、1+y。以有理數比較直接格心差分與精確通量，72 組的整面總量皆吻合，但 144 個子面中有 48 個出現 ±h/3 的誤差。這是候選公式的反例，未執行 Poisson 求解。
+
+同日的[三角形接縫研究與重現條件](decisions/scientific/SDR-0001-discretization.md)分為以下三組。獨立實驗未計入 M1 或二維 Poisson 驗收，版本庫保留模板表、幾何與數值基準，未納入實驗腳本。
 
 - 熱平衡製造解比較三種接法、五種解析度及四種電位分布。
 - 兩種過渡模板各驗 16 種遮罩。3×3 根格的 512 種單層細分各跑兩種模板，1,024 組通過幾何與線性場檢查。
