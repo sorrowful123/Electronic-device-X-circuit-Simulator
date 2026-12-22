@@ -1,5 +1,7 @@
 import { colors, draw, number, units } from "./plot.js";
 import { createPainter, validPaint } from "./paint.js";
+import {meshNames, generated, options, readOptions, setOptions, validOptions,
+        editIntervals, meshFields, report} from "./meshing.js";
 
 const $ = id => document.getElementById(id);
 const form = $("settings");
@@ -25,30 +27,44 @@ const presets = {
   gaussian: {...defaults, profile: "gaussian", rho: "500", segments: "64", right: "0"},
   constant: {...defaults, profile: "constant", rho: "200", right: "0"}
 };
+presets.manual = {...defaults, mesh:"manual", meshOptions:options([
+  {width:"0.5",count:"12",ratio:"0.85"}, {width:"0.5",count:"12",ratio:"1.1764705882352942"}
+]),paint:{...presets.paint.paint,edges:[0,1]}};
+presets.rules = {...defaults, mesh:"rules",unit:"nm",meshOptions:options([
+  {width:"400",count:"50",ratio:"1"},{width:"4",count:"5",ratio:"1"},
+  {width:"400",count:"50",ratio:"1"}],{target:"105",minimum:"5"}),
+  paint:{...presets.paint.paint,edges:[0,1,0]}};
+presets.adaptive = {...presets.gaussian,mesh:"adaptive",meshOptions:options([
+  {width:"1",count:"8",ratio:"1"}],{threshold:"0.01",growth:"2"})};
 const modes = { dense:"DenseAD", sparse:"SparseAD", analytic:"解析" };
 const profiles = { sine:"正弦波", gaussian:"高斯", constant:"均勻", custom:"自訂" };
 const keys = Object.keys(defaults);
-const painter = createPainter(() => { clearError(); state(); });
+const painter = createPainter(() => { clearError(); fields(); discardPreview(); state(); });
 function read() {
   const values = Object.fromEntries(keys.map(k => [k, form.elements.namedItem(k).value]));
   const paint = painter.get();
   if (paint) values.paint = paint;
+  if (generated()) values.meshOptions = readOptions();
   return values;
 }
-const same = (a, b) => keys.every(k => a[k] === b[k]) && JSON.stringify(a.paint) === JSON.stringify(b.paint);
+const same = (a, b) => keys.every(k => a[k] === b[k]) && JSON.stringify(a.paint) === JSON.stringify(b.paint) &&
+  JSON.stringify(a.meshOptions) === JSON.stringify(b.meshOptions);
 const tag = run => "#" + String(run.id).padStart(2, "0");
-const nameOf = run => run.inputs.paint ? "著色" : profiles[run.inputs.profile];
+const nameOf = run => (meshNames[run.inputs.mesh] ? meshNames[run.inputs.mesh]+" · " : "") +
+  (run.inputs.paint ? "著色" : profiles[run.inputs.profile]);
 const boundary = ({inputs:c}) => (c.paint ? c.paint.points.map(i => c.paint.contacts[i]) : [c.left,c.right])
   .map(v => number(Number(v))).join(" → ") + " V";
 const seriesTitle = run => tag(run) + " " + nameOf(run) + " · " + boundary(run);
 let current = null, counter = 0, quantity = "phi", page = 0;
 let history = [], overlays = [], busy = false;
+let previewing = false, lastMesh = "uniform";
 const pageSize = 50;
 
 function fields() {
   const custom = $("mesh").value === "custom";
-  $("uniformSize").hidden = $("count").hidden = custom;
+  $("uniformSize").hidden = $("count").hidden = custom || generated();
   $("customSize").hidden = !custom;
+  meshFields();
   const profile = $("profile").value;
   $("gauss").hidden = profile !== "gaussian";
   document.querySelectorAll(".dist").forEach(el => el.textContent = units[$("unit").value][1]);
@@ -62,6 +78,8 @@ function fields() {
     constant: "所有頂點使用相同的電荷密度。",
     custom: "每個頂點一個值，以逗號或空格分隔。"
   }[profile];
+  if (generated() && ["sine","gaussian"].includes(profile))
+    $("sampling").textContent = "依控制體積積分平均，每次細分後重算。長度沿用網格單位。";
 }
 
 function state() {
@@ -98,22 +116,50 @@ function showError(message, key) {
 function fill(config) {
   clearError();
   keys.forEach(k => form.elements.namedItem(k).value = config[k]);
+  lastMesh = config.mesh;
+  setOptions(config.meshOptions);
+  discardPreview();
   painter.set(config.paint, presets.paint.paint);
   fields();
   state();
 }
 $("preset").onchange = () => fill(presets[$("preset").value]);
 $("reset").onclick = () => fill(presets.paint);
+editIntervals((i, add) => {
+  painter.changeInterval(i,add);
+  discardPreview();
+  clearError();
+  fields();
+  state();
+});
 form.oninput = e => {
   if (e.target === $("preset") || e.target === $("file")) return;
-  if (["mesh","segments","coordinates","length","unit"].includes(e.target.id)) painter.syncMesh();
+  discardPreview();
+  if (e.target === $("mesh") && generated() && !Object.hasOwn(meshNames,lastMesh)) {
+    const model = painter.intervals(lastMesh);
+    if (!model) {
+      $("mesh").value = lastMesh;
+      showError("請先核對原始網格與配色。最多可轉換 256 個實體區間，也可載入參數式範例。","mesh");
+      return;
+    }
+    setOptions(options(model.rows,{start:model.start}));
+  }
+  lastMesh = $("mesh").value;
+  if (["mesh","segments","coordinates","length","unit","start"].includes(e.target.id) ||
+      e.target.closest("#intervals")) painter.syncMesh();
   clearError();
   fields();
   state();
 };
 
-async function run() {
+function discardPreview() {
+  if (previewing) report(current?.result,current?.inputs.unit);
+  previewing = false;
+}
+$("preview").onclick = () => run(true);
+async function run(preview=false) {
   if (busy) return;
+  discardPreview();
   const inputs = read();
   busy = true;
   clearError();
@@ -121,13 +167,19 @@ async function run() {
   $("run").querySelector("span").textContent = "求解中…";
   state();
   try {
-    const response = await fetch("api/poisson", {
+    const response = await fetch(preview ? "api/mesh" : "api/poisson", {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(inputs)
     });
     const result = await response.json();
     if (!response.ok) {
       $("inputs").disabled = false;
       showError(result.error, result.field);
+      return;
+    }
+    if (preview) {
+      previewing = true;
+      report(result,inputs.unit,true);
+      $("meshReport").scrollIntoView({block:"nearest"});
       return;
     }
     // Every history entry owns both the original inputs and the returned values.
@@ -170,6 +222,8 @@ function plot() {
 
 function refresh() {
   const result = current?.result;
+  previewing = false;
+  report(result,current?.inputs.unit);
   $("total").textContent = history.length;
   $("csv").disabled = !current;
   for (const id of ["maximum","minimum","boundary","interior"]) $(id).textContent = "—";
@@ -289,7 +343,9 @@ $("file").onchange = async event => {
     if (!keys.every(k => typeof data[k] === "string") ||
         ("paint" in data && !validPaint(data.paint)) ||
         !Object.hasOwn(modes, data.mode) || !Object.hasOwn(profiles, data.profile) ||
-        !Object.hasOwn(units, data.unit) || !["uniform","custom"].includes(data.mesh)) throw Error();
+        !Object.hasOwn(units, data.unit) ||
+        (!["uniform","custom"].includes(data.mesh) &&
+         (!Object.hasOwn(meshNames,data.mesh) || !validOptions(data.meshOptions)))) throw Error();
     fill(data);
   } catch {
     showError("設定檔無效。請選擇由本介面儲存的 JSON 檔案。");

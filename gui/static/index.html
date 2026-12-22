@@ -61,6 +61,9 @@
           <label for="preset">載入範例</label>
           <select id="preset">
             <option value="paint">雙區著色 · 16 段</option>
+            <option value="manual">手動 · XMESH 漸變間距</option>
+            <option value="rules">規則式 · 三區薄層</option>
+            <option value="adaptive">自適應 · 高斯電荷</option>
             <option value="interface">著色驗證 · 非均勻交界</option>
             <option value="sine">正弦電荷分布</option>
             <option value="three">三頂點驗證 · 非均勻網格</option>
@@ -78,6 +81,9 @@
           <div class="line"><h3><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> 網格與材料</h3>
             <select class="compact" aria-label="網格類型" name="mesh" id="mesh">
               <option value="uniform">均勻網格</option><option value="custom">自訂座標</option>
+              <option value="manual">手動 · XMESH</option>
+              <option value="rules">規則式</option>
+              <option value="adaptive">自適應</option>
             </select>
           </div>
           <div class="pair">
@@ -98,8 +104,66 @@
               <input name="segments" id="segments" inputmode="numeric">
             </div>
           </div>
+          <div id="meshPanel" hidden tabindex="-1">
+            <div class="row" id="seedRow">
+              <label for="seed">初始網格</label>
+              <select id="seed"><option value="manual">手動 · XMESH</option><option value="rules">規則式</option></select>
+            </div>
+            <div class="pair row">
+              <div><label for="start">起點 X.MIN</label><input id="start"></div>
+              <div><label for="limit">最大段數</label><input id="limit" inputmode="numeric"></div>
+            </div>
+            <div class="line row"><b>實體區間</b><button class="light" type="button" id="addInterval">＋ 新增區間</button></div>
+            <div id="intervals"></div>
+            <template id="intervalRow">
+              <div class="interval">
+                <div class="line"><b></b><button type="button" class="light">移除</button></div>
+                <div class="pair"><div><select class="extent" aria-label="指定區間方式"><option value="width">WIDTH</option><option value="end">X.MAX</option></select></div>
+                  <div><input class="extentValue" aria-label="寬度或終點"></div></div>
+                <div class="manualParams">
+                  <select class="spacing" aria-label="分段方式"><option value="count">段數與公比</option><option value="ends">首尾間距</option></select>
+                  <div class="pair countPair">
+                    <div><label>N.SPACES<input class="n" inputmode="numeric"></label></div>
+                    <div><label>RATIO<input class="ratio"></label></div>
+                  </div>
+                  <div class="pair endsPair">
+                    <div><label>首段 H1<input class="h1"></label></div>
+                    <div><label>尾段 H2<input class="h2" placeholder="同 H1"></label></div>
+                  </div>
+                </div>
+              </div>
+            </template>
+            <small>WIDTH 是區寬，X.MAX 是終點。區間依序相接。著色時每區選一種材料。</small>
+            <small id="ratioTip">RATIO = 後段長 ÷ 前段長，1 為等距。首尾間距會配合整數段數微調，請預覽實際值。</small>
+            <div id="rulesPanel">
+              <div class="pair row">
+                <div><label for="target">目標段數</label><input id="target" inputmode="numeric"></div>
+                <div><label for="minimumCount">每區至少</label><input id="minimumCount" inputmode="numeric"></div>
+              </div>
+              <div class="pair row">
+                <div><label for="power">密度指數 n</label><input id="power"></div>
+                <div><label for="maxStep">最大間距</label><input id="maxStep" placeholder="不限"></div>
+              </div>
+              <div class="pair row">
+                <div id="peakRule"><label for="resolution">每 σ 段數 K</label><input id="resolution" placeholder="不限"></div>
+                <div><label for="tolerance">插值門檻 (V)</label><input id="tolerance" placeholder="不限"></div>
+              </div>
+              <small>n 從 0（按長度）到 1（各區等額）。細分時可在上限內增加段數。</small>
+            </div>
+            <div class="row" id="growthRow"><label for="growth">相鄰長短段倍率上限（大於 1）</label>
+              <input id="growth" placeholder="不限"></div>
+            <div id="adaptPanel">
+              <div class="pair row">
+                <div><label for="threshold">電位門檻 (V)</label><input id="threshold"></div>
+                <div><label for="rounds">最多求解輪數</label><input id="rounds" inputmode="numeric"></div>
+              </div>
+              <small>每輪檢查段端電位差和段內插值上界，超標便二分重算。達標仍需檢查實際精度。</small>
+            </div>
+            <button type="button" id="preview">預覽初始網格</button>
+          </div>
           <div class="row numeric"><label for="epsilon">介電常數 ε</label>
             <div class="input"><input name="epsilon" id="epsilon" title="可輸入共用值或依序填寫每段數值" spellcheck="false"><span>F/m</span></div>
+            <small id="epsilonHint" hidden>可輸入共用值或依實體區間順序各填一個值。</small>
           </div>
         </section>
         <section class="paintOnly">
@@ -151,7 +215,7 @@
             <summary>進階設定 <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <label for="initial">初始電位 φ₀</label>
             <div class="input"><textarea name="initial" id="initial" rows="1"></textarea><span>V</span></div>
-            <small>共用值或每個頂點一個值，以逗號分隔。</small>
+            <small>共用值或每個頂點一個值，以逗號分隔。自適應模式使用共用值。</small>
           </details>
         </section>
         <div class="file-tools">
@@ -193,6 +257,7 @@
           </div>
         </div>
       </section>
+      <section class="card" id="meshReport" hidden aria-live="polite"></section>
       <section class="card" id="chart">
         <div class="toolbar">
           <div class="tabs" aria-label="顯示物理量">
@@ -256,6 +321,8 @@
       <p>線段電荷密度為分段常數。交界頂點按相鄰半段長度加權。曲線上方色帶保留主紀錄求解時的配色。電荷圖顯示線段原值，數值表另列頂點值。</p>
       <p>變更座標但段數相同時依段號保留顏色，改變段數須重新分段。切換「數值輸入」可用另一組參數。儲存設定前先選好要保留的模式。</p>
       <h3>試做兩次模擬</h3>
+      <p>「手動 · XMESH」依單位輸入起點、每區寬度或終點。設定段數和公比，或給定首尾間距。可預覽各區實際值。這三種新模式在區間上著色，調整細分數仍保留色票。</p>
+      <p>「規則式」按密度指數和每區下限分配初始網格，選填間距、插值及倍率限制。「自適應」可從手動或規則式開始，檢查每輪的電位變化和插值指標。超限時請自行調參，舊結果仍保留。三種模式的連續電荷均對控制體積積分平均。逐點電荷只可用固定網格。</p>
       <p>選「三頂點驗證」並執行，再將右端從 9 V 改成 12 V 重跑。中間頂點應由 1 V 變成 2 V。相同範圍會自動疊上前次曲線，可在模擬紀錄勾選或取消。</p>
       <h3>輸入與單位</h3>
       <p>長度單位適用於座標、長度及高斯參數，切換單位會重新解讀原數字。自訂網格請輸入遞增座標，用空格或逗號分隔。可設 1–16,384 段。ε 可填一個共用值或每段各填一個，電荷密度逐點輸入時須與頂點數相同。</p>

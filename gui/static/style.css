@@ -222,3 +222,25 @@ article h3 { color:var(--ink) }
   .mark,.help,.check { display:none }
   .tabs { gap:10px }
 }
+
+/* Interval editor and the preview / solved mesh share the same physical scale. */
+#meshPanel { margin-top:10px }
+#meshPanel .line { margin-bottom:6px }
+#meshPanel b, #meshReport b { color:var(--green); font-size:13px }
+#intervals { display:grid; gap:9px; max-height:388px; overflow:auto }
+.interval { border:1px solid #dce7ed; border-radius:9px; padding:8px 10px; background:#f6f9fb }
+.interval .manualParams > select, .interval .manualParams .pair { margin-top:8px }
+.interval label { margin:0; font-size:12px }
+.interval input, .interval select { font-size:13px; padding-left:7px }
+.interval button.light { padding:2px 4px }
+#preview { margin-top:12px; border:1px solid #98cfc9; background:#effbf8; color:#006e62; border-radius:8px; width:100%; padding:8px }
+#meshReport { padding:14px 21px; scroll-margin-top:120px }
+#meshReport svg { display:block; background:#e3f4ef; stroke:var(--green); stroke-width:1.6; width:100%; height:23px }
+#meshReport p, #meshReport summary { font-size:13px; margin:7px 0 0; color:var(--muted) }
+#meshReport summary { color:var(--green); font-weight:600 }
+#meshReport details { max-height:168px; overflow:auto }
+@media(max-width:480px) {
+  #mesh { max-width:130px }
+  .interval select { font-size:12px }
+  #meshReport { padding-inline:12px }
+}

@@ -1,4 +1,5 @@
 import {materials, number, terminals, units} from "./plot.js";
+import {boundaries, generated} from "./meshing.js";
 
 const $ = id => document.getElementById(id);
 const letters = "ABCDEFGH";
@@ -14,8 +15,9 @@ export function validPaint(p) {
 }
 
 // Work in the displayed length unit. The server revalidates the actual SI mesh.
-function positions() {
-  if ($("mesh").value === "uniform") {
+function positions(kind=$("mesh").value) {
+  if (kind !== "uniform" && kind !== "custom") return boundaries();
+  if (kind === "uniform") {
     const n = Number($("segments").value), length = Number($("length").value);
     if (!Number.isInteger(n) || n < 1 || n > 16384 || !Number.isFinite(length) || length <= 0) return [];
     return Array.from({length:n+1}, (_, i) => length * (i/n));
@@ -95,7 +97,7 @@ export function createPainter(changed) {
   function inspect(i) {
     hover = i;
     const brush = data.edges[i], r = data.regions[brush];
-    $("inspect").textContent = "第 " + (i + 1) + " 段 · " + letters[brush] +
+    $("inspect").textContent = (generated() ? "區間 " : "第 ") + (i + 1) + (generated() ? " · " : " 段 · ") + letters[brush] +
       " · ε = " + r.epsilon + " F/m  ·  ρ = " + r.rho + " C/m³";
   }
   function syncMesh() {
@@ -103,6 +105,7 @@ export function createPainter(changed) {
     xs = positions();
     fractions = xs.map(x => (x - xs[0]) / (xs.at(-1) - xs[0]));
     $("meshInfo").textContent = n() > 0 ? n() + " 段 · " + xs.length + " 頂點" : "請檢查網格";
+    if (generated() && n() > 0) $("meshInfo").textContent = n()+" 個實體區間";
     $("mismatch").hidden = ready();
     $("lineEditor").hidden = !ready();
     $("resetEdges").hidden = n() <= 0;
@@ -217,6 +220,30 @@ export function createPainter(changed) {
   new ResizeObserver(draw).observe(strip);
   return {
     syncMesh,
+    // On first entering interval mode, compress adjacent runs of the same material.
+    intervals(kind) {
+      const coords = positions(kind);
+      const size = coords.length-1;
+      if (size < 1 || (active && data.edges.length !== size)) return null;
+      const rows = [], colors = [];
+      let start = 0;
+      for (let i=0; i<size; ++i) {
+        if (kind === "uniform" && i+1 < size && (!active || data.edges[i] === data.edges[i+1])) continue;
+        rows.push({end:String(coords[i+1]), count:String(i+1-start), ratio:"1"});
+        colors.push(active ? data.edges[i] : 0);
+        start = i+1;
+      }
+      if (rows.length > 256) return null;
+      data.edges = colors;
+      clearHistory();
+      return {start:String(coords[0]),rows};
+    },
+    changeInterval(i, add) {
+      if (add) data.edges.splice(i,0,0);
+      else data.edges.splice(i,1);
+      clearHistory();
+      syncMesh();
+    },
     get: () => active ? structuredClone(data) : null,
     set(config, fallback) {
       data = structuredClone(config || fallback);

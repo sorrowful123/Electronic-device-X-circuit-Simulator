@@ -178,12 +178,80 @@ def check(page, url):
     assert not errors, errors
 
 
+def check_meshing(page, url):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(url)
+    expect(page.locator("#history tbody tr")).to_have_count(1)
+    expect(page.locator('#mesh option[value="manual"]')).to_have_count(1, timeout=1000)
+    page.locator("#mesh").select_option("manual")
+    intervals = page.locator("#intervals .interval")
+    expect(intervals).to_have_count(2)
+    intervals.first.locator(".n").fill("3")
+    intervals.first.locator(".ratio").fill("2")
+    intervals.last.locator(".spacing").select_option("ends")
+    intervals.last.locator(".h1").fill("0.05")
+    intervals.last.locator(".h2").fill("0.05")
+    page.locator("#preview").click()
+    expect(page.locator("#meshReport")).to_contain_text("預覽")
+    expect(page.locator("#meshReport")).to_contain_text("13 段")
+    expect(page.locator("#total")).to_have_text("1")
+    page.locator("#run").click()
+    expect(page.locator("#total")).to_have_text("2")
+    expect(page.locator("#plot .band")).to_have_count(2)
+    widths = [float(el.get_attribute("width")) for el in page.locator("#plot .band").all()]
+    ends = [float(el.get_attribute("cx")) for el in page.locator('#plot circle[cy="33"]').all()]
+    assert isclose(sum(widths), ends[1]-ends[0], rel_tol=1e-6), widths
+    assert isclose(widths[0], widths[1], rel_tol=1e-6)
+    with page.expect_download() as settings:
+        page.locator("#save").click()
+    saved = Path(settings.value.path()).read_bytes()
+    assert json.loads(saved)["paint"]["edges"] == [0, 1]
+    page.locator("#reset").click()
+    page.locator("#file").set_input_files(
+        {"name": "manual.json", "mimeType": "application/json", "buffer": saved})
+    expect(intervals.first.locator(".ratio")).to_have_value("2")
+    expect(intervals.last.locator(".h2")).to_have_value("0.05")
+    page.locator("#mesh").select_option("rules")
+    page.locator("#target").fill("16")
+    page.locator("#run").click()
+    expect(page.locator("#total")).to_have_text("3")
+    expect(page.locator("#meshReport")).to_contain_text("16 段")
+    page.locator("#limit").fill("8")
+    page.locator("#run").click()
+    expect(page.locator("#error")).to_contain_text("上限")
+    expect(page.locator("#total")).to_have_text("3")
+    page.locator("#preset").select_option("adaptive")
+    page.locator("#run").click()
+    expect(page.locator("#total")).to_have_text("4")
+    expect(page.locator("#meshReport")).to_contain_text("達標")
+    expect(page.locator("#meshReport")).to_contain_text("第 2 輪")
+    page.locator("#preset").select_option("three")
+    page.locator("#mesh").select_option("manual")
+    expect(intervals).to_have_count(2, timeout=1200)
+    expect(intervals.last.locator(".extentValue")).to_have_value("3")
+    page.locator("#run").click()
+    expect(page.locator("#total")).to_have_text("5")
+    expect(page.locator("#maximum")).to_have_text("9")
+    page.locator("#preset").select_option("manual")
+    page.locator("#addInterval").click()
+    expect(intervals).to_have_count(3)
+    intervals.last.locator("button").click()
+    expect(intervals).to_have_count(2)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#preview").click()
+    expect(page.locator("#meshReport")).to_contain_text("預覽")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+
+
 def main():
     with create_server("127.0.0.1", 0) as server, sync_playwright() as pw:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             browser = pw.chromium.launch(executable_path=which("chromium"))
+            check_meshing(browser.new_page(), f"http://127.0.0.1:{server.server_port}/")
             check(browser.new_page(), f"http://127.0.0.1:{server.server_port}/")
             browser.close()
         finally:

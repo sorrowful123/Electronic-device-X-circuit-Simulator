@@ -13,6 +13,7 @@ ASSETS = {
     "/app.js": ("app.js", "text/javascript"),
     "/plot.js": ("plot.js", "text/javascript"),
     "/paint.js": ("paint.js", "text/javascript"),
+    "/meshing.js": ("meshing.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 MAX_BODY = 2 * 1024 * 1024

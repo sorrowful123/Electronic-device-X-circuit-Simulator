@@ -87,7 +87,9 @@ export function draw(svg, runs, key, dots) {
   text(6, 20, label + " (" + symbol + ")", "start");
   // A saved run owns this band. Editing the brushes cannot change past results.
   if (inputs.paint) {
-    const {edges, points} = inputs.paint;
+    const {points} = inputs.paint;
+    // A painted interval may contain many solved edges after refinement.
+    const edges = result.regions.map(letter => "ABCDEFGH".indexOf(letter));
     for (let i = 0; i < edges.length;) {
       let end = i + 1;
       while (end < edges.length && edges[end] === edges[i]) ++end;
