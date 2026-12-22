@@ -1,16 +1,18 @@
 # 開發進度
 
-更新日期 2026-12-21。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已按方案 A 實作。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-22。[M0 計畫](superpowers/plans/2026-12-21-m0-adengine.md)已按方案 A 實作。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
 | M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
-| M1 Mesh、Field、DOF | 未實作 | 資料結構、索引與邊界契約 |
+| M1 Mesh、Field、DOF | [已確認各網格可選不同細分方法](decisions/technical/TDR-0003-mesh.md)，未實作 | 資料結構、索引與邊界契約 |
 | M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
 | M4–M6 二維矩形、三角 Poisson 與動態細分 | 未實作 | 通量守恆、誤差及細分前後比較 |
 | GPU、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
+
+2026-12-22 的[三角形接縫實驗](decisions/scientific/SDR-0001-discretization.md)以獨立腳本比較三種接法、五種解析度及四種電位分布，供後續選型。未計入 M1 或二維 Poisson 里程碑驗收。
 
 ## M0 驗證
 
