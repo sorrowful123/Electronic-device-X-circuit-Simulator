@@ -2,15 +2,15 @@
 
 **2026-12-22 · 開發線 `work` · M0、M1 與 M2 一維 CPU 版完成**
 
-本次從 `work@59e749a` 接手。M2 程式與範例基準 `d4b8070`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@59e749a` 接手。M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
 ## M2 成果與下一步
 
 負責人核准 [C 方案](decisions/technical/TDR-0002-math.md)與[設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。按[計畫](superpowers/plans/2026-12-22-m2-assembly-poisson-1d.md)完成五組測試驅動開發。從 [README](../README.md) 的非均勻網格範例開始。
 
 - [Assembly](../assembly/core.py) 累加重複列欄及長方形區塊，[ADAdapter](../assembly/ad.py) 接受 Dense 局部方向對應的全域欄號或 Sparse 的全域鍵。保留兩種 AD，未量測效能。
-- [一維 Poisson](../device/poisson.py) 採頂點中心 Box 法，固定 ρ、逐段 ε、兩端 Dirichlet。`assemble_poisson` 回傳 R 和 CSR Jacobian。`solve_poisson` 更新 φ 並回傳驗過的殘差。三路均顯式選模式。
-- 根目錄 `python3 -B -W error -m unittest discover -v` 共 73 項通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
+- [一維 Poisson](../device/poisson.py) 採頂點中心 Box 法，固定 ρ、逐段 ε、兩端 Dirichlet。`assemble_poisson` 回傳 R 和 CSR Jacobian。`solve_poisson` 更新 φ 並回傳驗過的殘差。三路均顯式選模式。邊界須依左、右順序提供，字典或集合會被拒絕。
+- 根目錄 `python3 -B -W error -m unittest discover -v` 共 75 項通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
 
 **建議下一步，待決定**　若先驗證一維分區，沿用 M2 的非均勻兩段與分段 ε 案例，先決定每區按線段或頂點計數、交界方程由誰累加。再比對未分區的逐段通量、R、J 與解。若先做 M3，從 [PN 接面草案](superpowers/specs/2026-12-21-device-mvp-design.md)確認未知量、尺度化與平衡時的接觸條件。固定電荷的單次線性修正只適用 M2。
 
