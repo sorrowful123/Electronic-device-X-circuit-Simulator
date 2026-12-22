@@ -53,7 +53,9 @@ python3 -B -m tests.gui_browser
 
 ### 多條布點規則
 
-2026-12-22　從 `work@dcb483f` 用[四組手算網格](decisions/scientific/SDR-0007-poisson-charge.md#三區間距限制)比較交界平滑、源項解析度與固定預算。解析偏導、DenseAD、SparseAD 共 12 次求解，電位與電場三路一致。四份設定在 Chromium 載入現有 GUI 重算，CSV 的座標、密度、電位及分段電場均與 Python 吻合。既有 84 項測試通過。試驗包另存於雲端工作區，版本庫只更新文件。[規則協調與超出預算的處理](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)尚未定案或實作。
+2026-12-22　從 `work@38c3847` 依[目標段數與最大段數](decisions/scientific/SDR-0007-poisson-charge.md#目標段數與最大段數)的條件掃描 396 組設定，去重後 85 組網格以解析偏導、DenseAD、SparseAD 共求解 255 次。三路電位、電場一致，總電荷和中點插值誤差通過解析核對，SparseAD 最大頂點電位誤差低於 7.1×10⁻¹³ V。試驗頁在上限 110 段時阻止匯出 113 段的候選網格。Chromium 匯出四組可行設定，在現有 GUI 重算後，CSV 座標、電荷密度、電位、電場均與 Python 一致。`python3 -B -W error -m unittest discover -v` 通過 84 項。獨立試驗包留在雲端工作區，自動布點尚未整合。
+
+2026-12-22　從 `work@dcb483f` 用[四組手算網格](decisions/scientific/SDR-0007-poisson-charge.md#三區間距限制)比較交界平滑、源項解析度與固定預算。解析偏導、DenseAD、SparseAD 共 12 次求解，電位與電場三路一致。四份設定在 Chromium 載入現有 GUI 重算，CSV 的座標、密度、電位及分段電場均與 Python 吻合。既有 84 項測試通過。[協調規則](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)在這輪提出。
 
 ## 材料定義域與集中電荷
 
