@@ -11,4 +11,6 @@
 - Sparse 比較索引聯集，缺項當零。Dense 比較要求形狀相同，四則運算只允許等長向量或無種子的空向量常數，避免長度 1 被廣播到多個自由度。實作另拒絕非一維的 Dense 導數輸入，既有欄矩陣須先轉成一維向量。
 - 兩個模組共用純量函數與斜率，數值依據見 [SDR-0004](../scientific/SDR-0004-ad-numerics.md)。回歸測試見 [tests](../../../tests/)。
 
-**Proposed**　將局部 Dense AD、全域稀疏矩陣和阻尼 Newton 結合仍屬[草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)。可比較 Gummel 分裂法。尺度化公式、索引契約與求解器選擇尚待審閱。日後須另驗證組裝後的 Jacobian。
+**M1 實作 · 2026-12-22**　[元件一維編號](TDR-0003-mesh.md)可把局部 AD 的導數位置映至全域未知數欄號。`DofMap.local()` 只回傳欄號。兩條線段對同一頂點的殘差與 Jacobian 貢獻仍須由組裝器累加。
+
+**Proposed**　將局部 Dense AD、全域稀疏矩陣和阻尼 Newton 結合仍屬[草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)。可比較 Gummel 分裂法。尺度化公式、跨求解器的索引契約與求解器選擇尚待審閱。日後須另驗證組裝後的 Jacobian。

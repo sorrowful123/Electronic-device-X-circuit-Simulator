@@ -5,12 +5,33 @@
 | 里程碑 | 實作與驗證 | 尚缺 |
 | --- | --- | --- |
 | M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
-| M1 Mesh、Field、DOF | 已確認[一維優先](decisions/technical/TDR-0003-mesh.md)，[第一版設計](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)待審閱 | 一維資料結構、索引與邊界契約 |
+| M1 Mesh、Field、DOF | [一維第一版](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)已完成，新增 20 項測試 | [分區延至一維 Poisson 開工後](decisions/technical/TDR-0003-mesh.md)，材料側拆分與二維擴充待設計 |
 | M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |
 | GPU 分區、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
+
+## M1 一維驗證
+
+依 [M1 計畫](superpowers/plans/2026-12-22-m1-mesh-1d.md)逐項先跑失敗測試，再實作。程式基準為 `work@b987b73`。從倉庫根目錄執行下列指令，M1 共 20 項，全套含 M0 共 45 項。兩次均全數通過，無失敗、錯誤或跳過，退出碼 0。另驗 [README](../README.md) 兩個範例與舊版入口範例均可執行。
+
+```sh
+python3 -B -W error -m unittest tests.test_mesh tests.test_field tests.test_dof -v
+python3 -B -W error -m unittest discover -v
+```
+
+| 測試 | 項數 | 已驗證 |
+| --- | ---: | --- |
+| [Mesh1D](../tests/test_mesh.py) · `fa3461c` | 9 | x=(0,1,3) m 的控制長度為 (0.5,1.5,1) m。另驗單段、總長、區域與接觸標記、非法幾何及索引 |
+| [Field](../tests/test_field.py) · `baf66dc` | 5 | 頂點與線段場、資料複製、唯讀檢視、更新失敗時原值不變 |
+| [DofMap](../tests/test_dof.py) · `f407ee0` | 6 | 保留端點、跳過參數和衍生量、正反查與局部順序。兩段的 Dense AD 電位斜率為 1、4 V/m，對左右電位的偏導分別為 (−1,1)、(−0.5,0.5) m⁻¹ |
+
+計數包含審查後在 `b987b73` 補強的測試。拒絕遮罩缺值、誤作數值或索引的時間差，以及無法精確折半的極小段長。若 u 是最小正雙精度數，3u 折半會捨入至 2u，兩半合計將多出 u。
+
+另以獨立檢查列舉從 0 m 開始、1 到 6 段、每段長度取 1、2 或 5 m 的 1,092 組網格。由相鄰頂點的中點及兩個端點求各控制區間長度，與實作逐項及總長比較，差值均為 0 m。各配一個頂點與線段未知場，反序查欄號和逐欄反查也都吻合。此檢查未列入 45 項，未驗全域組裝或求解。
+
+## 二維研究驗證
 
 2026-12-22 核對 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md) 的矩形粗細介面反例。把座標和子面長度同乘 h=2⁻ᵏ（k=0…5），測四個法向與 φ=1、1+x、1+y。以有理數比較直接格心差分與精確通量，72 組的整面總量皆吻合，但 144 個子面中有 48 個出現 ±h/3 的誤差。這是候選公式的反例，未執行 Poisson 求解。
 
@@ -20,9 +41,9 @@
 - 兩種過渡模板各驗 16 種遮罩。3×3 根格的 512 種單層細分各跑兩種模板，1,024 組通過幾何與線性場檢查。
 - 細側合併與粗側重切各取五種解析度，十組均通過逐格、逐片面積核對。最小案例另查兩種接法各六個點。參考[跨格示意圖](decisions/technical/figures/quadtree-stitching.svg)。
 
-## M0 驗證
+## M0 驗證基準
 
-從倉庫根目錄執行，實測 Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。尚未鎖定依賴或建立 CI。以 `git log -1 -- tests ADEngine` 查實作與測試版本。
+從倉庫根目錄執行，實測 Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。尚未鎖定依賴或建立 CI。以 `git log -1 -- ADEngine` 查引擎實作版本。
 
 ```sh
 python3 -B -W error -m unittest discover -v

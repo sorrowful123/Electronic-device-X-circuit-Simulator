@@ -15,6 +15,18 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 [Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py) 使用 SciPy 特殊函數。兩者透過 [_numerics](../ADEngine/_numerics.py) 取得 aux1、aux2、bernoulli、expm1 的純量值與斜率，再各自乘上輸入導數。[舊版 ADVar](../ADEngine/ADVar.py) 含 Python 2 語法，現行入口未依賴它。驗證範圍見[進度](DEVELOPMENT_STATUS.md)。
 
+### 一維元件資料
+
+從 [device](../device/__init__.py) 匯入以下三個類別。[可執行範例](../README.md)示範兩條線段如何共用頂點。
+
+| 類別 | 保存的資料 | 給求解器的介面 |
+| --- | --- | --- |
+| [Mesh1D](../device/mesh.py) | 固定、嚴格遞增的座標，逐段區域及左右接觸標記 | `edge_vertices(i)` 回傳 (i, i+1)。`edge_lengths`、`control_lengths` 以 m 計，不含截面積 |
+| [Field](../device/field.py) | 同一網格上頂點或線段的一維 float64 純量場。單位只作標記 | `values` 是唯讀檢視，`assign()` 先驗證整組值再更新。位置、角色不隨更新改變 |
+| [DofMap](../device/dof.py) | 按宣告順序為各 `unknown` 場分配從 0 開始的連續欄號，場內按實體編號排列 | `index(name, entity)` 與 `key(column)` 互查。`local(keys)` 按局部 AD 的順序取回全域欄號，保留重複項 |
+
+同一個 `DofMap` 中的場必須共用同一個網格物件，名稱不得重複。`parameter` 與 `derived` 不占欄號。材料交界共用幾何頂點，每個頂點未知場在該處只有一個值。跨材料拆分、Dirichlet 方程與全域累加尚未實作。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md)。
+
 ## 目標與責任邊界
 
 ```text
