@@ -13,7 +13,7 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，線段與端點著色、求解、比較及匯出 | [M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出 | [M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
@@ -33,6 +33,16 @@ python3 -B -m tests.gui_browser
 
 首版只支援一維固定電荷、線段 ε、兩端 Dirichlet。色票 A–H 最多八組，端點色票為 P、Q。改變段數需要明確重設著色。尚無自適應轉移、內部接觸或 PN 模型。其他瀏覽器、實體手機與外網部署未驗證。
 
+## 三種網格模式
+
+2026-12-22　依[設計](superpowers/specs/2026-12-22-m2-mesh-modes-design.md)及[計畫](superpowers/plans/2026-12-22-m2-mesh-modes.md)，從 `work@fa890f2` 完成[手動 XMESH、規則式與自適應](../README.md#三種網格模式)。舊模式保留逐段色票和頂點取樣。新模式在實體區間上著色，預覽初始網格，重算時重新積分固定源。相鄰倍率限制可不啟用。尚未提供一般函數輸入、粗化、載子轉移或二維自適應。
+
+| 在倉庫根目錄重跑 | 核對結果 |
+| --- | --- |
+| `python3 -B -W error -m unittest discover -v` | 103 項通過。含等比配置、浮點極端、間距上限、電荷積分、三路微分、非均勻交界與預覽不求解 |
+| `python3 -B -m tests.gui_browser` | Chromium 驗證參數與舊模式切換、預覽、JSON、最終色帶、超限保留紀錄、窄螢幕及既有操作 |
+| 逐一載入三個新範例並執行 | 手動 12 / 12 段，三區薄層 50 / 5 / 50 段。高斯自適應 8 → 16 → 30 → 60 段，最大加密指標約 0.00946039 V，門檻 0.01 V |
+
 ## 函數源項與離散方式
 
 2026-12-22　已確認[方案 A](decisions/technical/TDR-0005-gui.md#獨立函數源項)，獨立函數源項與材料背景電荷相加。[短設計](superpowers/specs/2026-12-22-m2-additive-sources-design.md)待審閱，尚未實作。此選擇未定案 M2.2 的求積方法或集中電荷模型。
@@ -41,7 +51,7 @@ python3 -B -m tests.gui_browser
 
 ## 初始網格密度
 
-2026-12-22　[設計方向已確認](decisions/technical/TDR-0003-mesh.md#初始網格與使用者調整)。依源項分布與二維邊界分布安排初始密度，使用者可調整。已有均勻網格與自訂座標，尚無自動布點。參數名稱、預設值與求積方式待定。
+2026-12-22　[設計方向已確認](decisions/technical/TDR-0003-mesh.md#初始網格與使用者調整)。依源項分布與二維邊界分布安排初始密度，使用者可調整。早期只有均勻網格與自訂座標，後續實作見[三種網格模式](#三種網格模式)。參數名稱、預設值與求積方式待定。
 
 以 `work@efa4c36` 的 M2 做[同段數比較](decisions/scientific/SDR-0007-poisson-charge.md#固定段數調整窄峰附近的初始間距)，3 種段數 × 2 種布點 × 3 種微分模式共 18 次求解。32 段局部加密的最大取樣電位誤差約 150.50 μV，均勻為 903.49 μV。[二維邊界例](decisions/scientific/SDR-0005-rectangular-poisson.md#二維邊界與初始布點)只核對邊界取樣。另查 GSS 手冊及原始碼，未執行 GSS。
 
@@ -65,19 +75,19 @@ python3 -B -m tests.gui_browser
 
 ## 材料定義域與集中電荷
 
-2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。現有 GUI 仍按段號著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
+2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。舊模式按段號著色，[新模式](#三種網格模式)可按實體區間著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
 
 在 `work@0bab4f2` 用既有 M2 重跑[雙材料解析驗證](decisions/scientific/SDR-0007-poisson-charge.md#雙材料解析驗證)。材料內部或交界 × 正負電荷 × 粗細網格 × 三種微分模式，共 24 次求解。最大頂點電位誤差低於 5.56×10⁻¹⁷ V，最大電通量密度跳躍誤差低於 4.07×10⁻²⁰ C/m²。位置及等效密度由求解器外指定。另以 `python3 -B -W error -m unittest discover -v` 重跑既有 84 項測試，全部通過。這次僅更新文件，未新增自動測試。
 
 ## M2 後續研究提案
 
-以下是討論用暫編號。範圍與順序尚未核准，可與 M3 交錯安排。原 MVP 草案先在矩形案例做動態細分，是否提前在一維驗證仍待決定。
+以下是討論用暫編號。範圍與順序尚未核准，可與 M3 交錯安排。一維固定電荷已實作初步自適應細分，載子轉移與二維工作仍待設計。
 
 | 暫編號 | 研究方向 | 第一個可檢查的結果 |
 | --- | --- | --- |
 | M2.1 | 解析參考解與[效能測試](decisions/technical/TDR-0002-math.md#m2-效能試跑) | 同一網格比較解析偏導、DenseAD、SparseAD 的誤差、分段耗時與記憶體 |
 | M2.2 | [源項積分與集中電荷](decisions/scientific/SDR-0007-poisson-charge.md) | 固定網格切換取樣方法，核對積分電荷、峰值位置及通量跳躍 |
-| M2.3 | [可調的初始網格密度](#初始網格密度)，方向已確認 | 擬定特徵尺度與密度參數，檢查改變段數後的材料位置，再查達到同一精度的成本 |
+| M2.3 | [可調的初始網格密度](#初始網格密度)，方向已確認 | 已有密度指數、每區下限、間距與特徵尺度設定。待查達到同一精度的成本 |
 | M2.4 | 一維自適應細分與[場轉移](decisions/scientific/SDR-0006-control-volume-transfer.md) | 細分及粗化後核對總量、局部峰值與重新編號 |
 | M2.5 | [分區、Ghost Cell 與 GPU](decisions/technical/TDR-0003-mesh.md) | 確認交界歸屬，與未分區結果逐段比較通量、殘差、Jacobian 及電位 |
 

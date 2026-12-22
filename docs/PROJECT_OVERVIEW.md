@@ -2,7 +2,7 @@
 
 研究目標是從半導體內部的電場與載子輸運，追蹤到端點電流和外部電路的行為，並研究製程變異如何改變一批電晶體及電路的統計特性。
 
-目前可透過[瀏覽器介面](../README.md#用顏色設定一維-poisson)為線段指定材料與電荷、為端點指定電位，求解一維 Poisson，或直接執行 [Python 範例](../README.md#求解一維-poisson)。[圖形使用者介面（GUI）](decisions/technical/TDR-0005-gui.md)也是未來 M3 的驗收途徑。PN 接面功能尚未實作。
+目前可透過[瀏覽器介面](../README.md#用顏色設定一維-poisson)為線段或實體區間指定材料與電荷、為端點指定電位，以[手動、規則式或自適應網格](../README.md#三種網格模式)求解一維 Poisson，或直接執行 [Python 範例](../README.md#求解一維-poisson)。[圖形使用者介面（GUI）](decisions/technical/TDR-0005-gui.md)也是未來 M3 的驗收途徑。PN 接面功能尚未實作。
 
 ## 三個同等重要、可各自執行的分支
 

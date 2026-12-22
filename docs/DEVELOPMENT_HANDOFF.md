@@ -1,18 +1,16 @@
 # 最新交接
 
-**2026-12-22 · 開發線 `work` · M2 一維 Poisson 可透過 GUI 著色建模與求解**
+**2026-12-22 · 開發線 `work` · M2 一維 Poisson 已提供參數式、規則式及自適應網格**
 
-本次從 `work@cae9e93` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@fa890f2` 接手，遠端 `main` 為 `d8b5f2e`。本輪 GUI 與測試基準 `cf7746b`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
 ## 本次決策與下一步
 
-負責人同意試驗[已知峰保留基本解析度，再依物理影響加密](decisions/technical/TDR-0003-mesh.md#源項的基本解析度與物理加密)。沿用密度指數 n、每區下限和[目標段數加最大段數](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)。本次完成[780 次求解、六組 GUI 重載及 84 項回歸測試](DEVELOPMENT_STATUS.md#雙峰布點試驗)。版本庫只更新文件。
+負責人確認[三種網格操作](decisions/technical/TDR-0003-mesh.md#一維網格的三種操作模式)，手動採 GSS 式參數調整，使用者決定規則與資源取捨。[103 項測試及 Chromium 驗收](DEVELOPMENT_STATUS.md#三種網格模式)通過。依[設計](superpowers/specs/2026-12-22-m2-mesh-modes-design.md)完成 [XMESH 與細分](../device/meshing.py)、[初始與逐輪建網](../gui/meshing.py)、[控制面板](../gui/static/meshing.js)。獨立審查發現的草稿、浮點、隱藏欄位與超限診斷問題已修正。
 
-下一步可用[雙高斯峰](decisions/scientific/SDR-0007-poisson-charge.md#雙高斯峰的混合布點)比較加上相鄰間距限制後，多花多少段能維持相同的電位和弱峰電場精度。特別檢查 88 段例的相鄰倍率 250。頂點和整條曲線的誤差排名可能相反。對數變化門檻、平滑、預算衝突處理與正式整合均待確認。試驗數值不作為預設值。
+先試 [README 三個範例](../README.md#三種網格模式)。預覽與求解共用初始建網。新模式按區間著色，細分後重建場和電荷。規則衝突或求解輪數耗盡時保留前次成功結果。自適應指標沒有全域誤差保證。下一步可沿用[雙高斯峰基準](decisions/scientific/SDR-0007-poisson-charge.md#雙高斯峰的混合布點)在求解器外比較相鄰倍率與精度成本，分開核對頂點、整條曲線和弱峰電場。正式 GUI 仍只支援單一高斯，對數門檻、一般函數、粗化與載子轉移待研究。
 
-負責人確認[求解前以實體座標定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。[初始密度](DEVELOPMENT_STATUS.md#初始網格密度)要考慮源項分布與二維邊界，使用者可調整。現行 GUI 仍綁定段號。
-
-另有[雙材料案例](decisions/scientific/SDR-0007-poisson-charge.md#材料內部與交界的集中源)可確認集中源是否採位置與帶符號面電荷密度、建網時保留頂點。自動布點及集中源輸入尚未整合。二維優先研究界面電荷、暫緩孤立點源屬建議。
+另有[雙材料案例](decisions/scientific/SDR-0007-poisson-charge.md#材料內部與交界的集中源)可確認集中源是否採位置與帶符號面電荷密度、建網時保留頂點。集中源輸入尚未整合。二維優先研究界面電荷、暫緩孤立點源屬建議。
 
 負責人已選[獨立函數源項方案 A](decisions/technical/TDR-0005-gui.md#獨立函數源項)，各項與背景電荷按正負相加。[短設計](superpowers/specs/2026-12-22-m2-additive-sources-design.md)中的作用範圍及離散方式待審閱。選 A 並未定案求積演算法。
 
@@ -22,7 +20,7 @@
 
 根目錄執行 `python3 -B -m gui`，見 [README 操作與截圖](../README.md#用顏色設定一維-poisson)。[著色](../gui/static/paint.js)設定線段 ε、固定 ρ 和兩端電位。[轉換層](../gui/poisson.py)按半段長度算[控制體積平均](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)，再呼叫既有 M2。結果保留求解時的色帶。可重載 JSON、疊圖和匯出 CSV，重整會清空暫存紀錄。
 
-GUI 首版的 [84 項測試、獨立 Chromium 操作流程及 16,384 段試跑](DEVELOPMENT_STATUS.md#一維-poisson-操作介面)均通過。用「著色驗證」交換 P、Q 確認中間電位從 3 V 變為 2 V。修改段數後需還原或重設線段配色，沒有自動改網。
+GUI 首版的 [84 項測試、獨立 Chromium 操作流程及 16,384 段試跑](DEVELOPMENT_STATUS.md#一維-poisson-操作介面)均通過。用「著色驗證」交換 P、Q 確認中間電位從 3 V 變為 2 V。舊式均勻與自訂座標仍按線段配色，新模式按區間配色。
 
 **M3 後續**　負責人已確認 M3 完成後會用 GUI 驗收。先審閱 PN 接面的未知量、尺度化與接觸條件，同步定義色票需要的材料和摻雜參數，以及平衡分布、I–V、電流守恆的顯示方式。細節仍待確認，見 [TDR-0005](decisions/technical/TDR-0005-gui.md)。M3 尚未實作。
 
