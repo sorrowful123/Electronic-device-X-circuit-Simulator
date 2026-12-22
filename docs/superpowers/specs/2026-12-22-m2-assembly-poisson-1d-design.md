@@ -1,8 +1,8 @@
 # M2　共用矩陣組裝與一維 Poisson
 
-2026-12-22 · 基準 `work@b333134` · **設計稿待審閱**
+2026-12-22 · 基準 `work@b333134` · **負責人已核准** · [實作計畫](../plans/2026-12-22-m2-assembly-poisson-1d.md)
 
-負責人已選 C 方案，保留 DenseAD、SparseAD，之後再比較實際效能。以下介面、數值方法與驗收門檻是本版提案。既有決策見 [TDR-0002](../../decisions/technical/TDR-0002-math.md)，物理範圍見 [SDR-0001](../../decisions/scientific/SDR-0001-discretization.md)。
+負責人已選 C 方案，保留 DenseAD、SparseAD，之後再比較實際效能。既有決策見 [TDR-0002](../../decisions/technical/TDR-0002-math.md)，物理範圍見 [SDR-0001](../../decisions/scientific/SDR-0001-discretization.md)。
 
 ## 目的與範圍
 
@@ -20,7 +20,7 @@
 
 ## 介面與資料流
 
-下列名稱供討論。檔名、類別名、私有儲存和測試拆分由實作者決定。共用數值核心只處理索引與數值，AD 轉換層依賴核心和 [ADEngine](../../../ADEngine/ADEngine.py)，元件層負責 [Field](../../../device/field.py)、[DofMap](../../../device/dof.py)、單位與邊界。組裝和求解可各自呼叫。
+檔名、類別名、私有儲存和測試拆分由實作者決定。共用數值核心只處理索引與數值，AD 轉換層依賴核心和 [ADEngine](../../../ADEngine/ADEngine.py)，元件層負責 [Field](../../../device/field.py)、[DofMap](../../../device/dof.py)、單位與邊界。組裝和求解可各自呼叫。
 
 1. 每次評估在給定狀態建立新的 `Assembly(N)`。全域殘差 R 長度 N，Jacobian J 為 N×N，N 是正整數。所有編號從 0 起，拒絕布林、非整數、負數和越界。
 2. `add_block(rows, cols, r, K)` 接受 m 個方程列與 k 個未知數欄，形狀為 (m,) 和 (m,k)。m ≥ 1，k 可為 0，僅有常數殘差時可用空欄。每筆 rᵢ 加至 R[rowsᵢ]，每筆 Kᵢⱼ 加至 J[rowsᵢ,colsⱼ]。同塊內及跨塊的重複列、欄與座標都要累加。先驗完一整筆形狀、有限實數與索引，再記錄數值快照。拒絕廣播、缺值及把 AD 物件隱式轉成浮點數。
