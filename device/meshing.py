@@ -1,5 +1,5 @@
 """Generate strictly increasing 1D coordinates. Keep every supplied interface."""
-from math import floor, isfinite, log, log1p
+from math import floor, isfinite, log, log1p, ulp
 from numbers import Integral
 
 import numpy as np
@@ -39,6 +39,9 @@ def graded(a, b, *, count=None, ratio=1., h1=None, h2=None, limit=16384):
         if h1 is None or ratio != 1:
             raise ValueError("首尾間距模式需要 H1，不能另指定公比。")
         h2 = h1 if h2 is None else h2
+        # Subtracting two scaled endpoints can round an exact one-step width down.
+        if h1 == h2 and width < h1 <= width + ulp(a) + ulp(b):
+            h1 = h2 = width
         if not (0 < h1 <= width and 0 < h2 <= width):
             raise ValueError("H1、H2 必須為正且不大於區寬。")
         if h1 == h2:
@@ -60,10 +63,12 @@ def graded(a, b, *, count=None, ratio=1., h1=None, h2=None, limit=16384):
     if step == 0. or count == 1:
         return _checked(np.linspace(a, b, count+1))
     # Shift before exponentiation so even a large positive ratio cannot overflow.
-    powers = np.arange(count) * step
+    # Accumulate from the short end to avoid losing the last small increments.
+    powers = np.arange(count) * abs(step)
     weights = np.exp(powers - powers.max())
     sums = weights.cumsum()
-    x = np.r_[a, a + width*(sums[:-1] / sums[-1]), b]
+    offsets = width*(sums[:-1] / sums[-1])
+    x = np.r_[a, a+offsets if step > 0 else b-offsets[::-1], b]
     return _checked(x)
 
 
@@ -122,7 +127,13 @@ def smooth(x, growth, limit):
             required = h / cap / growth
         if np.max(required) <= 1+1e-12:
             return x
-        if np.max(required) > limit:
+        if not np.isfinite(required).all():
             raise ValueError(f"相鄰倍率需要的細分超過上限 {limit} 段。請放寬倍率或提高上限。")
-        x = refine(x, np.maximum(1, np.ceil(required-1e-12).astype(int)), limit)
+        parts = np.maximum(1, np.ceil(required-1e-12))
+        # Count before casting to machine integers, even for extreme adjacent sizes.
+        needed = sum(map(int, parts))
+        if needed > limit:
+            raise ValueError(f"相鄰倍率調整的候選網格需要 {needed} 段，超過上限 {limit} 段。"
+                             "請放寬倍率或提高上限。")
+        x = refine(x, parts.astype(int), limit)
     raise ValueError("相鄰倍率調整已達 64 輪，尚未找到符合的配置。請放寬倍率。")

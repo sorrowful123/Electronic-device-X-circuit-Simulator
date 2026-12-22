@@ -19,6 +19,18 @@ def config(method="manual", rows=None, **options):
 
 
 class MeshModes(unittest.TestCase):
+    def test_full_width_h1_in_offset_nm_interval(self):
+        c = config(rows=[dict(width="4", h1="4")], start="400")
+        d = solve_case(dict(c, unit="nm"))
+        self.assertEqual(d["meshInfo"]["counts"], [1])
+        np.testing.assert_allclose(d["x"], [400e-9, 404e-9])
+
+    def test_hidden_gaussian_rule_does_not_affect_other_profiles(self):
+        c = config("rules", resolution="-1")
+        self.assertEqual(solve_case(c)["meshInfo"]["counts"], [8])
+        with self.assertRaises(InputError):
+            solve_case(dict(c, profile="gaussian", center=".5", sigma=".1"))
+
     def test_manual_interfaces_and_effective_spacing(self):
         case = config(rows=[dict(width="7", count="3", ratio="2"),
                             dict(end="14", h1="4", h2="1")])

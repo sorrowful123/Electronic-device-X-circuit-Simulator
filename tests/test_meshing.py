@@ -7,6 +7,15 @@ from device.meshing import allocate, graded, refine, smooth
 
 
 class MeshingTests(unittest.TestCase):
+    def test_ratio_conflict_reports_candidate_before_allocating(self):
+        with self.assertRaisesRegex(ValueError, "51 段.*上限 10"):
+            smooth([0, 1, 101], 2., 10)
+
+    def test_mirrored_spacing_preserves_tiny_representable_steps(self):
+        positive = graded(0, 1, count=64, ratio=2)
+        negative = graded(-1, 0, count=64, ratio=.5)
+        np.testing.assert_allclose(negative, -positive[::-1], rtol=1e-13, atol=0)
+
     def test_count_and_target_lengths(self):
         for args in (dict(count=3, ratio=2), dict(h1=1, h2=4)):
             np.testing.assert_allclose(graded(-1, 6, **args), [-1, 0, 2, 6])

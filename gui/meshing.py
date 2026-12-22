@@ -155,7 +155,7 @@ class MeshPlan:
         if counts is None:
             return self.quality(x)
         step = _optional(cfg, "maxStep")
-        k = _optional(cfg, "resolution")
+        k = _optional(cfg, "resolution") if evaluate(x)[0].kind == "gaussian" else None
         tau = _optional(cfg, "tolerance")
         for _ in range(64):
             h = np.diff(x)

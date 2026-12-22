@@ -220,6 +220,11 @@ export function createPainter(changed) {
   new ResizeObserver(draw).observe(strip);
   return {
     syncMesh,
+    edgeDraft: () => data.edges.slice(),
+    restoreEdges(edges) {
+      data.edges = edges.slice();
+      clearHistory();
+    },
     // On first entering interval mode, compress adjacent runs of the same material.
     intervals(kind) {
       const coords = positions(kind);

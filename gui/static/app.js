@@ -58,6 +58,7 @@ const seriesTitle = run => tag(run) + " " + nameOf(run) + " · " + boundary(run)
 let current = null, counter = 0, quantity = "phi", page = 0;
 let history = [], overlays = [], busy = false;
 let previewing = false, lastMesh = "uniform";
+let directEdges = null, intervalDraft = null;
 const pageSize = 50;
 
 function fields() {
@@ -117,6 +118,7 @@ function fill(config) {
   clearError();
   keys.forEach(k => form.elements.namedItem(k).value = config[k]);
   lastMesh = config.mesh;
+  directEdges = intervalDraft = null;
   setOptions(config.meshOptions);
   discardPreview();
   painter.set(config.paint, presets.paint.paint);
@@ -135,14 +137,25 @@ editIntervals((i, add) => {
 form.oninput = e => {
   if (e.target === $("preset") || e.target === $("file")) return;
   discardPreview();
-  if (e.target === $("mesh") && generated() && !Object.hasOwn(meshNames,lastMesh)) {
-    const model = painter.intervals(lastMesh);
-    if (!model) {
-      $("mesh").value = lastMesh;
-      showError("請先核對原始網格與配色。最多可轉換 256 個實體區間，也可載入參數式範例。","mesh");
-      return;
+  if (e.target === $("mesh") && generated() !== Object.hasOwn(meshNames,lastMesh)) {
+    if (generated()) {
+      directEdges = painter.edgeDraft();
+      if (intervalDraft) {
+        painter.restoreEdges(intervalDraft.edges);
+        setOptions(intervalDraft.options);
+      } else {
+        const model = painter.intervals(lastMesh);
+        if (!model) {
+          $("mesh").value = lastMesh;
+          showError("請先核對原始網格與配色。最多可轉換 256 個實體區間，也可載入參數式範例。","mesh");
+          return;
+        }
+        setOptions(options(model.rows,{start:model.start}));
+      }
+    } else {
+      intervalDraft = {edges:painter.edgeDraft(),options:readOptions()};
+      if (directEdges) painter.restoreEdges(directEdges);
     }
-    setOptions(options(model.rows,{start:model.start}));
   }
   lastMesh = $("mesh").value;
   if (["mesh","segments","coordinates","length","unit","start"].includes(e.target.id) ||
