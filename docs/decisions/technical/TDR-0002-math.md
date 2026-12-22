@@ -13,4 +13,18 @@
 
 **M1 實作 · 2026-12-22**　[元件一維編號](TDR-0003-mesh.md)可把局部 AD 的導數位置映至全域未知數欄號。`DofMap.local()` 只回傳欄號。兩條線段對同一頂點的殘差與 Jacobian 貢獻仍須由組裝器累加。
 
-**Proposed**　將局部 Dense AD、全域稀疏矩陣和阻尼 Newton 結合仍屬[草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)。可比較 Gummel 分裂法。尺度化公式、跨求解器的索引契約與求解器選擇尚待審閱。日後須另驗證組裝後的 Jacobian。
+## 2026-12-22　M2 共用矩陣組裝
+
+**Accepted**　專案負責人選定 C 方案。共用核心接收方程列、未知數欄、數值殘差與 Jacobian 區塊。保留 DenseAD、SparseAD，經轉換層提供逐列送入 AD 的寫法。解析導數也可直接使用數值入口。兩種 AD 的實際效能留待後續比較。
+
+只用 A 方案時，各物理模型要自行擷取導數。只用 B 方案時，組裝器要理解 AD 物件。C 的代價是維護兩種轉換與對照測試，換來同一套累加規則以及模型端的簡潔寫法。沿用 [M1](TDR-0003-mesh.md) 的局部至全域映射，不以 `mapADVar` 合併重複索引。
+
+**參考依據**　查閱 `work@b333134` 中的原始碼與書籍，未執行參考模擬器。
+
+- [pyEDA](../../../參考用/other/pyEDA/PDE/NLEqns.py) 的 `setFunJac` 逐列加殘差、收集導數，`assembleJac` 經 COO 轉 CSR 合併重複座標。
+- [GSS DDML1](../../../參考用/other/gss/src/solver/ddm1e/semiequ1e.cc) 第 525–612、731–774、840–863 行在三角形內用九個局部導數方向。高場模型下 A–B 邊的通量可能依賴 C。兩端六列對三點九欄的貢獻拆成六個 3×3 區塊累加。見 [GSS 書籍](../../../參考用/other/gss_book.pdf) 第 107–109、141 頁。
+- [GSS 的組裝流程](../../../參考用/other/gss/src/solver/ddm1e/ddm_nt1e.cc) 第 218–298 行先累加到暫存 Jacobian，再按內點、邊界與介面處理。[絕緣體方程](../../../參考用/other/gss/src/solver/ddm1e/insulequ1.cc) 第 168–180 行直接寫解析係數。這些做法支持分開列與欄、保留數值入口。M2 未決定採用 PETSc 或兩份全域矩陣。
+
+**待驗證**　電路全域矩陣稀疏是負責人考慮字典儲存導數的動機。單一元件的局部偏導仍可能稠密，字典查找的速度優勢尚待量測。先前單一電阻與通量算式的 Python 微型計時排除了播種、映射、組裝和求解，不能據此指定各模擬器永久採用哪個模式。後續以相同輸入、精度與解誤差對照分段及端到端耗時。
+
+**Proposed**　[M2 設計稿](../../superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)提出以一維 Poisson 交叉核對兩種 AD 與解析導數。線性求解器、介面與門檻待審閱。[MVP 草案](../../superpowers/specs/2026-12-21-device-mvp-design.md)中的阻尼 Newton、Gummel 分裂法、尺度化及跨求解器索引另議。

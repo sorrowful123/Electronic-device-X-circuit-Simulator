@@ -6,11 +6,15 @@
 | --- | --- | --- |
 | M0 自動微分 | 計畫內 25 項測試通過，覆蓋 BUG-002～006 | 舊版、一般次方與全域組裝不在本輪範圍 |
 | M1 Mesh、Field、DOF | [一維第一版](superpowers/specs/2026-12-22-m1-mesh-1d-design.md)已完成，新增 20 項測試 | [分區延至一維 Poisson 開工後](decisions/technical/TDR-0003-mesh.md)，材料側拆分與二維擴充待設計 |
-| M2 一維 Poisson | 未實作 | 解析解與網格收斂驗證 |
+| M2 一維 Poisson | 已選[組裝方案 C](decisions/technical/TDR-0002-math.md)，[設計稿](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)待審閱 | 共用組裝器、AD 轉換、Poisson 求解與收斂驗證均未實作 |
 | M3 一維 PN 漂移擴散 | 未實作 | [設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)待審閱。熱平衡、正逆偏、SRH 驗證尚未執行 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作或量測 | 先對照矩形求解速度與準確度，再評估四元樹三角化。保留三角 Poisson 基準 |
 | GPU 分區、電路、緊湊模型與神經網路、Mixed-Mode | 研究或設計階段 | 有方向，沒有對應的可執行模組 |
 | 雪崩崩潰 | 延後 | MVP 後的進階挑戰 |
+
+## M2 設計核對
+
+2026-12-22 從 `work@b333134` 核對[算例](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)。用有理數重算重複索引的合計、內點殘差、邊界修正量及分段介電常數的通量。依 [SDR-0001](decisions/scientific/SDR-0001-discretization.md) 的正弦模態公式，8、16、32 段的預期無因次誤差約為 0.00915756、0.00227615、0.000568215，末兩組預期階數約 2.0021。這些是解析預測，尚未執行 M2 求解。DenseAD 和 SparseAD 的實際效能比較延後。
 
 ## M1 一維驗證
 
