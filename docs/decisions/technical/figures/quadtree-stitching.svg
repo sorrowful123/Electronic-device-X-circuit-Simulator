@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1110" height="376" viewBox="0 0 1110 376" role="img" aria-labelledby="title desc">
+  <title id="title">同一棵四元樹的兩種接縫</title>
+  <desc id="desc">左方兩個細格與右方粗格共邊。合併 W 到 D 後，三角形 ADM 跨越兩個細格，原格線 MW 各切出一半面積。保留 W 並重切右側粗格時，各三角形都在單格內。</desc>
+  <style>
+    text { font-family: "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; fill: #16364b; text-anchor: middle; font-size: 17px }
+    .title { font-size: 22px; font-weight: bold }
+    .letter { font-weight: bold; fill: #123950 }
+    .edge { stroke: #264b60; stroke-width: 2.4; stroke-linejoin: round; fill: none }
+    .half { font-weight: bold; font-size: 20px }
+  </style>
+  <defs>
+    <circle id="point" r="4.5" fill="#173c51" stroke="white" stroke-width="1.5"/>
+    <g id="fixed">
+      <path class="edge" d="M0 0H300V200H0Z M100 0V200 M100 0L0 100L100 200"/>
+      <use xlink:href="#point" x="0" y="0"/>
+      <use xlink:href="#point" x="0" y="100"/>
+      <use xlink:href="#point" x="0" y="200"/>
+      <use xlink:href="#point" x="100" y="0"/>
+      <use xlink:href="#point" x="100" y="200"/>
+      <use xlink:href="#point" x="300" y="0"/>
+      <use xlink:href="#point" x="300" y="200"/>
+      <g class="letter">
+        <text x="-16" y="106">M</text>
+        <text x="100" y="-10">D</text>
+        <text x="100" y="224">A</text>
+        <text x="300" y="-10">C</text>
+        <text x="300" y="224">B</text>
+      </g>
+    </g>
+    <g id="mid">
+      <path class="edge" d="M0 100H100"/>
+      <circle cx="100" cy="100" r="6" fill="#bf460f" stroke="white" stroke-width="1.5"/>
+      <text x="133" y="106" class="letter" style="fill:#a53805">W</text>
+    </g>
+  </defs>
+  <rect width="1110" height="376" rx="12" fill="#f6f9fb"/>
+  <path d="M370 22V354 M740 22V354" stroke="#cbd9e1"/>
+  <g transform="translate(42 88)">
+    <text class="title" x="145" y="-50">原始接縫</text>
+    <path d="M0 100L100 0V200Z" fill="#dce9f3"/>
+    <path d="M100 200L300 0" class="edge"/>
+    <use xlink:href="#fixed"/>
+    <use xlink:href="#mid"/>
+    <text x="145" y="261">細側有 W，粗側仍用整條 AD</text>
+  </g>
+  <g transform="translate(412 88)">
+    <text class="title" x="145" y="-50">細側合併 W → D</text>
+    <path d="M0 100L100 0V100Z" fill="#ffce9b"/>
+    <path d="M0 100L100 200V100Z" fill="#9ddcda"/>
+    <path d="M100 200L300 0" class="edge"/>
+    <use xlink:href="#fixed"/>
+    <path d="M6 100H100" stroke="#804927" stroke-width="2" stroke-dasharray="5 4"/>
+    <text class="half" x="69" y="77">½</text>
+    <text class="half" x="69" y="139">½</text>
+    <text x="144" y="106">原 W 處</text>
+    <text x="145" y="261">虛線只留在樹上，ADM 仍是一片</text>
+  </g>
+  <g transform="translate(782 88)">
+    <text class="title" x="145" y="-50">粗側重切，保留 W</text>
+    <path d="M0 100L100 0V200Z" fill="#dce9f3"/>
+    <path d="M100 0H300V200H100Z" fill="#dff2ea"/>
+    <path d="M300 0L100 100L300 200Z" fill="#a2e2cc"/>
+    <path d="M300 0L100 100L300 200" class="edge"/>
+    <use xlink:href="#fixed"/>
+    <use xlink:href="#mid"/>
+    <text x="145" y="261">粗格產生三片，每片都在格內</text>
+  </g>
+</svg>
