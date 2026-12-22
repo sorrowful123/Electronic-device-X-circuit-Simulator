@@ -39,6 +39,12 @@ python3 -B -m tests.gui_browser
 
 在 `work@5b55383` 用既有逐點輸入重跑[窄峰比較](decisions/scientific/SDR-0007-poisson-charge.md#窄峰與控制體積)，兩個峰心位置 × 四種網格 × 兩種離散 × 三種微分模式共 48 次求解。三路電位吻合。兩段網格下兩個位置的積分電荷相同，控制體積平均所得中央電位均為 1/6 V，連續解卻不同。此為獨立數值實驗，未新增自動測試或 GUI 功能。
 
+## 初始網格密度
+
+2026-12-22　[設計方向已確認](decisions/technical/TDR-0003-mesh.md#初始網格與使用者調整)。依源項分布與二維邊界分布安排初始密度，使用者可調整。已有均勻網格與自訂座標，尚無自動布點。參數名稱、預設值與求積方式待定。
+
+以 `work@efa4c36` 的 M2 做[同段數比較](decisions/scientific/SDR-0007-poisson-charge.md#固定段數調整窄峰附近的初始間距)，3 種段數 × 2 種布點 × 3 種微分模式共 18 次求解。32 段局部加密的最大取樣電位誤差約 150.50 μV，均勻為 903.49 μV。[二維邊界例](decisions/scientific/SDR-0005-rectangular-poisson.md#二維邊界與初始布點)只核對邊界取樣。另查 GSS 手冊及原始碼，未執行 GSS。
+
 ## M2 後續研究提案
 
 以下是討論用暫編號。範圍與順序尚未核准，可與 M3 交錯安排。原 MVP 草案先在矩形案例做動態細分，是否提前在一維驗證仍待決定。
@@ -47,7 +53,7 @@ python3 -B -m tests.gui_browser
 | --- | --- | --- |
 | M2.1 | 解析參考解與[效能測試](decisions/technical/TDR-0002-math.md#m2-效能試跑) | 同一網格比較解析偏導、DenseAD、SparseAD 的誤差、分段耗時與記憶體 |
 | M2.2 | [源項積分與集中電荷](decisions/scientific/SDR-0007-poisson-charge.md) | 固定網格切換取樣方法，核對積分電荷、峰值位置及通量跳躍 |
-| M2.3 | [依物理分布生成初始網格](decisions/scientific/SDR-0007-poisson-charge.md#指數衰減與初始網格) | 以相同段數比較均勻與局部加密，另查達到同一精度的成本 |
+| M2.3 | [可調的初始網格密度](#初始網格密度)，方向已確認 | 擬定特徵尺度與密度參數，檢查改變段數後的材料位置，再查達到同一精度的成本 |
 | M2.4 | 一維自適應細分與[場轉移](decisions/scientific/SDR-0006-control-volume-transfer.md) | 細分及粗化後核對總量、局部峰值與重新編號 |
 | M2.5 | [分區、Ghost Cell 與 GPU](decisions/technical/TDR-0003-mesh.md) | 確認交界歸屬，與未分區結果逐段比較通量、殘差、Jacobian 及電位 |
 
