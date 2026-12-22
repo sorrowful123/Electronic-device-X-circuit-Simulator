@@ -57,6 +57,12 @@ python3 -B -m tests.gui_browser
 
 2026-12-22　從 `work@dcb483f` 用[四組手算網格](decisions/scientific/SDR-0007-poisson-charge.md#三區間距限制)比較交界平滑、源項解析度與固定預算。解析偏導、DenseAD、SparseAD 共 12 次求解，電位與電場三路一致。四份設定在 Chromium 載入現有 GUI 重算，CSV 的座標、密度、電位及分段電場均與 Python 吻合。既有 84 項測試通過。[協調規則](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)在這輪提出。
 
+### 雙峰布點試驗
+
+2026-12-22　從 `work@cae9e93` 依[雙高斯峰的混合布點](decisions/scientific/SDR-0007-poisson-charge.md#雙高斯峰的混合布點)比較五種規則。405 組設定得到 195 組相異網格與源項組合。每組用解析偏導、DenseAD、SparseAD 求兩峰合成解，再以解析偏導單解弱峰，共 780 次。核對電荷、三路電位與電場、解析參考解及誤差分解。105 段算例中，混合規則保留弱峰 12 段，最大電位誤差約 0.925 μV。對數限制改善頂點值但增大全域誤差。
+
+獨立試驗頁在 Chromium 驗證段數上限、匯出與窄螢幕顯示。五份 105 段及一份 88 段設定在現有 GUI 重算，CSV 座標、控制體積密度、電位和分段電場均與 Python 相符。`python3 -B -W error -m unittest discover -v` 通過 84 項。試驗包 `M2-Two-Peaks.zip` 在雲端工作區。尚未將源項布點或積分平均整合至正式 GUI 的高斯輸入。
+
 ## 材料定義域與集中電荷
 
 2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。現有 GUI 仍按段號著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
