@@ -2,7 +2,7 @@
 
 **2026-12-22 · 開發線 `work` · M0 ADEngine 與 M1 一維第一版已完成，下一步為 M2 一維 Poisson**
 
-本輪從 `work@36bd122` 接手。M1 程式與測試基準為 `b987b73`，M0 維持 `33775d2`。可用 `git log --oneline 36bd122..HEAD` 查看本輪及後續提交。無已知阻塞或需接手的未提交程式變更。實際工作區與遠端版本須按 [AGENTS.md](../AGENTS.md) 重新核對。
+M1 從 `work@36bd122` 開始，程式與測試基準為 `b987b73`，M0 維持 `33775d2`。本次從 `work@7efe102` 補齊研究紀錄，只更新文件。無已知阻塞或需接手的未提交程式變更。實際工作區與遠端版本須按 [AGENTS.md](../AGENTS.md) 重新核對。
 
 ## M1 一維成果
 
@@ -18,7 +18,16 @@
 
 後續矩形動態細分採四元樹管理，細分可先留在 CPU。CPU 和實體 GPU 都須求解矩形 Poisson，先比較速度與準確度，再評估四元樹三角化。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md) 與 [SDR-0005](decisions/scientific/SDR-0005-rectangular-poisson.md)。尚無 CPU／GPU 求解結果或加速比。硬體、後端、比較門檻與粗細介面通量公式待選。
 
-已核對矩形格心差分的[子面通量反例](DEVELOPMENT_STATUS.md)，整面總量正確仍可能掩蓋兩個子面的誤差。不同網格可選不同細分方法。[SDR-0001](decisions/scientific/SDR-0001-discretization.md) 的六類三角模板、1,024 組線性場與十組跨格覆蓋檢查均為獨立實驗。待矩形比較完成，再研究接觸端點或材料轉角的保護、重剖分後的 DOF 與電荷轉移。
+### 改網時要回看的反例
+
+以下是研究算例，未納入求解器。重現結果見[開發進度](DEVELOPMENT_STATUS.md#改網研究核對)。
+
+| 發現 | 下次研究要查什麼 |
+| --- | --- |
+| [新舊控制體積轉移](decisions/scientific/SDR-0006-control-volume-transfer.md)維持總量 7，粗化再細分後峰值由 5 降到 3 | 分別查電子、電洞總量、非負性與局部峰值。區分頂點取樣值與區域平均值 |
+| [跨格三角形 ADM](decisions/technical/TDR-0003-mesh.md#三角形與-leaf-的覆蓋關係) 在兩個 Leaf 各占一半 | 比對逐片搜尋。兩格都能找到同一片，組裝只計一次。另查合併點恰為接觸端點或材料轉角的情形 |
+| [粗細介面通量](decisions/scientific/SDR-0005-rectangular-poisson.md#子面誤差如何在整面抵消)有 24 組兩個子面都錯，整面合計卻正確 | 逐子面查解析值及兩側抵消，另比較切向重建 |
+| [三角形接縫](decisions/scientific/SDR-0001-discretization.md)只二分貼邊粗三角形時，最小算例出現兩條負權重邊 | 比較單格過渡模板與加中心點方案的最小角、邊權重、控制面積與新增 DOF |
 
 ## M0 成果
 
