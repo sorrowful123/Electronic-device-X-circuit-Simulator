@@ -1,5 +1,6 @@
 """Vertex-centred 1D Poisson equation in SI units, per unit cross section."""
 
+from collections.abc import Mapping, Set
 from math import isfinite
 import warnings
 
@@ -24,6 +25,8 @@ def _check_field(field, location, role, unit):
 
 
 def _boundary_values(boundary):
+    if isinstance(boundary, (Mapping, Set)):
+        raise ValueError("boundary voltages must be ordered (left, right)")
     try:
         left, right = boundary
         if not all(map(is_real_scalar, (left, right))):

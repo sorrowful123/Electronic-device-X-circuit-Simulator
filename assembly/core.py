@@ -1,5 +1,6 @@
 """Accumulate local equation blocks without assuming a particular stencil."""
 
+from collections.abc import Mapping, Set
 from math import isfinite
 from numbers import Integral, Real
 from operator import index
@@ -14,7 +15,15 @@ def _integer(value) -> int:
     return index(value)
 
 
+def _check_layout(values, ndim, label):
+    if isinstance(values, (Mapping, Set)):
+        raise TypeError(f"{label} requires ordered values")
+    if isinstance(values, np.ndarray) and values.ndim != ndim:
+        raise ValueError(f"{label} must have {ndim} dimensions")
+
+
 def _indices(values, size):
+    _check_layout(values, 1, "indices")
     result = tuple(_integer(v) for v in values)
     for i in result:
         if not 0 <= i < size:
@@ -24,8 +33,7 @@ def _indices(values, size):
 
 def _vector(values, length, label):
     # Validate before floating-point conversion, including objects with __float__.
-    if isinstance(values, np.ndarray) and values.ndim != 1:
-        raise ValueError(f"{label} must be a vector")
+    _check_layout(values, 1, label)
     values = tuple(values)
     if len(values) != length:
         raise ValueError(f"{label} expects {length} entries")
@@ -60,6 +68,7 @@ class Assembly:
         if not m:
             raise ValueError("at least one equation row is required")
         residual = _vector(r, m, "r")
+        _check_layout(K, 2, "K")
         matrix = [_vector(line, k, f"K[{i}]") for i, line in enumerate(K)]
         if len(matrix) != m:
             raise ValueError(f"K expects {m} rows")

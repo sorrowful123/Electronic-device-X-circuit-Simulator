@@ -73,6 +73,14 @@ class PoissonSolveTests(unittest.TestCase):
                 solve_poisson(phi, eps, rho, (0, 9), mode="analytic")
         np.testing.assert_array_equal(phi.values, [2, 0, 4])
 
+    def test_ambiguous_boundary_cannot_update_field(self):
+        for boundary in ({0: 2, 1: 9}, {2, 9}, frozenset((2, 9))):
+            phi, eps, rho = fields()
+            with self.subTest(boundary=boundary):
+                with self.assertRaisesRegex(ValueError, "boundary"):
+                    solve_poisson(phi, eps, rho, boundary, mode="analytic")
+                np.testing.assert_array_equal(phi.values, [2, 0, 4])
+
     def test_row_scale_includes_constant_and_returns_recomputed_values(self):
         # Boundary tolerance is about 2e-4 V, including |R(0)| = 1e6 V.
         phi, eps, rho = fields((0, 0, 0), rho=(0, 0, 0))

@@ -23,7 +23,7 @@ class ADAdapter:
             sparse = expr.getDeriv()
             if not isinstance(sparse, dict):
                 raise TypeError("expected a sparse derivative dictionary")
-            columns, derivatives = sparse.keys(), sparse.values()
+            columns, derivatives = tuple(sparse), sparse.values()
         else:
             raise TypeError("expected a dense or sparse AD scalar")
 

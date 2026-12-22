@@ -91,6 +91,22 @@ class AssemblyTests(unittest.TestCase):
         np.testing.assert_array_equal(r, [0, 1])
         np.testing.assert_array_equal(j.toarray(), [[0, 0], [0, 2]])
 
+    def test_malformed_empty_columns_and_unordered_inputs_cannot_write(self):
+        a = Assembly(2)
+        for args in (
+            ([0], np.empty((0, 1), dtype=int), [1], [[]]),
+            ({0, 1}, [0], [1, 2], [[3], [4]]),
+            ([0], {0: 1}, [2], [[3]]),
+            ([0], [0], {9: 20}, [[3]]),
+            ([0], [0], [1], [{3: 4}]),
+            ([0], [0], [1], {(3,): 4}),
+        ):
+            with self.subTest(args=args), self.assertRaises((TypeError, ValueError)):
+                a.add_block(*args)
+        r, j = a.finish()
+        np.testing.assert_array_equal(r, [0, 0])
+        self.assertEqual(j.nnz, 0)
+
     def test_accumulation_overflow_identifies_row(self):
         for value, derivative in ((1e308, 0), (0, 1e308)):
             a = Assembly(2)
