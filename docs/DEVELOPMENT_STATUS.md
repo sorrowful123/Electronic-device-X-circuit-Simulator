@@ -45,6 +45,12 @@ python3 -B -m tests.gui_browser
 
 以 `work@efa4c36` 的 M2 做[同段數比較](decisions/scientific/SDR-0007-poisson-charge.md#固定段數調整窄峰附近的初始間距)，3 種段數 × 2 種布點 × 3 種微分模式共 18 次求解。32 段局部加密的最大取樣電位誤差約 150.50 μV，均勻為 903.49 μV。[二維邊界例](decisions/scientific/SDR-0005-rectangular-poisson.md#二維邊界與初始布點)只核對邊界取樣。另查 GSS 手冊及原始碼，未執行 GSS。
 
+### 三區薄層試驗
+
+2026-12-22　以 `work@38aed2d` 試算[可調指數與每區下限](decisions/technical/TDR-0003-mesh.md#薄層密度與最低段數)。[657 次 M2 求解與連續解比較](decisions/scientific/SDR-0007-poisson-charge.md#薄層分配試驗)涵蓋 73 種網格。檢查段數合計、下限、交界座標、電荷積分及三種微分模式的一致性。提高下限可能同時降低薄層誤差並提高全域誤差。
+
+在獨立試驗頁測試桌面與窄螢幕，將 40 nm 與 1 nm 案例匯出的 JSON 載入現有 GUI 重算。兩次 CSV 的 76 個頂點座標、電位與各段標記均與 Python 相符。以 `python3 -B -W error -m unittest discover -v` 重跑 84 項既有測試，全部通過。試驗頁、腳本及掃描資料在本次雲端工作區，未納入版控。正式 GUI 和求解器未變更。
+
 ## 材料定義域與集中電荷
 
 2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。現有 GUI 仍按段號著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
