@@ -53,3 +53,13 @@ class FieldTests(unittest.TestCase):
                     dict(values=[0, False, 2])):
             with self.subTest(bad=bad), self.assertRaises((TypeError, ValueError)):
                 Field(**{**self.args, **bad})
+
+    def test_reject_missing_and_temporal_values_before_cast(self):
+        phi = Field(**self.args)
+        for bad in (np.ma.array([0, 99, 9], mask=[False, True, False]),
+                    np.array([1, 2, 3], dtype="timedelta64[D]"),
+                    [0, np.timedelta64(1, "ns"), 2]):
+            with self.subTest(bad=bad):
+                with self.assertRaises((TypeError, ValueError)):
+                    phi.assign(bad)
+                np.testing.assert_array_equal(phi.values, [0, 1, 9])

@@ -28,6 +28,12 @@ class MeshTests(unittest.TestCase):
         self.assertAlmostEqual(math.fsum(mesh.control_lengths), 4.0)
         self.assertEqual(mesh.regions, ("bulk",) * 4)
 
+    def test_half_edges_must_preserve_total_length(self):
+        u = math.ulp(0.0)
+        self.assertEqual(Mesh1D([0., 2*u]).control_lengths, (u, u))
+        with self.assertRaises(ValueError):
+            Mesh1D([0., 3*u])  # Each half rounds to 2*u, so the sum would be 4*u.
+
     def test_geometry_is_a_snapshot(self):
         x = np.array([0., 1.])
         regions = ["Si"]
@@ -50,6 +56,13 @@ class MeshTests(unittest.TestCase):
                      dict(contacts=("a", "")), dict(contacts=("a", 1))):
             with self.subTest(opts=opts), self.assertRaises((TypeError, ValueError)):
                 Mesh1D([0, 1, 2], **opts)
+
+    def test_durations_cannot_be_coordinates_or_indices(self):
+        duration = np.timedelta64(1, "ns")
+        with self.assertRaises(TypeError):
+            Mesh1D([0, duration])
+        with self.assertRaises(TypeError):
+            Mesh1D([0, 1, 2]).edge_vertices(duration)
 
     def test_edge_indices_do_not_wrap(self):
         mesh = Mesh1D([0, 1, 2])

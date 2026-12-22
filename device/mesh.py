@@ -4,13 +4,21 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from math import isfinite
 from numbers import Integral, Real
+from operator import index
+
+import numpy as np
+
+
+def is_real_scalar(value) -> bool:
+    # NumPy registers timedelta64 as Integral, even for non-numeric durations.
+    return isinstance(value, Real) and not isinstance(value, (bool, np.timedelta64))
 
 
 def checked_index(value, size: int) -> int:
     """Reject Python's wraparound and booleans for entity and DOF indices."""
     if isinstance(value, bool) or not isinstance(value, Integral):
         raise TypeError("index must be an integer")
-    i = int(value)
+    i = index(value)
     if not 0 <= i < size:
         raise IndexError(f"index {i} outside [0, {size})")
     return i
@@ -41,7 +49,7 @@ class Mesh1D:
 
     def __post_init__(self):
         coords = tuple(self.x)
-        if any(isinstance(x, bool) or not isinstance(x, Real) for x in coords):
+        if not all(map(is_real_scalar, coords)):
             raise TypeError("coordinates must be real numbers")
         x = tuple(float(v) for v in coords)
         if len(x) < 2 or not all(map(isfinite, x)):
@@ -51,8 +59,8 @@ class Mesh1D:
             raise ValueError("coordinates must increase with finite edge lengths")
 
         halves = tuple(h / 2 for h in lengths)
-        if min(halves) == 0:
-            raise ValueError("half-edge length underflow")
+        if any(2 * half != h for half, h in zip(halves, lengths)):
+            raise ValueError("half-edge length cannot be represented exactly")
         controls = (halves[0], *(a + b for a, b in pairwise(halves)), halves[-1])
         regions = ("bulk",) * len(lengths) if self.regions is None else self.regions
         contacts = _labels(self.contacts, 2, "contact")

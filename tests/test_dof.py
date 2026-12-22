@@ -77,7 +77,8 @@ class DofTests(unittest.TestCase):
     def test_no_index_wrap_or_coercion(self):
         dofs = DofMap([self.phi])
         for i, error in ((-1, IndexError), (3, IndexError), (True, TypeError),
-                         (np.bool_(False), TypeError), (0.5, TypeError)):
+                         (np.bool_(False), TypeError), (0.5, TypeError),
+                         (np.timedelta64(1, "ns"), TypeError)):
             with self.subTest(index=i):
                 with self.assertRaises(error):
                     dofs.index("phi", i)

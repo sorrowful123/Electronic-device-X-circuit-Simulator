@@ -1,12 +1,11 @@
 """Scalar fields on one mesh. Units are labels, never conversion factors."""
 
 from dataclasses import dataclass, field
-from numbers import Real
 from typing import Literal
 
 import numpy as np
 
-from .mesh import Mesh1D
+from .mesh import Mesh1D, is_real_scalar
 
 
 @dataclass(frozen=True, eq=False, slots=True, init=False)
@@ -49,8 +48,10 @@ class Field:
         raw = values if isinstance(values, np.ndarray) else np.asarray(values, dtype=object)
         if raw.shape != self._data.shape:
             raise ValueError(f"{self.name} expects shape {self._data.shape}")
-        if raw.dtype.kind not in "iuf" and any(
-            isinstance(v, bool) or not isinstance(v, Real) for v in raw
+        if np.ma.is_masked(raw):
+            raise ValueError("masked values are missing field data")
+        if raw.dtype.kind not in "iuf" and not (
+            raw.dtype.kind == "O" and all(map(is_real_scalar, raw))
         ):
             raise TypeError("field values must be real numbers")
         data = np.asarray(raw, dtype=np.float64)
