@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 425" width="960" height="425" role="img" aria-labelledby="title desc">
+  <title id="title">用一個控制體積比較頂點取樣與積分平均</title>
+  <desc id="desc">在 0.25 至 0.75 微米內，把同一窄峰的中心從 0.5 移到 0.375 微米。頂點取樣密度從 1000 降為零，控制體積平均密度兩次都是 200 C/m³。</desc>
+  <rect width="960" height="425" fill="#f1f5f9"/>
+  <g font-family="sans-serif" font-size="16" fill="#1d344b">
+    <text x="20" y="33" font-size="18" font-weight="bold">電荷密度 ρ（C/m³）</text>
+    <path d="M308 27h34" stroke="#335eb8" stroke-width="3"/>
+    <text x="351" y="33">真實分布</text>
+    <path d="M490 27h34" stroke="#b84f12" stroke-width="3"/>
+    <circle cx="507" cy="27" r="4.5" fill="#b84f12"/>
+    <text x="534" y="33">頂點取樣</text>
+    <path d="M683 27h40" stroke="#047b69" stroke-width="3" stroke-dasharray="8 4"/>
+    <text x="733" y="33">控制體積平均</text>
+    <g transform="translate(18 54)">
+      <rect width="452" height="326" rx="12" fill="white" stroke="#d8e2eb"/>
+      <text x="22" y="31" font-weight="bold" font-size="18">峰值落在頂點</text>
+      <text x="22" y="56" fill="#485d70">峰心 0.500 μm</text>
+      <rect x="60" y="80" width="360" height="150" fill="#fff1df"/>
+      <path d="M60 80V230H420V80M60 80H420M240 80V230" fill="none" stroke="#99aec0" stroke-dasharray="4 4"/>
+      <path d="M168 230 L169.8 229.77 L171.6 229.08 L173.4 227.93 L175.2 226.33 L177 224.29 L178.8 221.83 L180.6 218.95 L182.4 215.68 L184.2 212.03 L186 208.03 L187.8 203.71 L189.6 199.08 L191.4 194.19 L193.2 189.05 L195 183.7 L196.8 178.18 L198.6 172.51 L200.4 166.73 L202.2 160.88 L204 155 L205.8 149.12 L207.6 143.27 L209.4 137.49 L211.2 131.82 L213 126.3 L214.8 120.95 L216.6 115.81 L218.4 110.92 L220.2 106.29 L222 101.97 L223.8 97.97 L225.6 94.32 L227.4 91.05 L229.2 88.17 L231 85.71 L232.8 83.67 L234.6 82.07 L236.4 80.92 L238.2 80.23 L240 80 L241.8 80.23 L243.6 80.92 L245.4 82.07 L247.2 83.67 L249 85.71 L250.8 88.17 L252.6 91.05 L254.4 94.32 L256.2 97.97 L258 101.97 L259.8 106.29 L261.6 110.92 L263.4 115.81 L265.2 120.95 L267 126.3 L268.8 131.82 L270.6 137.49 L272.4 143.27 L274.2 149.12 L276 155 L277.8 160.88 L279.6 166.73 L281.4 172.51 L283.2 178.18 L285 183.7 L286.8 189.05 L288.6 194.19 L290.4 199.08 L292.2 203.71 L294 208.03 L295.8 212.03 L297.6 215.68 L299.4 218.95 L301.2 221.83 L303 224.29 L304.8 226.33 L306.6 227.93 L308.4 229.08 L310.2 229.77 L312 230 Z" fill="#d7e2fa" stroke="#335eb8" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M60 200H420" stroke="#047b69" stroke-width="3" stroke-dasharray="8 4"/>
+      <path d="M60 230H420" stroke="#43586d" stroke-width="1.3"/>
+      <path d="M60 80H420" stroke="#b84f12" stroke-width="2.5"/>
+      <circle cx="240" cy="80" r="5.5" fill="#b84f12" stroke="white" stroke-width="1.6"/>
+      <g text-anchor="end" font-size="13">
+        <text x="53" y="85">1000</text><text x="53" y="205">200</text><text x="53" y="235">0</text>
+      </g>
+      <g text-anchor="middle" font-size="14">
+        <text x="60" y="252">0.25</text><text x="240" y="252" font-weight="bold">頂點 0.50</text><text x="420" y="252">0.75</text>
+      </g>
+      <text x="22" y="284" fill="#a9420b">頂點取樣　5 × 10⁻⁴ C/m²　高估為 5 倍</text>
+      <text x="22" y="309" fill="#006955">積分平均　1 × 10⁻⁴ C/m²</text>
+    </g>
+    <g transform="translate(490 54)">
+      <rect width="452" height="326" rx="12" fill="white" stroke="#d8e2eb"/>
+      <text x="22" y="31" font-weight="bold" font-size="18">峰值移到左側，頂點落在峰外</text>
+      <text x="22" y="56" fill="#485d70">峰心 0.375 μm</text>
+      <rect x="60" y="80" width="360" height="150" fill="#f6f9fb"/>
+      <path d="M60 80V230H420V80M60 80H420M240 80V230" fill="none" stroke="#99aec0" stroke-dasharray="4 4"/>
+      <path d="M78 230 L79.8 229.77 L81.6 229.08 L83.4 227.93 L85.2 226.33 L87 224.29 L88.8 221.83 L90.6 218.95 L92.4 215.68 L94.2 212.03 L96 208.03 L97.8 203.71 L99.6 199.08 L101.4 194.19 L103.2 189.05 L105 183.7 L106.8 178.18 L108.6 172.51 L110.4 166.73 L112.2 160.88 L114 155 L115.8 149.12 L117.6 143.27 L119.4 137.49 L121.2 131.82 L123 126.3 L124.8 120.95 L126.6 115.81 L128.4 110.92 L130.2 106.29 L132 101.97 L133.8 97.97 L135.6 94.32 L137.4 91.05 L139.2 88.17 L141 85.71 L142.8 83.67 L144.6 82.07 L146.4 80.92 L148.2 80.23 L150 80 L151.8 80.23 L153.6 80.92 L155.4 82.07 L157.2 83.67 L159 85.71 L160.8 88.17 L162.6 91.05 L164.4 94.32 L166.2 97.97 L168 101.97 L169.8 106.29 L171.6 110.92 L173.4 115.81 L175.2 120.95 L177 126.3 L178.8 131.82 L180.6 137.49 L182.4 143.27 L184.2 149.12 L186 155 L187.8 160.88 L189.6 166.73 L191.4 172.51 L193.2 178.18 L195 183.7 L196.8 189.05 L198.6 194.19 L200.4 199.08 L202.2 203.71 L204 208.03 L205.8 212.03 L207.6 215.68 L209.4 218.95 L211.2 221.83 L213 224.29 L214.8 226.33 L216.6 227.93 L218.4 229.08 L220.2 229.77 L222 230 Z" fill="#d7e2fa" stroke="#335eb8" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M60 200H420" stroke="#047b69" stroke-width="3" stroke-dasharray="8 4"/>
+      <path d="M60 230H420" stroke="#43586d" stroke-width="1.3"/>
+      <path d="M60 230H420" stroke="#b84f12" stroke-width="2.5"/>
+      <circle cx="240" cy="230" r="5.5" fill="#b84f12" stroke="white" stroke-width="1.6"/>
+      <g text-anchor="end" font-size="13">
+        <text x="53" y="85">1000</text><text x="53" y="205">200</text><text x="53" y="235">0</text>
+      </g>
+      <g text-anchor="middle" font-size="14">
+        <text x="60" y="252">0.25</text><text x="240" y="252" font-weight="bold">頂點 0.50</text><text x="420" y="252">0.75</text>
+      </g>
+      <text x="22" y="284" fill="#a9420b">頂點取樣　0 C/m²　完全漏掉</text>
+      <text x="22" y="309" fill="#006955">積分平均　1 × 10⁻⁴ C/m²</text>
+    </g>
+    <text x="480" y="409" text-anchor="middle" font-size="15">橫軸為位置 x（μm）。兩圖都只顯示中間控制體積，曲線下的面積代表每單位截面電荷。</text>
+  </g>
+</svg>

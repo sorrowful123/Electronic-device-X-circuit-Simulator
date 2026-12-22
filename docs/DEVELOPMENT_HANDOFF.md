@@ -2,15 +2,21 @@
 
 **2026-12-22 · 開發線 `work` · M2 一維 Poisson 可透過 GUI 著色建模與求解**
 
-本次從 `work@2fde14b` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@5b55383` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+
+## 本次決策與下一步
+
+負責人已選[獨立函數源項方案 A](decisions/technical/TDR-0005-gui.md#獨立函數源項)，各項與背景電荷按正負相加。只更新文件及研究圖，尚未動工。下一步審閱[短設計](superpowers/specs/2026-12-22-m2-additive-sources-design.md)，確認作用範圍及離散方式。選 A 並未定案求積演算法。
+
+[48 次數值核對](DEVELOPMENT_STATUS.md#函數源項與離散方式)使用既有的 M2 逐點輸入。[窄峰圖](decisions/scientific/figures/poisson-source-peak.svg)展示頂點取樣可能高估或漏掉整個窄峰。積分平均仍會遺失同一控制體積內的位置資訊，驗收要另查網格加密後的電位。
 
 ## GUI 操作與下一步
 
 根目錄執行 `python3 -B -m gui`，見 [README 操作與截圖](../README.md#用顏色設定一維-poisson)。[著色](../gui/static/paint.js)設定線段 ε、固定 ρ 和兩端電位。[轉換層](../gui/poisson.py)按半段長度算[控制體積平均](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)，再呼叫既有 M2。結果保留求解時的色帶。可重載 JSON、疊圖和匯出 CSV，重整會清空暫存紀錄。
 
-本輪 [84 項測試、獨立 Chromium 操作流程及 16,384 段試跑](DEVELOPMENT_STATUS.md#一維-poisson-操作介面)均通過。用「著色驗證」交換 P、Q 確認中間電位從 3 V 變為 2 V。修改段數後需還原或重設線段配色，沒有自動改網。
+GUI 首版的 [84 項測試、獨立 Chromium 操作流程及 16,384 段試跑](DEVELOPMENT_STATUS.md#一維-poisson-操作介面)均通過。用「著色驗證」交換 P、Q 確認中間電位從 3 V 變為 2 V。修改段數後需還原或重設線段配色，沒有自動改網。
 
-**下一步建議**　負責人已確認 M3 完成後會用 GUI 驗收。先審閱 PN 接面的未知量、尺度化與接觸條件，同步定義色票需要的材料和摻雜參數，以及平衡分布、I–V、電流守恆的顯示方式。細節仍待確認，見 [TDR-0005](decisions/technical/TDR-0005-gui.md)。M3 尚未實作。
+**M3 後續**　負責人已確認 M3 完成後會用 GUI 驗收。先審閱 PN 接面的未知量、尺度化與接觸條件，同步定義色票需要的材料和摻雜參數，以及平衡分布、I–V、電流守恆的顯示方式。細節仍待確認，見 [TDR-0005](decisions/technical/TDR-0005-gui.md)。M3 尚未實作。
 
 ## 一維 Poisson 研究交接
 
