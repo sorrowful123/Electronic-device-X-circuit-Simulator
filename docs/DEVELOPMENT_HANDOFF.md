@@ -2,13 +2,13 @@
 
 **2026-12-22 · 開發線 `work` · M2 一維 Poisson 可透過 GUI 著色建模與求解**
 
-本次從 `work@38aed2d` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@dcb483f` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
 ## 本次決策與下一步
 
-負責人同意先試薄層密度分配。本次以[可調指數 α 搭配每區下限](decisions/technical/TDR-0003-mesh.md#薄層密度與最低段數)做獨立試驗，完成[657 次求解、兩組 GUI 重載及 84 項回歸測試](DEVELOPMENT_STATUS.md#三區薄層試驗)。版本庫只更新研究與交接文件。參數、分配演算法及正式整合仍待確認。
+負責人同意延續[可調指數 α 搭配每區下限](decisions/technical/TDR-0003-mesh.md#薄層密度與最低段數)的研究並比較交界平滑。接續[前輪 657 次求解](DEVELOPMENT_STATUS.md#三區薄層試驗)，本次用四組手算配置完成[12 次求解、四組 GUI 重載及 84 項回歸測試](DEVELOPMENT_STATUS.md#多條布點規則)。版本庫只更新文件。
 
-下一步建議先選驗收量。4 nm 案例提高每區下限後，薄層中點電位更準，全域最大誤差卻上升。可在固定 75 段下比較交界平滑前後的區域電場與電位，再決定是否需增加總段數。重現條件見[薄層分配試驗](decisions/scientific/SDR-0007-poisson-charge.md#薄層分配試驗)。
+下一步確認[多條布點規則的協調提案](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)，尤其是總段數作為目標或硬上限的處理。可用[至少需要 77 段的例子](decisions/scientific/SDR-0007-poisson-charge.md#三區間距限制)檢查 75 段時如何回報衝突。範例數值均為試驗條件，協調演算法與正式整合待確認。
 
 負責人確認[求解前以實體座標定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。[初始密度](DEVELOPMENT_STATUS.md#初始網格密度)要考慮源項分布與二維邊界，使用者可調整。現行 GUI 仍綁定段號。
 

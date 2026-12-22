@@ -51,6 +51,10 @@ python3 -B -m tests.gui_browser
 
 在獨立試驗頁測試桌面與窄螢幕，將 40 nm 與 1 nm 案例匯出的 JSON 載入現有 GUI 重算。兩次 CSV 的 76 個頂點座標、電位與各段標記均與 Python 相符。以 `python3 -B -W error -m unittest discover -v` 重跑 84 項既有測試，全部通過。試驗頁、腳本及掃描資料在本次雲端工作區，未納入版控。正式 GUI 和求解器未變更。
 
+### 多條布點規則
+
+2026-12-22　從 `work@dcb483f` 用[四組手算網格](decisions/scientific/SDR-0007-poisson-charge.md#三區間距限制)比較交界平滑、源項解析度與固定預算。解析偏導、DenseAD、SparseAD 共 12 次求解，電位與電場三路一致。四份設定在 Chromium 載入現有 GUI 重算，CSV 的座標、密度、電位及分段電場均與 Python 吻合。既有 84 項測試通過。試驗包另存於雲端工作區，版本庫只更新文件。[規則協調與超出預算的處理](decisions/technical/TDR-0003-mesh.md#多條布點規則如何協調)尚未定案或實作。
+
 ## 材料定義域與集中電荷
 
 2026-12-22　已確認[求解前定義材料範圍，啟動求解才建網](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)。現有 GUI 仍按段號著色。[座標著色及舊檔相容](decisions/technical/TDR-0005-gui.md#依實體座標著色)、集中電荷的輸入方式及二維範圍仍屬提案。
