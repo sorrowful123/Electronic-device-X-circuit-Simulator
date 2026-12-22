@@ -38,6 +38,14 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 兩個元件入口都接收 `(phi, epsilon, rho, boundary, *, mode)`。同一時刻的場值與求解過程中的候選電位分開處理。詳見 [M2 設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)與[可執行範例](../README.md)。
 
+### 一維 Poisson 圖形介面
+
+[`python3 -B -m gui`](../gui/__main__.py) 啟動本機 Python 服務。[瀏覽器](../gui/static/app.js)管理表單、歷史快照、曲線及檔案匯出。[HTTP 入口](../gui/server.py)只提供固定靜態檔案和 `POST /api/poisson`，每筆 JSON 上限 2 MiB。求解請求在同一服務中依序執行，避免重疊使用警告處理環境。沒有資料庫。
+
+- [著色工具](../gui/static/paint.js)分開儲存區域色票、逐段索引、端點色票與兩端索引。顏色只用於顯示。傳入 `paint` 時由[輸入轉換](../gui/poisson.py)產生 `Mesh1D.regions`、`contacts`、逐段 ε、[控制體積平均 ρ](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)及有序電位對。兩端即使同色也有不同的接觸標記。
+- 沒有 `paint` 時用數值欄位給定 ε、頂點 ρ 及左右電位。兩種方式都以全新的場呼叫同一個 `device.solve_poisson`，只回傳通過檢查的數據。介面計算每段 E = −Δφ/Δx，物理核心不匯入 GUI。
+- [圖表](../gui/static/plot.js)按實際座標繪製。主紀錄與目前編輯中的設定分離，輸入錯誤或求解失敗保留上次成功紀錄。著色結果同時提供線段原值及求解器使用的頂點值。
+
 ## 目標與責任邊界
 
 ```text
@@ -49,7 +57,7 @@ Mixed-Mode Simulation
 
 三個分支可以單獨開發及驗證。電路與元件求解共用數學核心。訓練模型可獨立執行，CPU 元件案例應可在無 PyTorch、無 GPU 的環境執行。詳見 [TDR-0001](decisions/technical/TDR-0001-architecture.md)。
 
-**使用者操作**　[圖形使用者介面（GUI）](decisions/technical/TDR-0005-gui.md)已列為產品必要功能。下表的 GUI 資料流是提案。Mixed-Mode 仍負責頂層耦合，各分支保留獨立執行能力。
+**使用者操作**　[GUI](decisions/technical/TDR-0005-gui.md)先支援 M2，M3 完成後須能透過介面驗收。下表的跨分支操作仍屬提案。Mixed-Mode 負責頂層耦合，各分支保留獨立執行能力。
 
 | 路徑 | 預期資料流 | 仍需決定 |
 | --- | --- | --- |

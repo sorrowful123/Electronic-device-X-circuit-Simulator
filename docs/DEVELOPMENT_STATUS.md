@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-22。M0、M1 與 M2 一維 CPU 版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-22。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -11,11 +11,27 @@
 | M0 自動微分 | 已完成 · [25 項](#m0-驗證基準)。獨立 ADContext、DenseAD、SparseAD、數值函數 | 舊版與一般次方差異見文末 |
 | M1 Mesh、Field、DOF | 已完成 · [20 項](#m1-一維驗證)。一維非均勻網格、場、局部與全域編號 | [分區、材料側拆分及二維擴充](decisions/technical/TDR-0003-mesh.md)待設計 |
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
-| M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
+| M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [必要功能已確認](decisions/technical/TDR-0005-gui.md)，尚未實作 | 跨分支追蹤，平台、框架與交付時程待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，線段與端點著色、求解、比較及匯出 | [M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 一維 Poisson 操作介面
+
+程式與測試基準 `b30a7a8`。在倉庫根目錄執行 `python3 -B -m gui`，本機瀏覽器開啟 [http://127.0.0.1:3000/](http://127.0.0.1:3000/)。[操作說明與截圖](../README.md#用顏色設定一維-poisson)。
+
+```sh
+python3 -B -W error -m unittest discover -v
+python3 -B -m tests.gui_browser
+```
+
+- 第一行執行 84 項，全部通過，無失敗、錯誤或跳過。含原有 75 項、[7 項輸入與數值測試](../tests/test_gui_poisson.py)、[2 項 HTTP 測試](../tests/test_gui_server.py)。另跑 M2 的正弦範例，三路 16→32 段收斂階仍為 2.002087。
+- 三種微分模式均驗證[著色交界](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)與交換端點。內點電位依序為 3、2 V，兩端都用 0 V 色票時為 1 V。單段只有兩個定電位列，介面不報內點殘差。數值模式驗證三頂點電位、分段電場與 m、mm、μm、nm 的換算。
+- 第二行是獨立[瀏覽器操作測試](../tests/gui_browser.py)，本次 Chromium 156 通過。此項才需要 Playwright 和 Chromium，可用 `python3 -m pip install playwright` 及 `python3 -m playwright install chromium` 準備。覆蓋非均勻選段、拖曳、段號範圍、復原、端點、色帶、JSON 重載、CSV、錯誤後保留紀錄、疊圖、常數電場、分頁及窄螢幕。一般使用者啟動 GUI 不需要 Playwright。
+- 另以瀏覽器選 16,384 段，重新分段後把第 8,193 至 16,384 段塗 B，沿用預設雙區的其餘設定。DenseAD 回傳 16,385 個頂點，畫面顯示最高電位 0.24642 V、最大內點殘差約 1.35×10⁻¹⁶ C/m²。此為操作試跑，未做精度或速度比較。
+
+首版只支援一維固定電荷、線段 ε、兩端 Dirichlet。色票 A–H 最多八組，端點色票為 P、Q。改變段數需要明確重設著色。尚無自適應轉移、內部接觸或 PN 模型。其他瀏覽器、實體手機與外網部署未驗證。
 
 ## M2 後續研究提案
 

@@ -1,12 +1,16 @@
 # 最新交接
 
-**2026-12-22 · 開發線 `work` · M0、M1 與 M2 一維 CPU 版完成**
+**2026-12-22 · 開發線 `work` · M2 一維 Poisson 可透過 GUI 著色建模與求解**
 
-本次從 `work@bdd0335` 接手，遠端 `main` 為 `d8b5f2e`。只更新 GUI 需求、架構與[里程碑](DEVELOPMENT_STATUS.md#里程碑)。M2 程式與範例基準 `efde66d`，M1 為 `b987b73`，M0 為 `33775d2`。無已知環境阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
+本次從 `work@2fde14b` 接手，遠端 `main` 為 `d8b5f2e`。GUI 程式與測試基準 `b30a7a8`，沿用 M2 `efde66d`、M1 `b987b73`、M0 `33775d2`。無已知本機執行阻塞或需接手的殘留變更。最新提交和工作區按 [AGENTS.md](../AGENTS.md) 重新核對，保留 `main`。
 
-## GUI 需求交接
+## GUI 操作與下一步
 
-負責人確認產品必須提供 GUI，尚未實作。[TDR-0005](decisions/technical/TDR-0005-gui.md) 分開記錄已確認需求與操作提案。下一步先確認首版要讓使用者完成的工作及使用環境，再選框架。以 M2 一維 Poisson 改參數、求解、比較曲線是候選方案。GUI 的時程及是否納入元件 MVP 尚未決定。
+根目錄執行 `python3 -B -m gui`，見 [README 操作與截圖](../README.md#用顏色設定一維-poisson)。[著色](../gui/static/paint.js)設定線段 ε、固定 ρ 和兩端電位。[轉換層](../gui/poisson.py)按半段長度算[控制體積平均](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)，再呼叫既有 M2。結果保留求解時的色帶。可重載 JSON、疊圖和匯出 CSV，重整會清空暫存紀錄。
+
+本輪 [84 項測試、獨立 Chromium 操作流程及 16,384 段試跑](DEVELOPMENT_STATUS.md#一維-poisson-操作介面)均通過。用「著色驗證」交換 P、Q 確認中間電位從 3 V 變為 2 V。修改段數後需還原或重設線段配色，沒有自動改網。
+
+**下一步建議**　負責人已確認 M3 完成後會用 GUI 驗收。先審閱 PN 接面的未知量、尺度化與接觸條件，同步定義色票需要的材料和摻雜參數，以及平衡分布、I–V、電流守恆的顯示方式。細節仍待確認，見 [TDR-0005](decisions/technical/TDR-0005-gui.md)。M3 尚未實作。
 
 ## 一維 Poisson 研究交接
 
@@ -20,7 +24,7 @@
 
 - [Assembly](../assembly/core.py) 累加重複列欄及長方形區塊，[ADAdapter](../assembly/ad.py) 接受 Dense 局部方向對應的全域欄號或 Sparse 的全域鍵。保留兩種 AD，[CPU 計時](decisions/technical/TDR-0002-math.md#m2-效能試跑)僅為試跑。
 - [一維 Poisson](../device/poisson.py) 採頂點中心 Box 法，固定 ρ、逐段 ε、兩端 Dirichlet。`assemble_poisson` 回傳 R 和 CSR Jacobian。`solve_poisson` 更新 φ 並回傳驗過的殘差。三路均顯式選模式。邊界須依左、右順序提供，字典或集合會被拒絕。
-- 根目錄 `python3 -B -W error -m unittest discover -v` 共 75 項通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
+- M2 完成時共 75 項測試通過。`python3 -B -W error -m examples.poisson_1d` 實測三路 16→32 段收斂階均為 2.002087。詳見[測試與數值](DEVELOPMENT_STATUS.md#m2-一維驗證)。
 
 **建議下一步，待決定**　若先驗證一維分區，沿用 M2 的非均勻兩段與分段 ε 案例，先決定每區按線段或頂點計數、交界方程由誰累加。再比對未分區的逐段通量、R、J 與解。若先做 M3，從 [PN 接面草案](superpowers/specs/2026-12-21-device-mvp-design.md)確認未知量、尺度化與平衡時的接觸條件。固定電荷的單次線性修正只適用 M2。
 
