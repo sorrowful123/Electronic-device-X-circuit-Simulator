@@ -21,7 +21,10 @@ class RegionDomainTests(unittest.TestCase):
 
     def setUp(self):
         self.assertTrue(PAGE.is_file(), "Missing standalone region editor")
-        self.page = self.browser.new_page(locale="zh-TW", has_touch=True)
+        self.open_page()
+
+    def open_page(self, **options):
+        self.page = self.browser.new_page(locale="zh-TW", has_touch=True, **options)
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(3000)
         issues = []
@@ -182,6 +185,44 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNotNone(self.sample(6, 4))
         self.assertIsNone(self.sample(1, 1))
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_mobile_taps_outside_canvas_do_not_fill_the_opposite_edge(self):
+        # A mobile browser can dispatch taps near an element to the element itself.
+        self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True,
+                       device_scale_factor=2)
+        self.click("清空畫布")
+        self.click("矩形")
+        self.drag((0.1, 2), (11.9, 6))
+        self.click("油漆桶")
+        self.page.touchscreen.tap(*self.position(5, 4))
+        self.assertIsNotNone(self.sample(5, 4))
+        self.click("復原")
+        coords = self.page.locator("#coords").inner_text()
+        for x in (12.25, -0.25):
+            with self.subTest(x=x):
+                self.page.touchscreen.tap(*self.position(x, 4))
+                self.assertIsNone(self.sample(5, 4))
+                self.assertEqual(self.page.locator("#coords").inner_text(), coords)
+                self.assertTrue(self.page.locator("#redo").is_enabled())
+        self.click("重做")
+        self.assertIsNotNone(self.sample(5, 4))
+
+    def test_small_circle_interior_is_visible_when_filling_on_a_phone(self):
+        self.page.set_viewport_size({"width": 320, "height": 760})
+        self.click("清空畫布")
+        self.click("圓形")
+        self.drag((3, 4), (3.2, 4))
+        self.click("油漆桶")
+        x, y = self.position(3, 4)
+        for selector in ("#tags .tag", "#probe"):
+            for item in self.page.locator(selector).all():
+                box = item.bounding_box()
+                if box:
+                    self.assertFalse(box["x"] <= x <= box["x"]+box["width"] and
+                                     box["y"] <= y <= box["y"]+box["height"], selector)
+        self.page.touchscreen.tap(x, y)
+        self.assertIsNotNone(self.sample(3, 4))
+        self.assertIsNone(self.sample(4, 4))
 
     def test_brush_and_eraser_widths_can_be_adjusted_independently(self):
         self.click("畫筆")

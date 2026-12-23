@@ -331,6 +331,7 @@ let regions = new Uint8Array(W*H);
 let scope, tool, probe, stroke, curve;
 const past = [], future = [];
 const clamp = (v, max) => Math.min(max,Math.max(0,v));
+const onCanvas = (x,y) => x>=0 && x<=12 && y>=0 && y<=8;
 const index = (x,y) => Math.round((8-y)*scale)*W + Math.round(x*scale);
 
 // Multiple regions can share one material. Only the stored region ID restricts f.
@@ -340,7 +341,7 @@ function valueAt(id,x,y) {
   return amp * Math.exp(-((x-cx)**2 + (y-cy)**2)/(2*sigma*sigma));
 }
 function sample(x,y) {
-  if (!(x>=0 && x<=12 && y>=0 && y<=8)) return null;
+  if (!onCanvas(x,y)) return null;
   return valueAt(regions[index(x,y)],x,y);
 }
 function intensity(value) {
@@ -382,14 +383,15 @@ const colors = Array.from({length:1001}, (_,n) => {
 });
 const blank = [251,253,254];
 
-// Label the widest run in the upper part of each shape; never assign an
-// erased region a label or leave a label at the old position of a moved stroke.
+// Prefer wide runs near the top. Leave small loops visible when the canvas
+// shrinks by checking the badge's screen size against the region map.
 function labelRegions() {
   const top = [], bottom = [], positions = [];
   const widths = letters.map(() => 0);
+  const half = Math.ceil((matchMedia('(max-width:760px)').matches ? 10 : 13) *
+                         W / Math.max(1,canvas.clientWidth));
   for (let id=1; id<letters.length; id++) {
     const first = regions.indexOf(id);
-    tags[id].hidden = first<0;
     if (first<0) continue;
     top[id] = Math.floor(first/W);
     bottom[id] = Math.floor(regions.lastIndexOf(id)/W);
@@ -398,16 +400,19 @@ function labelRegions() {
     for (let i=0; i<W;) {
       const id = regions[j*W+i], start = i++;
       while (i<W && regions[j*W+i]===id) i++;
-      if (!id) continue;
-      const preferred = top[id] + (bottom[id]-top[id])*0.17;
+      if (!id || i-start<2*half || j-half<top[id] || j+half>bottom[id]) continue;
+      const preferred = top[id] + Math.max(half,(bottom[id]-top[id])*0.17);
       const score = (i-start)/(1+Math.abs(j-preferred)*0.08);
       if (score>widths[id]) {
+        const center = Math.floor((start+i-1)/2);
+        if (regions[(j-half)*W+center]!==id || regions[(j+half)*W+center]!==id) continue;
         widths[id] = score;
         positions[id] = [(start+i-1)/2/scale,8-j/scale];
       }
     }
   }
   for (let id=1; id<letters.length; id++) {
+    tags[id].hidden = !positions[id];
     if (positions[id]) place(tags[id],...positions[id]);
   }
 }
@@ -542,6 +547,7 @@ function chooseTool(next) {
     b.setAttribute('aria-pressed',b.dataset.tool===next);
   }
   $('nib').hidden = true;
+  $('probe').hidden = tool==='bucket';
   $('widthControl').hidden = tool==='inspect' || tool==='bucket';
   syncWidth();
   $('radiusControl').hidden = tool!=='rounded';
@@ -705,7 +711,7 @@ function move(e) {
   const [x,y] = pointerPosition(e);
   if ((tool==='paint' || tool==='erase') && e.pointerType!=='touch') {
     place($('nib'),x,y);
-    $('nib').hidden = x<0 || x>12 || y<0 || y>8;
+    $('nib').hidden = !onCanvas(x,y);
   }
   if (!stroke) return;
   // Keep the full path for interpolation. Only the probe is pinned to the
@@ -731,6 +737,9 @@ function move(e) {
 canvas.onpointerdown = e => {
   if (stroke || !e.isPrimary || e.button!==0) return;
   const [x,y] = pointerPosition(e);
+  // Touch hit testing may extend past the element. Reject outside starts
+  // before converting x,y to a linear index, which could wrap to another row.
+  if (!onCanvas(x,y)) return;
   if (tool==='bucket') {
     locate(x,y);
     fill(x,y);
@@ -788,6 +797,7 @@ function reset() {
 }
 $('reset').onclick = reset;
 reset();
+new ResizeObserver(labelRegions).observe(canvas);
 </script>
 </body>
 </html>
