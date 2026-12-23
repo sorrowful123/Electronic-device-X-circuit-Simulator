@@ -12,10 +12,28 @@
 | M1 Mesh、Field、DOF | 已完成 · [20 項](#m1-一維驗證)。一維非均勻網格、場、局部與全域編號 | [分區、材料側拆分及二維擴充](decisions/technical/TDR-0003-mesh.md)待設計 |
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
-| M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
+| M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)。已另做[雙層平板固定網格 CPU 驗證](#雙層平板的二維驗證)，動態細分尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
 | GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 雙層平板的二維驗證
+
+2026-12-23　從 `work@026dfe4` 接手。`dabcc2d` 的[獨立 CPU 算例](../examples/parallel_plate.py)讀取[二維原型](../prototypes/Device-Lab-regions.html)實際匯出的[矩形網格](../examples/parallel_plate.json)。[操作與重跑指令](../README.md#用雙層介電質平板驗證二維網格)可產生離線互動報告，見[實際畫面](figures/parallel-plate.png)。使用 [Box 法與解析解](decisions/scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)驗證平板限定條件，未變更正式 M2、M3 或二維繪圖工具。
+
+在 3 × 2 μm 畫布，以 y = 0 分出下層 SiO₂、上層 Si₃N₄，各厚 1 μm。下方 0 V、上方 1 V，法向 +y。執行 `python3 -B -W error -m examples.parallel_plate --report plate.html`，24 × 16 格共 425 頂點。表中 E 取介面兩側法向邊，誤差為所有頂點中的最大絕對差。
+
+| σₛ（μC/m²） | 介面電位（V） | 下層 E（V/μm） | 上層 E（V/μm） | 電位誤差（V） |
+| ---: | ---: | ---: | ---: | ---: |
+| −20 | 0.459753 | −0.459753 | −0.540247 | 3.55 × 10⁻¹⁵ |
+| 0 | 0.657895 | −0.657895 | −0.342105 | 4.11 × 10⁻¹⁵ |
+| +20 | 0.856037 | −0.856037 | −0.143963 | 4.88 × 10⁻¹⁵ |
+
++20 μC/m² 時，最大法向場誤差 1.34 × 10⁻⁸ V/m，最大切向場 7.99 × 10⁻⁹ V/m，D₂ − D₁ 的最大誤差 3.83 × 10⁻¹⁹ C/m²。兩電極與介面電荷合計的絕對值 1.31 × 10⁻²⁴ C/m，最大內點殘差 1.03 × 10⁻²⁵ C/m。此算例預期分段線性，未驗證一般二維收斂階。
+
+- `python3 -B -W error -m unittest -v tests.test_parallel_plate` 的 [8 項檢查](../tests/test_parallel_plate.py)涵蓋帶符號面電荷、雙軸耦合、端點半權重、無面電荷的 5 nm 薄層、非均勻格、旋轉與反向畫線、錯誤網格或單位及報告輸出。獨立審查發現薄層兩極同為 10 V 時產生 1.21 × 10⁻⁵ V/m 假電場，改以相對電位求解後為零。另修正布林端點驗證及旋轉後的報告格數。
+- `python3 -B -m unittest -v tests.region_domain_browser -k test_plate_` 從畫線、填色、設電極與面電荷到匯出，核對整份 JSON、電荷與改變格距後的介面電位。另用 Chromium 驗證離線報告的三組切換、頂點讀值與電荷收支，320 至 1400 px 共 10 個視窗寬度無水平溢出。
+- 完整執行 `python3 -B -m unittest -v tests.region_domain_browser` 和[其餘四條驗證指令](#一維函數編輯器原型)。二維瀏覽器 117 項、單元測試 111 項（含新增 8 項）、一維 v4 的 5 項共 233 項通過，無失敗、錯誤或跳過。正式 GUI 通過，正弦範例三路收斂階均為 2.002087。
 
 ## 二維區域拖曳碰撞修正
 

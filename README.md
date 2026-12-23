@@ -8,6 +8,8 @@
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
+[雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。
+
 ## 試用二維材料與源項
 
 下載[二維材料與源項](prototypes/Device-Lab-regions.html)，用瀏覽器開啟。預設 A、B 都是矽，高斯源項只作用於 A。取消「疊加源項」即可看材料原色。
@@ -101,6 +103,29 @@ JSON 也保存高斯設定 `source`、網格規則與 `boundaries`。逐條件�
 這是獨立的材料與高斯分布預覽，色票不含物性參數。材料可延伸到外框，接觸電位或通量須在建模時[另外指定](docs/decisions/scientific/SDR-0005-rectangular-poisson.md#畫布與求解域)。尚未整合任意公式、案例存檔或物理求解。重整頁面會清除編輯內容。
 
 [查看用上述工具繪成的多材料截面](docs/figures/region-tools.png)
+
+## 用雙層介電質平板驗證二維網格
+
+在倉庫根目錄執行以下命令，需安裝 NumPy、SciPy。預設讀取[由二維原型匯出的網格](examples/parallel_plate.json)，以 CPU 求解 425 個頂點的電位。已知電極值先代入，再求解其餘頂點。終端機列出誤差和電荷收支，瀏覽器可開啟產生的 `plate.html`。見[報告畫面](docs/figures/parallel-plate.png)。
+
+```sh
+python3 -B -m examples.parallel_plate --report plate.html
+```
+
+切換右上角的 −20、0、+20 μC/m²，觀察介面電位如何從 0.459753 經 0.657895 變到 0.856037 V。點圖上的頂點可對照數值與解析解。電位在交界連續，斜率可以改變。展開「查看電極與介面的電荷收支」可檢查三者的和。
+
+**重畫案例**
+
+1. 在[二維原型](prototypes/Device-Lab-regions.html)建立 x = 0 至 3、y = −1 至 1 μm 的空白畫布，把高斯源項的振幅設為 0。此例只放介面電荷。
+2. 用 CAD 直線從 (0, 0) 畫到 (3, 0)，也可在「圖形參數」精確輸入端點。用油漆桶將下半填為 C（SiO₂）、上半填為 D（Si₃N₄）。
+3. 在「邊界條件」指定下邊 0 V、上邊 1 V，在中間的直線指定面電荷密度 0.00002 C/m²。左右兩側保持未標記，此例假設側邊法向通量為零。
+4. 開啟「網格預覽」，按「匯出網格」。以下命令把檔名換成實際下載路徑。
+
+```sh
+python3 -B -m examples.parallel_plate device-mesh.json --report my-plate.html
+```
+
+[雙層平板範例](examples/parallel_plate.py)限兩個區域填滿畫布、整條水平或垂直介面、與介面平行的兩個整面電極。可省略介面電荷，預設為零。報告固定比較原始面電荷的正值、零與負值，原始值為零時比較 ±20 μC/m²。SiO₂、Si₃N₄ 的相對介電常數 3.9、7.5 為示範假設。手繪取樣網格、曲邊、局部條件和非零高斯源項不適用。見[公式與驗證範圍](docs/decisions/scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)。
 
 ## 試用一維函數編輯器
 
