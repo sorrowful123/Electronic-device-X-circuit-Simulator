@@ -844,8 +844,6 @@ canvas.onpointerdown = e => {
       tip('請從有材料的位置開始拖曳。',true);
       return;
     }
-    $('target').value = letters[id];
-    updateMaterials();
     canvas.setPointerCapture(e.pointerId);
     stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0};
     tip(tips.move);
@@ -866,7 +864,11 @@ canvas.onpointerup = e => {
   const finished = stroke;
   stroke = null;
   if (shapes.includes(tool)) finishShape(finished,...pointerPosition(e));
-  else if (finished.changed) commit(finished.before);
+  else if (finished.changed) {
+    // An aborted drag must not redirect the next stroke to a same-colour ID.
+    if (tool==='move') $('target').value = letters[finished.id];
+    commit(finished.before);
+  }
 };
 canvas.onlostpointercapture = canvas.onpointercancel = e => {
   if (e.pointerId===stroke?.pointer) cancelDrawing();

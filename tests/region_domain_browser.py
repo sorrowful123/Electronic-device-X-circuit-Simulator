@@ -123,6 +123,25 @@ class RegionDomainTests(unittest.TestCase):
         self.click("重做")
         self.assertIsNotNone(self.sample(4, 6.5))
 
+    def test_move_fixed_aborted_drag_keeps_next_stroke_in_original_region(self):
+        for action, end in [("escape", (9, 5)), ("overlap", (7, 4)),
+                            ("outside", (11, 4)), ("tap", (9, 4))]:
+            with self.subTest(action=action):
+                self.click("重設範例")
+                self.start_move()
+                mouse = self.page.mouse
+                mouse.move(*self.position(9, 4))  # B and A have the same colour.
+                mouse.down()
+                mouse.move(*self.position(*end))
+                if action == "escape":
+                    self.page.keyboard.press("Escape")
+                mouse.up()
+                self.click("畫筆")
+                mouse.click(*self.position(1, 1))
+                self.assertIsNotNone(self.sample(1, 1))
+                self.click("區域 B")
+                self.assertIsNone(self.sample(1, 1))
+
     def test_move_fixed_touch_snaps_and_undoes_once(self):
         self.page.set_viewport_size({"width": 320, "height": 760})
         self.start_move()
