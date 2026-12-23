@@ -17,6 +17,16 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 二維材料平移
+
+2026-12-23　從 `work@0d561b7` 接手，依[設計](superpowers/specs/2026-12-23-region-motion-design.md)與[計畫](superpowers/plans/2026-12-23-region-motion.md)擴充[二維原型](../prototypes/Device-Lab-regions.html)。`5cb1ba2` 支援拖曳整區、即時預覽、越界與重疊保護。`fb4d09e` 加入「固定位置」與「跟隨區域」。[對照圖](figures/region-motion.png)取自兩次實際操作，見[座標與取值約定](decisions/scientific/SDR-0008-function-domains.md#整區平移的取樣基準)。
+
+審查前分別以 `python3 -B -m unittest -v tests.region_domain_browser -k move_fixed` 和 `-k move_follow` 驗證。兩組各 4 項均在實作前失敗，實作後通過。涵蓋同色區分、孔洞、分離筆跡、觸控方向、預覽取消、參數修改與復原、切換引用、x 閉端點和畫布外中心。
+
+獨立審查發現按下時就切換畫筆區域，會使放棄拖曳後的下一筆畫進同色的另一區。以 `-k aborted_drag` 重現 Esc 取消、重疊、越界、原地點按四種情形。`3cd6565` 改為移動成功才切換。重跑 `python3 -B -m unittest -v tests.region_domain_browser` 共 31 項及[一維驗證四條指令](#一維函數編輯器原型)，正式版 103 項、v4 的 5 項、GUI 操作及正弦收斂範例皆通過。無失敗、錯誤或跳過。
+
+另以 Chromium 測試 10 種工具在 13 種視窗寬度（320 到 1360 px）均無水平溢出，未驗實體手機。在初始 A 上各自平移 (−0.3, 1)、(0.4, −1.1)、(0.1, 1.9)、(−1.9, 1.9) μm，兩種座標模式各跑不限 x 與初始 x ≥ 5 μm。以 0.1 μm 間距核對 121 × 81 × 4 × 2 × 2 共 156,816 個取樣點。和整數判斷圓內外及直接代入高斯式比較，未作用判定全部一致，最大相對誤差小於 10⁻¹²。這兩組額外檢查未納入自動測試。
+
 ## 二維繪圖工具
 
 2026-12-23　從 `work@0f8eff2` 接手，在 `c2f7b94` 擴充[二維單檔原型](../prototypes/Device-Lab-regions.html)和[瀏覽器測試](../tests/region_domain_browser.py)。A–F 各區可指定材料並獨立引用。新增直線、曲線、矩形、圓角矩形、圓形、油漆桶、可調線寬、清空及對應的復原與重做。材料和繪製語義見 [TDR-0005](decisions/technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。

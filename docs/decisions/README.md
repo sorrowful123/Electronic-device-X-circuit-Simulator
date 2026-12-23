@@ -10,7 +10,7 @@
 | [TDR-0002](technical/TDR-0002-math.md) | 物理方程 AD、M0 設定與比較契約、M2 方案 C（數值組裝核心與 DenseAD、SparseAD 轉換層） | 兩種 AD 的實際效能比較、跨求解器索引、非線性求解與尺度化 |
 | [TDR-0003](technical/TDR-0003-mesh.md) | M1 先做一維 Mesh、Field、DOF。先定義材料範圍，啟動求解才建網。保留[手動參數、規則式與自適應](technical/TDR-0003-mesh.md#一維網格的三種操作模式)。初始密度依源項及二維邊界分布並可調。試驗密度指數、每區下限、「目標段數＋最大段數」和[源項混合布點](technical/TDR-0003-mesh.md#源項的基本解析度與物理加密)。各網格可選不同細分方法。MVP 矩形四元樹可由 CPU 管理，CPU 與 GPU 均實跑 Poisson | [多條布點規則的協調](technical/TDR-0003-mesh.md#多條布點規則如何協調)、密度參數、分區與一維 GPU 加速、細分準則與跨格三角形的四元樹映射 |
 | [TDR-0004](technical/TDR-0004-handoff.md) | 可替換技能與跨對話交接 | 外掛品牌及版本不綁定 |
-| [TDR-0005](technical/TDR-0005-gui.md) | GUI 先操作一維 Poisson，以著色指定環境及邊界，支援[實體區間與網格預覽](technical/TDR-0005-gui.md#三種網格模式的介面)。獨立函數源項與背景相加。[函數按鍵、滑桿、二維手繪與解析邊界、引用手繪區域作為定義域](technical/TDR-0005-gui.md#函數編輯與二維材料)。[選區域作畫、同材質同色、封閉區填色](technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。M3 完成後透過 GUI 驗收 | 原型與求解器整合、二維區域表示及移動時的座標連動、PN 驗收細節、其他分支操作與長期平台 |
+| [TDR-0005](technical/TDR-0005-gui.md) | GUI 先操作一維 Poisson，以著色指定環境及邊界，支援[實體區間與網格預覽](technical/TDR-0005-gui.md#三種網格模式的介面)。獨立函數源項與背景相加。[函數按鍵、滑桿、二維手繪與解析邊界、引用手繪區域作為定義域](technical/TDR-0005-gui.md#函數編輯與二維材料)。[選區域作畫、同材質同色、封閉區填色](technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。[平移材料時源項可固定或跟隨](technical/TDR-0005-gui.md#材料平移與源項座標)。M3 完成後透過 GUI 驗收 | 原型與求解器整合、二維區域表示及縮放時的座標連動、PN 驗收細節、其他分支操作與長期平台 |
 | [SDR-0001](scientific/SDR-0001-discretization.md) | FVM、Box Method、M2 一維 Poisson 方程與正弦解收斂門檻 | 二維通量公式與收斂門檻、接縫模板與跨格面積驗證的適用範圍 |
 | [SDR-0002](scientific/SDR-0002-pn.md) | 一維 PN 漂移擴散，雪崩崩潰留待 MVP 後 | 材料、參數、偏壓範圍、崩潰模型 |
 | [SDR-0003](scientific/SDR-0003-variation.md) | 以緊湊模型生成製程變異研究資料 | VAE 架構、輸出、分布與校準 |
