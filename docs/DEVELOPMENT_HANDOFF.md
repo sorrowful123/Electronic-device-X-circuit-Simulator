@@ -1,7 +1,9 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> 從 `e180df0` 接續。先建[端點模型介面](decisions/technical/TDR-0001-architecture.md#優先建立端點模型介面)，DC 必備 I、G，Q、C 成對選填。兩者均缺時拒絕需要電荷的分析。保留全耦合與二層迭代。[組裝器 12 項回歸與四端核對](DEVELOPMENT_STATUS.md#端點模型介面的前置核對)已通過。下一步審閱[設計草案](superpowers/specs/2026-12-24-terminal-model-design.md)，再以二端、四端對照測試建立介面。電路求解與耦合尚未實作，M3 目標不變。
+> 從 `e180df0` 接續。先建[端點模型介面](decisions/technical/TDR-0001-architecture.md#優先建立端點模型介面)，DC 必備 I、G，Q、C 成對選填。兩者均缺時拒絕需要電荷的分析。保留全耦合與二層迭代。[組裝器與四端核對](DEVELOPMENT_STATUS.md#端點模型介面的前置核對)已通過。電路求解與耦合尚未實作，M3 目標不變。
+>
+> **暫緩實作**　負責人要求先由 `compact-ml` 審閱[草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)。下一步收集模型端的意見，再確認定稿。這次僅修改文件，未變更兩分支的程式。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 

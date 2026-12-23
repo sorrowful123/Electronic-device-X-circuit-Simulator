@@ -19,7 +19,7 @@
 
 ## 端點模型介面的前置核對
 
-2026-12-24 · `device-solver@e180df0`　[優先順序及第一版能力](decisions/technical/TDR-0001-architecture.md#優先建立端點模型介面)已確認。[設計草案](superpowers/specs/2026-12-24-terminal-model-design.md)尚待審閱。現有組裝器以 `python3 -B -W error -m unittest tests.test_assembly tests.test_assembly_ad -v` 重跑 12 項，全部通過。尚未測到端點 API 或電路求解。
+2026-12-24 · `device-solver@e180df0`　[優先順序及第一版能力](decisions/technical/TDR-0001-architecture.md#優先建立端點模型介面)已確認。[設計草案](superpowers/specs/2026-12-24-terminal-model-design.md)待 `compact-ml` 審閱，暫緩實作。現有組裝器以 `python3 -B -W error -m unittest tests.test_assembly tests.test_assembly_ad -v` 重跑 12 項，全部通過。`8c41ebd` 以 `python3 -B -W error -m unittest discover -q` 跑完 123 項，全部通過，已包含上述 12 項。尚無端點 API 或電路求解測試。
 
 另在記憶體手動送入一個非對稱的四端區塊，供兩個分支核對列欄。依 (G,D,S,B) 順序取 V = (1,0.2,0,0) V。令 Iᴅ = 2 mS × (Vɢ − Vₛ) + 0.5 mS × (Vᴅ − Vₛ)，Iₛ = −Iᴅ，閘極與基體電流為零。這是線性受控源算例，未模擬 MOSFET。
 
