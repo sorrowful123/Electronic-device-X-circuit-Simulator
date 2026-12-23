@@ -2,12 +2,12 @@
 
 **2026-12-23 · 開發線 `work` · 二維手繪區域與高斯源項已獨立驗證**
 
-本次從 `work@69ff7e5` 接手。二維範例與測試基準 `ecab1ef`，一維原型基準 `e287ddc`。下次按 [AGENTS.md](../AGENTS.md) 核對 HEAD、遠端與工作區，保留 `main`。
+本次從 `work@69ff7e5` 接手。二維範例與測試基準 `441e7cf`，一維原型基準 `e287ddc`。下次按 [AGENTS.md](../AGENTS.md) 核對 HEAD、遠端與工作區，保留 `main`。
 
 ## 這次完成與下一步
 
 - **已確認**　手繪用於快速設定材料與邊界。函數編輯器可引用指定的手繪區域作為定義域，超出部分自動截去。保留獨立源項和解析邊界的需求，見 [TDR-0005](decisions/technical/TDR-0005-gui.md#函數編輯與二維材料)。
-- **先試二維**　開啟[區域範例](../prototypes/Device-Lab-regions.html)，切換 A、B 和不限區域，在 A 中心挖孔再復原。可用[手算值](decisions/scientific/SDR-0008-function-domains.md#手繪區域與公式條件)比較。[重跑結果](DEVELOPMENT_STATUS.md#手繪區域作為函數定義域)涵蓋二維 8 項、一維 v4 的 5 項、正式版 103 項、正式 GUI 與正弦範例。雲端 Chromium 禁止直接開啟本機檔案，瀏覽器測試直接載入 HTML 內容。
+- **先試二維**　開啟[區域範例](../prototypes/Device-Lab-regions.html)，切換 A、B 和不限區域，在 A 中心挖孔再復原。可用[手算值](decisions/scientific/SDR-0008-function-domains.md#手繪區域與公式條件)比較。[重跑結果](DEVELOPMENT_STATUS.md#手繪區域作為函數定義域)涵蓋二維 10 項、一維 v4 的 5 項、正式版 103 項、正式 GUI 與正弦範例。雲端 Chromium 禁止直接開啟本機檔案，瀏覽器測試直接載入 HTML 內容。
 - **目前界線**　二維範例只預覽一個可調高斯。任意組合函數仍在[一維 v4](../prototypes/Device-Lab-v4.html)試用。加減取聯集，乘除及巢狀取座標交集。共用表的 c、L 是 Si 色帶示例。兩頁都未接入正式 GUI 或 M2。
 - **建議下一步**　試用後確認移動或縮放材料時函數的中心及寬度是否隨動。範例只更新作用範圍，函數座標固定。若先接 M2，需先區分未作用的源項與數學錯誤，並確認單位和求積方法。
 
