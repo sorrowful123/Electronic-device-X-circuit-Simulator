@@ -38,7 +38,7 @@ h3,.label{font-size:14px;font-weight:650}
 .check{cursor:pointer}
 .check input{height:17px;width:17px;cursor:pointer}
 .tools{margin:13px 0 8px;flex-wrap:wrap}
-.toolset{display:grid;grid-template-columns:repeat(9,1fr);background:#eff4f6;padding:4px;border-radius:12px;gap:3px}
+.toolset{display:grid;grid-template-columns:repeat(10,1fr);background:#eff4f6;padding:4px;border-radius:12px;gap:3px}
 .toolset button{border:1px solid transparent;background:transparent;justify-content:center;flex-direction:column;
   gap:4px;padding:8px 1px 6px;color:#365360;font-size:12px;white-space:nowrap}
 .toolset button .ico{width:20px;height:20px}
@@ -64,6 +64,8 @@ h3,.label{font-size:14px;font-weight:650}
 .materials p{font-size:12px;margin-top:9px;color:var(--sub)}
 .plot{position:relative;margin:27px 12px 38px 30px;isolation:isolate}
 canvas{width:100%;display:block;height:auto;touch-action:none;cursor:crosshair;background:#fbfdfe;box-shadow:0 0 0 1px #b8ccd5}
+canvas.moving{cursor:grab}
+canvas.moving:active{cursor:grabbing}
 .grid,.ticks,.tag,#probe,#cutoff,#nib{pointer-events:none;position:absolute}
 .grid{inset:0;background-image:linear-gradient(to right,#2b647412 1px,transparent 1px),linear-gradient(to bottom,#2b647412 1px,transparent 1px);background-size:calc(100% / 12) 12.5%}
 .ticks{display:flex;justify-content:space-between;align-items:center;color:#647b87;font:12px Arial,sans-serif}
@@ -129,7 +131,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
 }
 @media(max-width:760px){
   aside{grid-template-columns:minmax(0,1fr)}.live{display:none}
-  .tools{gap:6px}.toolset{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tools{gap:6px}.toolset{grid-template-columns:repeat(5,minmax(0,1fr))}
   .toolset button{flex-direction:row;gap:6px;padding:8px 0;font-size:13px}
   .toolset button .ico{width:17px;height:17px}
   .tools select{flex:1}.tool-options{gap:6px}
@@ -144,8 +146,9 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
   .board,.controls,.samples,.materials{padding:12px}.tools{margin:10px 0}
   .key.push{width:100%;margin-left:0}.scale{flex:1}.xt{font-size:11px}.yt{font-size:11px}
 }
+@media(max-width:535px){.toolset button{flex-direction:column;font-size:12px;gap:3px;padding:6px 0}}
 @media(max-width:410px){#reset span{display:none}#reset{padding:9px}}
-@media(max-width:355px){.toolset button{padding:6px 3px}.readout output{font-size:12px}.readout{gap:3px;padding:7px}.brand{font-size:15px}h1{font-size:13px}.tools label{display:none}}
+@media(max-width:355px){.toolset button{font-size:11px}.readout output{font-size:12px}.readout{gap:3px;padding:7px}.brand{font-size:15px}h1{font-size:13px}.tools label{display:none}}
 </style>
 </head>
 <body>
@@ -174,6 +177,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
     </div>
     <div class="toolset" role="group" aria-label="畫布工具">
         <button data-tool="inspect" aria-pressed="true"><svg class="ico"><use href="#pick"/></svg>取樣</button>
+        <button data-tool="move"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg>移動</button>
         <button data-tool="paint" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="m5 14 11-11q2-2 4 0t0 4L9 18l-6 2zM14 5l4 4M5 14l4 4"/></svg>畫筆</button>
         <button data-tool="line"><svg class="ico" viewBox="0 0 24 24"><path d="M5 19 19 5"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/></svg>直線</button>
         <button data-tool="curve"><svg class="ico" viewBox="0 0 24 24"><path d="M3 18C8-20 16 44 21 6"/><circle cx="3" cy="18" r="1.4"/><circle cx="21" cy="6" r="1.4"/></svg>曲線</button>
@@ -328,6 +332,7 @@ const controls = [
 const parameters = {};
 const anchors = [[4,4],[5,4],[9,4]];
 let regions = new Uint8Array(W*H);
+let offsets;
 let scope, tool, probe, stroke, curve;
 const past = [], future = [];
 const clamp = (v, max) => Math.min(max,Math.max(0,v));
@@ -511,6 +516,7 @@ $('width').onchange = () => {
 };
 const tips = {
   inspect:'點畫布取樣。取消「疊加源項」可查看材料原色。',
+  move:'拖曳材料移動整區，每步 0.1 μm。Esc 取消。',
   paint:'按住拖曳畫入所選區域，經過其他區域會重新著色。',
   erase:'拖曳擦除材料，孔洞會排除引用這塊材料的源項。',
   line:'拖曳決定兩端，放開畫直線。',
@@ -535,8 +541,7 @@ function cancelDrawing() {
   stroke = null;
   clearDraft();
   if (before) {
-    regions = before.regions;
-    geometryChanged();
+    applySnapshot(before);
   }
   tip(tips[tool]);
 }
@@ -547,8 +552,9 @@ function chooseTool(next) {
     b.setAttribute('aria-pressed',b.dataset.tool===next);
   }
   $('nib').hidden = true;
-  $('probe').hidden = tool==='bucket';
-  $('widthControl').hidden = tool==='inspect' || tool==='bucket';
+  canvas.classList.toggle('moving',tool==='move');
+  $('probe').hidden = tool==='bucket' || tool==='move';
+  $('widthControl').hidden = tool==='inspect' || tool==='bucket' || tool==='move';
   syncWidth();
   $('radiusControl').hidden = tool!=='rounded';
   tip(tips[next]);
@@ -572,8 +578,13 @@ document.addEventListener('keydown', e => {
 });
 
 // One snapshot per completed gesture. Source settings and sampling are independent.
-function snapshot() {
-  return {regions:regions.slice(), assignments:assignments.slice()};
+function snapshot(map=regions.slice()) {
+  // Each move replaces the array and the moved pair. History can share the rest.
+  return {regions:map, assignments:assignments.slice(), offsets};
+}
+function applySnapshot(state) {
+  ({regions,assignments,offsets} = state);
+  geometryChanged();
 }
 function commit(before) {
   past.push(before);
@@ -589,8 +600,7 @@ function restore(from,to) {
   if (!from.length) return;
   tip(tips[tool]);
   to.push(snapshot());
-  ({regions,assignments} = from.pop());
-  geometryChanged();
+  applySnapshot(from.pop());
 }
 $('undo').onclick = () => restore(past,future);
 $('redo').onclick = () => restore(future,past);
@@ -620,7 +630,7 @@ function fill(x,y) {
     }
     visit(n-1); visit(n+1); visit(n-W); visit(n+W);
   }
-  const before = {regions, assignments:assignments.slice()};
+  const before = snapshot(regions);
   regions = next;
   commit(before);
   tip('已用區域 '+regionName(id)+' 填滿，可按復原。');
@@ -699,6 +709,39 @@ function disk(x,y,r,id) {
   }
   return changed;
 }
+// Always translate the original map. No incremental rounding or interpolation
+// of region IDs. Positive physical y is upward, opposite to the row index.
+function translateRegion(s,dx,dy) {
+  const {id,before} = s, source = before.regions;
+  const col = dx*scale/10, row = -dy*scale/10;
+  const map = source.slice();
+  for (let n=0; n<source.length; n++) {
+    if (source[n]===id) map[n] = 0;
+  }
+  for (let n=0; n<source.length; n++) {
+    if (source[n]!==id) continue;
+    const i = n%W+col, j = Math.floor(n/W)+row;
+    if (i<0 || i>=W || j<0 || j>=H) return {error:'超出畫布，請將整區移回畫布內。'};
+    const dest = j*W+i;
+    if (source[dest] && source[dest]!==id) return {error:'與其他區域重疊，請改選空位。'};
+    map[dest] = id;
+  }
+  const next = before.offsets.slice(), [x,y] = next[id];
+  next[id] = [x+dx,y+dy];
+  return {regions:map, assignments:before.assignments.slice(), offsets:next};
+}
+function previewMove(s,x,y) {
+  // Convert hundredth-μm pointer coordinates to symmetric 0.1 μm steps.
+  const steps = delta => Math.sign(delta)*Math.round(Math.abs(Math.round(delta*100))/10);
+  const dx = steps(x-s.x), dy = steps(y-s.y);
+  if (dx===s.dx && dy===s.dy) return;
+  s.dx = dx; s.dy = dy;
+  const next = (dx || dy) ? translateRegion(s,dx,dy) : s.before;
+  s.changed = !next.error && next!==s.before;
+  applySnapshot(next.error ? s.before : next);
+  tip(next.error || (s.changed ?
+    '區域 '+letters[s.id]+'　Δx '+dx/10+'　Δy '+dy/10+' μm' : tips.move),!!next.error);
+}
 function pointerPosition(e) {
   const rect = canvas.getBoundingClientRect();
   // Snap input to the displayed hundredth of a μm before comparing an inclusive bound.
@@ -718,6 +761,10 @@ function move(e) {
   // canvas; disk() clips paint at the edge even when the pointer is captured.
   locate(clamp(x,12),clamp(y,8));
   if (tool==='inspect') return;
+  if (tool==='move') {
+    previewMove(stroke,x,y);
+    return;
+  }
   if (shapes.includes(tool)) {
     previewShape(stroke,x,y);
     return;
@@ -743,6 +790,20 @@ canvas.onpointerdown = e => {
   if (tool==='bucket') {
     locate(x,y);
     fill(x,y);
+    return;
+  }
+  if (tool==='move') {
+    const id = regions[index(x,y)];
+    if (!id) {
+      tip('請從有材料的位置開始拖曳。',true);
+      return;
+    }
+    $('target').value = letters[id];
+    updateMaterials();
+    canvas.setPointerCapture(e.pointerId);
+    stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0};
+    tip(tips.move);
+    locate(x,y);
     return;
   }
   canvas.setPointerCapture(e.pointerId);
@@ -774,6 +835,7 @@ function reset() {
   stroke = null;
   past.length = future.length = 0;
   assignments = [null,0,0,1,2,3,4];
+  offsets = letters.map(() => [0,0]);
   regions.fill(0);
   disk(4,4,2,1);
   disk(9,4,2,2);

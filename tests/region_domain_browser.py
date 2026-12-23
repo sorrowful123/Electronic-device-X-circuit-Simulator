@@ -59,6 +59,81 @@ class RegionDomainTests(unittest.TestCase):
         mouse.move(*self.position(*end), steps=3)
         mouse.up()
 
+    def start_move(self):
+        button = self.page.get_by_role("button", name="移動", exact=True)
+        self.assertTrue(button.is_visible(), "缺少移動工具")
+        button.click()
+
+    def test_move_fixed_preserves_source_and_moves_only_grabbed_region(self):
+        self.start_move()
+        self.drag((4, 4), (4, 5))
+        self.assertAlmostEqual(self.sample(4, 5), math.exp(-1/8))
+        self.assertEqual(self.sample(4, 4), 1)
+        self.assertIsNone(self.sample(4, 2.5))
+        self.assertIsNotNone(self.sample(4, 6.5))
+        self.assertIsNone(self.sample(9, 4))
+        self.click("區域 B")
+        self.assertIsNotNone(self.sample(9, 2.5))
+        self.drag((9, 4), (9, 3))
+        self.assertIsNone(self.sample(9, 5.5))
+        self.assertIsNotNone(self.sample(9, 1.5))
+        self.assertEqual(self.page.locator("#target").input_value(), "B")
+        self.click("復原")
+        self.assertIsNotNone(self.sample(9, 5.5))
+        self.click("區域 A")
+        self.assertIsNotNone(self.sample(4, 6.5))
+        self.click("復原")
+        self.assertIsNone(self.sample(4, 6.5))
+        self.assertTrue(self.page.locator("#undo").is_disabled())
+        self.click("重做")
+        self.assertIsNotNone(self.sample(4, 6.5))
+
+    def test_move_fixed_keeps_holes_and_disjoint_pieces(self):
+        self.click("橡皮擦")
+        self.page.mouse.click(*self.position(4, 4))
+        self.click("畫筆")
+        self.page.mouse.click(*self.position(1, 1))
+        self.start_move()
+        self.drag((4, 4), (4, 5))  # The hole is empty.
+        self.assertIsNotNone(self.sample(1, 1))
+        self.drag((4, 3), (4, 4))
+        self.assertIsNone(self.sample(4, 5))
+        self.assertIsNotNone(self.sample(4, 4))
+        self.assertIsNone(self.sample(1, 1))
+        self.assertIsNotNone(self.sample(1, 2))
+
+    def test_move_fixed_rejections_and_escape_preserve_redo(self):
+        self.start_move()
+        self.drag((4, 4), (4, 5))
+        self.click("復原")
+        original = self.canvas.evaluate("c => c.toDataURL()")
+        for end, reason in [((6, 4), "重疊"), ((1, 4), "超出"), ((4.02, 4), "")]:
+            self.drag((4, 4), end)
+            self.assertIn(reason, self.page.locator("#tip").inner_text())
+            self.assertTrue(self.canvas.evaluate("(c, img) => c.toDataURL() === img", original))
+            self.assertTrue(self.page.locator("#redo").is_enabled())
+        mouse = self.page.mouse
+        mouse.move(*self.position(4, 4))
+        mouse.down()
+        mouse.move(*self.position(4, 3))
+        self.assertIsNotNone(self.sample(4, 1.5))
+        self.page.keyboard.press("Escape")
+        mouse.up()
+        self.assertTrue(self.canvas.evaluate("(c, img) => c.toDataURL() === img", original))
+        self.click("重做")
+        self.assertIsNotNone(self.sample(4, 6.5))
+
+    def test_move_fixed_touch_snaps_and_undoes_once(self):
+        self.page.set_viewport_size({"width": 320, "height": 760})
+        self.start_move()
+        self.touch_drag((4, 4), (4, 4.97))
+        self.assertIsNotNone(self.sample(4, 7))
+        self.assertIsNone(self.sample(4, 7.03))
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.click("復原")
+        self.assertIsNone(self.sample(4, 7))
+        self.assertTrue(self.page.locator("#undo").is_disabled())
+
     def test_line_previews_then_commits_one_undoable_stroke(self):
         self.click("直線")
         mouse = self.page.mouse
@@ -165,18 +240,22 @@ class RegionDomainTests(unittest.TestCase):
         self.page.locator("#layer").uncheck()
         self.assertEqual(original, self.pixel(4, 4))
 
-    def test_narrow_touch_can_draw_and_fill_a_new_region(self):
-        self.page.set_viewport_size({"width": 390, "height": 844})
-        self.click("清空畫布")
-        self.page.locator("#target").select_option("C")
-        self.click("矩形")
+    def touch_drag(self, start, end):
         session = self.page.context.new_cdp_session(self.page)
-        for event, point in [("touchStart", (3, 2)), ("touchMove", (9, 6)), ("touchEnd", None)]:
+        for event, point in [("touchStart", start), ("touchMove", end), ("touchEnd", None)]:
             touches = []
             if point:
                 x, y = self.position(*point)
                 touches.append({"x": x, "y": y})
             session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": touches})
+        session.detach()
+
+    def test_narrow_touch_can_draw_and_fill_a_new_region(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.click("清空畫布")
+        self.page.locator("#target").select_option("C")
+        self.click("矩形")
+        self.touch_drag((3, 2), (9, 6))
         self.click("區域 C")
         self.assertIsNotNone(self.sample(6, 2))
         self.assertIsNone(self.sample(6, 4))
