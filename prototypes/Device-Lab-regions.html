@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Device Lab · 二維材料與源項</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --ink:#163541;--sub:#536d7a;--line:#dbe5ea;--green:#00776c;--mint:#e4f6f1;
+  --purple:#653db3;--light:#f4f7f9;
+  font:14px/1.5 "Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;
+  background:var(--light);color:var(--ink);font-variant-numeric:tabular-nums
+}
+body,h1,h2,h3,p,figure{margin:0}
+button,select,input{font:inherit;color:inherit;margin:0;min-width:0;accent-color:var(--green)}
+button,select{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:white;font-weight:550;padding:7px 11px}
+button:disabled{cursor:default;opacity:.4}
+button:enabled:hover,select:hover{background:#eff6f7;border-color:#90aaaf}
+:is(button,input,select,canvas):focus-visible{outline:3px solid #49baac91;outline-offset:2px}
+svg{flex-shrink:0;display:block}
+.ico{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+nav,main,footer{width:min(1220px,95%);margin:auto}
+nav,button,.row,.brand,.tools,.toolset,.check,.key,.legend,footer{display:flex;align-items:center;gap:8px}
+.push{margin-left:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav{height:66px;gap:16px}
+.brand{font:bold 21px Arial;letter-spacing:-.65px}
+h1{font-size:16px;border-left:1px solid var(--line);padding-left:17px}
+.live,footer,.muted,small,.legend{color:var(--sub);font-size:13px}
+.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:100%;background:#16a382;margin:0 8px 1px 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(356px,34%);gap:18px;margin-top:20px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 6px #18364d04;min-width:0}
+aside{display:grid;gap:16px;min-width:0}
+.board,.controls,.samples{padding:18px 20px}
+h2{font-size:17px;letter-spacing:.03em}
+h3,.label{font-size:14px;font-weight:650}
+.check{cursor:pointer}
+.check input{height:17px;width:17px;cursor:pointer}
+.tools{margin:16px 0;flex-wrap:wrap}
+.toolset{background:#eff3f6;padding:4px;border-radius:11px;gap:3px}
+.toolset button{border:1px solid transparent;background:transparent;color:var(--sub);gap:6px;padding:6px 10px}
+.toolset button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #15374216;border-color:#dae5e9}
+.tools select{padding:7px 6px;max-width:145px}
+.history{padding:9px}
+.history .ico{width:19px;height:19px}
+#redo .ico{transform:scaleX(-1)}
+.plot{position:relative;margin:27px 12px 38px 30px;isolation:isolate}
+canvas{width:100%;display:block;height:auto;touch-action:none;cursor:crosshair;background:#fbfdfe;box-shadow:0 0 0 1px #b8ccd5}
+.grid,.ticks,.tag,#probe,#cutoff,#nib{pointer-events:none;position:absolute}
+.grid{inset:0;background-image:linear-gradient(to right,#2b647412 1px,transparent 1px),linear-gradient(to bottom,#2b647412 1px,transparent 1px);background-size:calc(100% / 12) 12.5%}
+.ticks{display:flex;justify-content:space-between;align-items:center;color:#647b87;font:12px Arial,sans-serif}
+.ticks span{display:grid;place-items:center}
+.xt{left:0;right:0;top:calc(100% + 9px)}
+.xt span{width:0;grid-template-columns:0;justify-items:center}
+.yt{flex-direction:column;right:calc(100% + 14px);top:0;bottom:0}
+.yt span{height:0;line-height:0}
+.unit{font-style:italic;position:absolute;white-space:nowrap}
+.xt .unit{bottom:0;left:90%}
+.yt .unit{top:0;left:100%;transform:translate(15px,-20px)}
+.tag{font:700 13px/1 Arial,sans-serif;transform:translate(-50%,-50%);color:#195370;background:#fffffff2;border:1px solid #80abc4;box-shadow:0 2px 6px #142e4320;padding:5px 7px;border-radius:7px}
+#cutoff{height:100%;top:0;border-left:2px dashed var(--purple)}
+#probe,#nib{transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+#probe{width:13px;height:13px;border:2px solid #123545;background:#fffe}
+#probe::after{content:"";display:block;position:absolute;inset:3px;border-radius:50%;background:#123545}
+#nib{border:1px solid var(--ink);aspect-ratio:1;width:calc(100% / 12)}
+.legend{flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
+.key{gap:6px}
+.swatch{width:14px;height:13px;border:1px solid #548eae;background:#d6eaf6;border-radius:3px}
+.scale{background:linear-gradient(90deg,#c5e3ff,#717bd3,#783fad,#d64b74,#fa8748,#ffe977);height:9px;width:110px;border-radius:8px}
+.readout{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:6px;color:#c2d9e0;background:#103744;padding:12px 16px;border-radius:11px}
+.readout span{font-size:12px;display:block}
+.readout output{display:block;font:500 16px/1.65 "Segoe UI",sans-serif;color:white;white-space:nowrap}
+.readout div:last-child output{font-weight:650;color:#70f1d2}
+.tip{margin:12px 0 0;min-height:20px}
+.pill{background:#f1ebfe;color:var(--purple);font-size:12px;font-weight:600;border-radius:6px;padding:4px 8px}
+.formula{display:flex;align-items:center;justify-content:center;white-space:nowrap;margin:15px 0 17px;color:#493279;background:#f7f4ff;border:1px solid #e5ddfa;border-radius:10px;padding:15px 6px}
+.formula{container-type:inline-size}
+math{font:16px "Cambria Math","STIX Two Math",math,serif;font-size:min(19px,4.65cqi)}
+.scope{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin:9px 0 12px}
+.scope button{justify-content:center;padding:8px 4px}
+.scope button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+input[type=number]{border:1px solid #cedce3;background:#fcfefe;border-radius:7px;text-align:center;padding:5px 4px;font:15px/1.4 Arial,sans-serif;width:68px;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{appearance:none}
+input[type=number]:disabled{background:#f3f6f8;color:#748690}
+input:invalid{border-color:#b03c24}
+#bound{margin:9px 0 0;color:var(--green);font-size:13px;overflow-wrap:anywhere}
+.params{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.param{display:grid;grid-template-columns:81px minmax(0,1fr) 68px 24px;gap:9px;align-items:center;margin-top:11px}
+.param em{display:inline-block;font:italic 19px Georgia,serif;color:var(--purple);width:21px}
+.param input[type=range]{width:100%;cursor:pointer;accent-color:var(--purple);height:26px}
+.param small{font-size:12px}
+.samples{padding-bottom:13px}
+table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
+th{font-size:12px;font-weight:500;color:var(--sub)}
+td,th{padding:7px 0}
+td{border-top:1px solid #e7edf0;font-size:13px}
+td:last-child,th:last-child{text-align:right}
+td button{border:none;padding:2px 6px 2px 0;color:var(--green);font-weight:600;gap:5px}
+td .ico{width:15px;height:15px}
+td:last-child{color:#573699;font-weight:600}
+td.inactive{color:var(--sub);font-weight:400}
+footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:1100px){
+  .board,.controls,.samples{padding:15px}.tools{gap:5px}.toolset button{padding:6px 8px}
+  .tools select{max-width:122px}.legend{gap:6px 10px}.scale{width:85px}
+}
+@media(max-width:975px){
+  main{grid-template-columns:minmax(0,1fr);max-width:800px;margin-top:15px;gap:14px}
+  aside{grid-template-columns:1.1fr 1fr;align-items:start;gap:12px}
+  nav,footer{max-width:800px}.tools select{max-width:none}
+}
+@media(max-width:760px){
+  aside{grid-template-columns:minmax(0,1fr)}.live{display:none}
+  .tools{gap:8px}.toolset{width:100%}.toolset button{flex:1;justify-content:center}
+  .tools select{flex:1}.tools .history{padding:8px 12px}.tools .push{margin-left:0}
+  nav{height:57px;gap:10px}.brand{font-size:17px;gap:6px}.brand svg{width:28px}
+  h1{font-size:14px;padding-left:9px}#reset{margin-left:auto;padding:7px;gap:4px;font-size:13px}
+  h2{font-size:16px}.legend,.tip,footer{font-size:12px}.legend{margin-bottom:12px}
+  .readout{grid-template-columns:1.5fr 1fr 1fr;padding:9px 10px}
+  .readout output{font-size:13px}.readout span{font-size:11px}
+  .plot{margin:26px 7px 35px 23px}.xt .unit{display:none}.yt .unit{left:75%}
+  .tag{font-size:11px;padding:3px 4px}.param{gap:6px}.tip{margin-top:8px}
+  .board,.controls,.samples{padding:12px}.tools{margin:10px 0}
+  .key.push{width:100%;margin-left:0}.scale{flex:1}.xt{font-size:11px}.yt{font-size:11px}
+}
+@media(max-width:410px){#reset span{display:none}#reset{padding:9px}}
+@media(max-width:355px){.toolset button{padding:6px 3px}.readout output{font-size:12px}.readout{gap:3px;padding:7px}.brand{font-size:15px}h1{font-size:13px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="pick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-2" transform="translate(0 -1)"/></symbol>
+</svg>
+<header><nav>
+  <div class="brand"><svg width="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0f3541"/><path d="M5 20H9C13 20 12 8 16 8S19 28 23 28S25 17 29 17H31" stroke="#54e1bc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Device Lab</div>
+  <h1>二維材料與源項</h1>
+  <span class="push live">離線互動範例</span>
+  <button id="reset" aria-label="重設範例" title="重設範例"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg><span>重設範例</span></button>
+</nav></header>
+<main>
+  <section class="board panel">
+    <div class="row">
+      <h2>材料畫布</h2>
+      <label class="check push"><input type="checkbox" id="layer" checked>疊加源項</label>
+    </div>
+    <div class="tools">
+      <div class="toolset" role="group" aria-label="畫布工具">
+        <button data-tool="inspect" aria-pressed="true"><svg class="ico"><use href="#pick"/></svg>取樣</button>
+        <button data-tool="paint" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="m5 14 11-11q2-2 4 0t0 4L9 18l-6 2zM14 5l4 4M5 14l4 4"/></svg>畫筆</button>
+        <button data-tool="erase" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="m3 13 10-10q1-1 2 0l6 6q1 1 0 2l-9 9H8l-5-5q-1-1 0-2zM8 8l8 8m-6 4h11"/></svg>橡皮擦</button>
+      </div>
+      <select id="target" aria-label="畫筆所屬區域"><option value="A">畫入 A · 矽</option><option value="B">畫入 B · 矽</option></select>
+      <button id="undo" class="history push" aria-label="復原" title="復原上次繪製"><svg class="ico"><use href="#back"/></svg></button>
+      <button id="redo" class="history" aria-label="重做" title="重做"><svg class="ico"><use href="#back"/></svg></button>
+    </div>
+    <figure class="plot">
+      <canvas id="field" width="721" height="481" tabindex="0" aria-label="材料與源項。點擊取樣，或使用方向鍵移動取樣點。" aria-describedby="tip"></canvas>
+      <div class="grid"></div>
+      <div class="ticks xt"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><i class="unit">x / μm</i></div>
+      <div class="ticks yt"><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span><i class="unit">y / μm</i></div>
+      <div class="tag" id="tagA">A</div><div class="tag" id="tagB">B</div>
+      <div id="cutoff" hidden></div><div id="probe"></div><div id="nib" hidden></div>
+    </figure>
+    <div class="legend">
+      <span class="key"><i class="swatch"></i>矽 · A 與 B 同色</span>
+      <span class="key push">相對強度　0 <i class="scale"></i> 1</span>
+    </div>
+    <div class="readout">
+      <div><span>座標 (x, y) · μm</span><output id="coords"></output></div>
+      <div><span>所在區域</span><output id="owner"></output></div>
+      <div><span>源項 f(x, y)</span><output id="value"></output></div>
+    </div>
+    <p id="tip" class="tip muted"></p>
+  </section>
+  <aside>
+    <section class="panel controls">
+      <div class="row"><h2>函數編輯器</h2><span class="push pill">二維高斯</span></div>
+      <div class="formula">
+        <math display="block" aria-label="f(x,y) 等於 C 乘以 exp(−((x−a)²+(y−b)²)/(2σ²))">
+          <mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo></mrow><mo>=</mo><mi>C</mi><mspace width="0.15em"/>
+          <mi>exp</mi><mo>(</mo><mo>−</mo>
+          <mfrac><mrow>
+            <msup><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mi>a</mi><mo>)</mo></mrow><mn>2</mn></msup>
+            <mo>+</mo><msup><mrow><mo>(</mo><mi>y</mi><mo>−</mo><mi>b</mi><mo>)</mo></mrow><mn>2</mn></msup>
+          </mrow><mrow><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup></mrow></mfrac><mo>)</mo>
+        </math>
+      </div>
+      <h3>引用材料區域</h3>
+      <div class="scope" role="group" aria-label="源項定義域">
+        <button data-scope="all">不限區域</button><button data-scope="A">區域 A</button><button data-scope="B">區域 B</button>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="xGate">另限 x ≥</label>
+        <input type="number" min="0" max="12" step="0.1" value="5" id="xmin" aria-label="x 下限" disabled><small>μm</small>
+      </div>
+      <p id="bound"></p>
+      <div class="params">
+        <div class="row"><h3>函數參數</h3><small class="push">固定元件座標</small></div>
+        <div id="params"></div>
+      </div>
+    </section>
+    <section class="panel samples">
+      <div class="row"><h2>固定取樣點</h2><small class="push">點座標可定位</small></div>
+      <table>
+        <thead><tr><th>(x, y) · μm</th><th>所在區域</th><th>相對強度</th></tr></thead>
+        <tbody id="points"></tbody>
+      </table>
+    </section>
+  </aside>
+</main>
+<footer><span>只預覽源項分布，尚未執行物理求解。重新整理會重設。</span><span>畫布 12 × 8 μm　·　筆刷直徑 1 μm</span></footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('field'), ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height, scale = (W-1)/12;
+const image = ctx.createImageData(W,H);
+const names = ['未著色','A · 矽','B · 矽'];
+const ids = {all:0, A:1, B:2};
+const controls = [
+  ['amp','C','振幅',0,1,0.01,1],
+  ['cx','a','中心 x',0,12,0.1,4],
+  ['cy','b','中心 y',0,8,0.1,4],
+  ['sigma','σ','標準差',0.1,6,0.1,2]
+];
+const parameters = {};
+const anchors = [[4,4],[5,4],[9,4]];
+let regions = new Uint8Array(W*H);
+let scope, tool, probe, stroke;
+const past = [], future = [];
+const clamp = (v, max) => Math.min(max,Math.max(0,v));
+const index = (x,y) => Math.round((8-y)*scale)*W + Math.round(x*scale);
+
+// A and B share their display colour. Only the stored region ID restricts f.
+function valueAt(id,x,y) {
+  if ((scope && id !== scope) || (parameters.gate && x < parameters.xmin)) return null;
+  const {cx,cy,amp,sigma} = parameters;
+  return amp * Math.exp(-((x-cx)**2 + (y-cy)**2)/(2*sigma*sigma));
+}
+function sample(x,y) {
+  if (!(x>=0 && x<=12 && y>=0 && y<=8)) return null;
+  return valueAt(regions[index(x,y)],x,y);
+}
+function intensity(value) {
+  if (value === null) return '未作用';
+  if (value === 0) return '0';
+  if (value < 0.000001) return value.toExponential(2);
+  return String(+value.toFixed(6));
+}
+function place(item,x,y) {
+  item.style.left = (100*x/12)+'%';
+  item.style.top = (100*(8-y)/8)+'%';
+}
+function locate(x,y) {
+  probe = [x,y];
+  place($('probe'),x,y);
+  $('coords').value = '('+x.toFixed(2)+', '+y.toFixed(2)+')';
+  $('owner').value = names[regions[index(x,y)]];
+  $('value').value = intensity(sample(x,y));
+}
+for (const [x,y] of anchors) {
+  const row = $('points').insertRow();
+  const button = document.createElement('button');
+  button.innerHTML = '<svg class="ico"><use href="#pick"/></svg>('+x+', '+y+')';
+  button.onclick = () => {
+    chooseTool('inspect');
+    locate(x,y);
+    canvas.scrollIntoView({block:'nearest'});
+  };
+  row.insertCell().append(button);
+  row.insertCell();
+  row.insertCell();
+}
+
+// Fixed scale so clipping, changing regions or adjusting C never rescales the colours.
+const stops = [[197,227,255],[113,123,211],[120,63,173],[214,75,116],[250,135,72],[255,233,119]];
+const colors = Array.from({length:1001}, (_,n) => {
+  const u = n/200, k = Math.min(4,Math.floor(u));
+  return stops[k].map((c,i) => Math.round(c + (stops[k+1][i]-c)*(u-k)));
+});
+const blank = [251,253,254], silicon = [214,234,246], edge = [74,129,160];
+
+// Label the widest run in the upper part of each shape; never assign an
+// erased region a label or leave a label at the old position of a moved stroke.
+function labelRegions() {
+  const top = [0,H,H], bottom = [0,-1,-1];
+  const widths = [0,0,0], positions = [];
+  for (let id=1; id<=2; id++) {
+    const first = regions.indexOf(id);
+    $('tag'+(id===1?'A':'B')).hidden = first<0;
+    if (first<0) continue;
+    top[id] = Math.floor(first/W);
+    bottom[id] = Math.floor(regions.lastIndexOf(id)/W);
+  }
+  for (let j=0; j<H; j++) {
+    for (let i=0; i<W;) {
+      const id = regions[j*W+i], start = i++;
+      while (i<W && regions[j*W+i]===id) i++;
+      if (!id) continue;
+      const preferred = top[id] + (bottom[id]-top[id])*0.17;
+      const score = (i-start)/(1+Math.abs(j-preferred)*0.08);
+      if (score>widths[id]) {
+        widths[id] = score;
+        positions[id] = [(start+i-1)/2/scale,8-j/scale];
+      }
+    }
+  }
+  for (const [id,tag] of [[1,$('tagA')],[2,$('tagB')]]) {
+    if (positions[id]) place(tag,...positions[id]);
+  }
+}
+function render() {
+  const overlay = $('layer').checked, pixels = image.data;
+  for (let j=0; j<H; j++) {
+    const y = (H-1-j)/scale;
+    for (let i=0; i<W; i++) {
+      const n = j*W+i, id = regions[n], offset = 4*n;
+      const boundary = id && (!i || !j || i===W-1 || j===H-1 ||
+        regions[n-1]!==id || regions[n+1]!==id || regions[n-W]!==id || regions[n+W]!==id);
+      const v = overlay ? valueAt(id,i/scale,y) : null;
+      const rgb = boundary ? edge : v!==null ? colors[Math.round(1000*v)] : id ? silicon : blank;
+      pixels[offset] = rgb[0]; pixels[offset+1] = rgb[1]; pixels[offset+2] = rgb[2]; pixels[offset+3] = 255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  $('cutoff').hidden = !parameters.gate || !overlay;
+  $('cutoff').style.left = (100*parameters.xmin/12)+'%';
+  $('bound').textContent = '有效範圍　'+(scope ? '區域 '+(scope===1?'A':'B') : '整張畫布')+
+    (parameters.gate ? ' ∩ { x ≥ '+parameters.xmin+' μm }' : '');
+  anchors.forEach(([x,y],i) => {
+    const cells = $('points').rows[i].cells, v = sample(x,y);
+    cells[1].textContent = names[regions[index(x,y)]];
+    cells[2].textContent = intensity(v);
+    cells[2].classList.toggle('inactive',v===null);
+  });
+  locate(...probe);
+}
+function geometryChanged() {
+  labelRegions();
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+  render();
+}
+function chooseScope(value) {
+  scope = ids[value];
+  for (const b of document.querySelectorAll('[data-scope]')) {
+    b.setAttribute('aria-pressed',b.dataset.scope===value);
+  }
+  render();
+}
+for (const b of document.querySelectorAll('[data-scope]')) {
+  b.onclick = () => chooseScope(b.dataset.scope);
+}
+$('layer').onchange = render;
+
+// Both input types use the same validated numeric value. Revert unfinished edits on blur.
+function bindNumber(field,range) {
+  field.oninput = () => {
+    if (!field.validity.valid || !Number.isFinite(field.valueAsNumber)) return;
+    parameters[field.id] = field.valueAsNumber;
+    if (range) range.value = field.value;
+    render();
+  };
+  field.onblur = () => { field.value = parameters[field.id]; };
+  if (range) range.oninput = () => { field.value = range.value; field.oninput(); };
+}
+for (const [id,symbol,label,min,max,step] of controls) {
+  const row = document.createElement('div');
+  row.className = 'param';
+  row.innerHTML = '<label for="'+id+'"><em>'+symbol+'</em>'+label+'</label>'+
+    '<input type="range" aria-label="'+label+'"><input type="number" required id="'+id+'" aria-label="'+label+' 精確值">'+
+    '<small>'+(id==='amp'?'':'μm')+'</small>';
+  const [slider,field] = row.querySelectorAll('input');
+  for (const input of [slider,field]) Object.assign(input,{min,max,step});
+  bindNumber(field,slider);
+  $('params').append(row);
+}
+bindNumber($('xmin'));
+$('xGate').onchange = () => {
+  parameters.gate = $('xGate').checked;
+  $('xmin').disabled = !parameters.gate;
+  render();
+};
+
+function chooseTool(next) {
+  tool = next;
+  for (const b of document.querySelectorAll('[data-tool]')) {
+    b.setAttribute('aria-pressed',b.dataset.tool===next);
+  }
+  $('nib').hidden = true;
+  $('tip').textContent = {
+    inspect:'點畫布取樣，或用方向鍵微調。試著在 A 中心挖孔，再按復原。',
+    paint:'拖曳以畫入區域 '+$('target').value+'，經過其他區域時會重新著色。每一筆都可復原。',
+    erase:'拖曳以擦除材料。選定區域內的孔洞會排除源項，函數中心維持原位。'
+  }[tool];
+}
+for (const b of document.querySelectorAll('[data-tool]')) {
+  b.onclick = () => chooseTool(b.dataset.tool);
+}
+$('target').onchange = () => chooseTool('paint');
+
+// Stamp one physical disk at a time. Typed IDs keep paint edges distinct even with matching colours.
+function disk(x,y,r,id) {
+  const u = x*scale, v = (8-y)*scale, radius = r*scale;
+  let changed = false;
+  for (let j=Math.max(0,Math.ceil(v-radius)); j<=Math.min(H-1,v+radius); j++) {
+    const span = Math.sqrt(Math.max(0,radius**2-(j-v)**2));
+    const end = Math.min(W-1,Math.floor(u+span));
+    for (let i=Math.max(0,Math.ceil(u-span)); i<=end; i++) {
+      const n = j*W+i;
+      if (regions[n]!==id) { regions[n] = id; changed = true; }
+    }
+  }
+  return changed;
+}
+function pointerPosition(e) {
+  const rect = canvas.getBoundingClientRect();
+  // Snap input to the displayed hundredth of a μm before comparing an inclusive bound.
+  // A browser pixel at x = 5 may otherwise be delivered as x = 4.9999998.
+  return [Math.round(clamp((e.clientX-rect.left)*12/rect.width,12)*100)/100,
+          Math.round(clamp((rect.bottom-e.clientY)*8/rect.height,8)*100)/100];
+}
+function move(e) {
+  if (stroke && e.pointerId!==stroke.pointer) return;
+  const [x,y] = pointerPosition(e);
+  if (tool!=='inspect' && e.pointerType!=='touch') {
+    place($('nib'),x,y);
+    $('nib').hidden = false;
+  }
+  if (!stroke) return;
+  locate(x,y);
+  if (stroke.id===null) return;
+  const dx = x-stroke.x, dy = y-stroke.y;
+  const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)*scale));
+  let changed = false;
+  for (let k=1; k<=steps; k++) {
+    if (disk(stroke.x+k*dx/steps,stroke.y+k*dy/steps,0.5,stroke.id)) changed = true;
+  }
+  stroke.x = x; stroke.y = y;
+  if (changed) {
+    if (!stroke.changed) {
+      past.push(stroke.before);
+      if (past.length>24) past.shift();
+      future.length = 0;
+      stroke.changed = true;
+    }
+    geometryChanged();
+  }
+}
+canvas.onpointerdown = e => {
+  if (stroke || e.button!==0) return;
+  canvas.setPointerCapture(e.pointerId);
+  const [x,y] = pointerPosition(e);
+  const id = tool==='inspect' ? null : tool==='erase' ? 0 : ids[$('target').value];
+  stroke = {x,y,pointer:e.pointerId,id,before:id===null ? null : regions.slice()};
+  move(e);
+};
+canvas.onpointermove = move;
+canvas.onpointerleave = () => { $('nib').hidden = true; };
+function endStroke(e) {
+  if (stroke && e.pointerId===stroke.pointer) stroke = null;
+}
+canvas.onpointerup = e => { move(e); endStroke(e); };
+canvas.onlostpointercapture = canvas.onpointercancel = endStroke;
+canvas.onkeydown = e => {
+  const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  if (!step || stroke) return;
+  e.preventDefault();
+  locate(...probe.map((v,i) => clamp((Math.round(v*10)+step[i])/10,i ? 8 : 12)));
+};
+function restore(from,to) {
+  if (!from.length || stroke) return;
+  to.push(regions);
+  regions = from.pop();
+  geometryChanged();
+}
+$('undo').onclick = () => restore(past,future);
+$('redo').onclick = () => restore(future,past);
+
+function reset() {
+  stroke = null;
+  past.length = future.length = 0;
+  regions.fill(0);
+  disk(4,4,2,1);
+  disk(9,4,2,2);
+  probe = [4,4];
+  $('target').value = 'A';
+  $('layer').checked = true;
+  parameters.gate = $('xGate').checked = false;
+  $('xmin').disabled = true;
+  parameters.xmin = 5;
+  $('xmin').value = parameters.xmin;
+  for (const [id,,,,,,value] of controls) {
+    const field = $(id);
+    parameters[id] = value;
+    field.value = field.previousElementSibling.value = value;
+  }
+  chooseTool('inspect');
+  chooseScope('A');
+  geometryChanged();
+}
+$('reset').onclick = reset;
+reset();
+</script>
+</body>
+</html>
