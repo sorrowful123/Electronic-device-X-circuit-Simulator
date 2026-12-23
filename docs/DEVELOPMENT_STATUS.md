@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-23。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-24。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -16,6 +16,10 @@
 | GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 緊湊模型與神經網路
+
+2026-12-24 · `compact-ml`　[SDR-0003](decisions/scientific/SDR-0003-variation.md) 已確認可理解性、BSIM3 對照與電路及研究用途。尚未實作模型、執行 BSIM3 比較或訓練網路。執行 `git ls-tree -r --name-only c24481c -- 參考用/other` 可核對討論稿和 pyEDA 的 `Circuit/BSIM3v3.py`。兩者均為參考資料，正式比較用的模型卡及執行環境待選。
 
 ## 二維繪圖與靜電算例的收尾驗證
 

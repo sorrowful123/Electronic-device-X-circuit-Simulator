@@ -13,7 +13,7 @@
 | [TDR-0005](technical/TDR-0005-gui.md) | GUI 先操作一維 Poisson，以著色指定環境及邊界，支援[實體區間與網格預覽](technical/TDR-0005-gui.md#三種網格模式的介面)。獨立函數源項與背景相加。[函數按鍵、滑桿、二維手繪與解析邊界、引用手繪區域作為定義域](technical/TDR-0005-gui.md#函數編輯與二維材料)。[選區域作畫、同材質同色](technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。[平移材料時源項可固定或跟隨](technical/TDR-0005-gui.md#材料平移與源項座標)。[圖形尺寸、碰牆滑動與貼邊填色](technical/TDR-0005-gui.md#圖形參數與畫布邊緣)。[CAD 點選、零厚度邊界與按面填色](technical/TDR-0005-gui.md#cad-邊界與填色)。[自訂畫布、剖面提取與 CAD 擦除](technical/TDR-0005-gui.md#剖面提取與畫布範圍)。[縮放與平移視野](technical/TDR-0005-gui.md#縮放與平移視野)。M3 完成後透過 GUI 驗收 | 原型與求解器整合、二維區域表示及手繪取樣精度、PN 驗收細節、其他分支操作與長期平台 |
 | [SDR-0001](scientific/SDR-0001-discretization.md) | FVM、Box Method、M2 一維 Poisson 方程與正弦解收斂門檻 | 二維通量公式與收斂門檻、接縫模板與跨格面積驗證的適用範圍 |
 | [SDR-0002](scientific/SDR-0002-pn.md) | 一維 PN 漂移擴散，雪崩崩潰留待 MVP 後 | 材料、參數、偏壓範圍、崩潰模型 |
-| [SDR-0003](scientific/SDR-0003-variation.md) | 以緊湊模型生成製程變異研究資料 | VAE 架構、輸出、分布與校準 |
+| [SDR-0003](scientific/SDR-0003-variation.md) | 可理解的 MOSFET 模型，與 BSIM3 比較，供電路模擬和製程變異研究使用 | 模型方程、比較基準、分布與校準、VAE 和 PINN 架構 |
 | [SDR-0004](scientific/SDR-0004-ad-numerics.md) | M0 輔助函數的值、導數與局部驗證 | 元件物理、全域 Jacobian 另驗 |
 | [SDR-0005](scientific/SDR-0005-rectangular-poisson.md) | 先比較矩形動態細分的求解速度與準確度，再評估四元樹三角化。[以鏡像法分開檢查網格與外框](scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布) | [雙層平板驗證](scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)、[圓周交點對照](scientific/SDR-0005-rectangular-poisson.md#圓周交點對照)、一般曲邊與開放邊界處理、粗細子面通量、精度與計時細節 |
 | [SDR-0006](scientific/SDR-0006-control-volume-transfer.md) | 研究中，尚未選定改網轉移方法 | 新舊控制體積相交、載子總量與局部峰值、跨材料轉移 |
