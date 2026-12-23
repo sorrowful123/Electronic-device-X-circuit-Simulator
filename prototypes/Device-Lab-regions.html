@@ -124,7 +124,7 @@ h3,.label{font-size:14px;font-weight:650}
 .chip{width:15px;height:15px;flex-shrink:0}
 #regionInfo{font-weight:600;color:var(--green)}
 .materials p{font-size:12px;margin-top:9px;color:var(--sub)}
-.plot{position:relative;margin:27px 12px 38px 30px;isolation:isolate}
+.plot{position:relative;margin:27px 18px 38px 43px;isolation:isolate}
 canvas{width:100%;display:block;height:auto;touch-action:none;cursor:crosshair;background:#fbfdfe;box-shadow:0 0 0 1px #b8ccd5}
 canvas.moving{cursor:grab}
 canvas.moving:active{cursor:grabbing}
@@ -134,7 +134,7 @@ canvas.moving:active{cursor:grabbing}
 .ticks span{display:grid;place-items:center}
 .xt{left:0;right:0;top:calc(100% + 9px)}
 .xt span{width:0;grid-template-columns:0;justify-items:center}
-.yt{flex-direction:column;right:calc(100% + 14px);top:0;bottom:0}
+.yt{flex-direction:column;right:calc(100% + 8px);top:0;bottom:0}
 .yt span{height:0;line-height:0;white-space:nowrap}
 .ticks span{white-space:nowrap}
 .unit{font-style:italic;position:absolute;white-space:nowrap}
@@ -174,7 +174,30 @@ input:invalid{border-color:#b03c24}
 .param em{display:inline-block;font:italic 19px Georgia,serif;color:var(--purple);width:21px}
 .param input[type=range]{width:100%;cursor:pointer;accent-color:var(--purple);height:26px}
 .param small{font-size:12px}
-.samples{padding-bottom:13px}
+.samples summary{cursor:pointer;font-weight:650;font-size:15px}
+.samples summary small{font-weight:400;float:right}
+#examples{position:relative}
+#examples summary{display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer;font-weight:600;
+  border:1px solid var(--line);border-radius:8px;padding:6px 10px;white-space:nowrap}
+#examples summary::-webkit-details-marker{display:none}
+#examples[open] summary{color:var(--green);background:var(--mint)}
+#exampleList{position:absolute;right:0;top:calc(100% + 7px);z-index:5;width:226px;padding:6px;
+  box-shadow:0 8px 30px #122e4321}
+#exampleList button{display:block;text-align:left;width:100%;border:0;padding:9px 10px}
+#exampleList small{display:block;font-size:12px;margin-top:2px;font-weight:400}
+#viewBar{display:flex;align-items:center;gap:6px;margin:9px 0 4px}
+#viewBar small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viewBar button{white-space:nowrap;padding:5px 8px;justify-content:center;color:#365360;gap:5px;font-size:13px;min-height:32px}
+#viewBar button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+#zoomLevel{text-align:center;width:64px;font:600 13px Arial,sans-serif;font-variant-numeric:tabular-nums}
+.zoomGroup{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px}
+#viewBar .zoomGroup button{border:0;min-width:32px;min-height:30px;padding:4px}
+#viewBar .zoomGroup button:disabled{opacity:.35}
+#field.panning{cursor:grab}
+#field.panning:active{cursor:grabbing}
+#markers{position:absolute;inset:0;pointer-events:none;overflow:clip;overflow-clip-margin:9px}
+#markers .outside{visibility:hidden}
+@media(max-width:620px){#viewBar small{display:none}#viewBar{justify-content:center}#viewBar .push{margin-left:0}}
 table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
 th{font-size:12px;font-weight:500;color:var(--sub)}
 td,th{padding:7px 0}
@@ -224,17 +247,22 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
   .tools select{flex:1}.tool-options{gap:6px}
   #tip{flex:1 0 100%;font-size:12px}
   nav{height:57px;gap:10px}.brand{font-size:17px;gap:6px}.brand svg{width:28px}
-  h1{font-size:14px;padding-left:9px}#reset{margin-left:auto;padding:7px;gap:4px;font-size:13px}
+  h1{font-size:14px;padding-left:9px}#examples{margin-left:auto;font-size:13px}
   h2{font-size:16px}.legend,.tip,footer{font-size:12px}.legend{margin-bottom:12px}
   .readout{grid-template-columns:1.4fr 1fr 1fr;padding:9px 10px}
   .readout output{font-size:13px}.readout span{font-size:11px}
-  .plot{margin:26px 7px 35px 23px}.xt .unit{display:none}.yt .unit{left:75%}
+  .plot{margin:26px 15px 35px 37px}.xt .unit{display:none}.yt .unit{left:75%}
   .tag{font-size:11px;padding:3px 4px}.param{gap:6px}
   .board,.controls,.samples,.materials{padding:12px}.tools{margin:10px 0}
   .key.push{width:100%;margin-left:0}.scale{flex:1}.xt{font-size:11px}.yt{font-size:11px}
 }
 @media(max-width:535px){.toolset button{flex-direction:column;font-size:12px;gap:3px;padding:6px 0}}
-@media(max-width:410px){#reset span{display:none}#reset{padding:9px}}
+@media(max-width:410px){
+  #viewBar button{padding:5px;gap:3px}
+  #viewBar{gap:4px}
+  #zoomLevel{width:59px}
+  #viewBar button .ico{width:15px}
+  #examples summary{padding:5px 6px;gap:1px}}
 @media(max-width:355px){.toolset button{font-size:11px}.readout output{font-size:12px}.readout{gap:3px;padding:7px}.brand{font-size:15px}h1{font-size:13px}.tools label{display:none}}
 </style>
 </head>
@@ -246,8 +274,15 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
 <header><nav>
   <div class="brand"><svg width="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0f3541"/><path d="M5 20H9C13 20 12 8 16 8S19 28 23 28S25 17 29 17H31" stroke="#54e1bc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Device Lab</div>
   <h1>二維材料與源項</h1>
-  <span class="push live">離線互動範例</span>
-  <button id="reset" aria-label="重設範例" title="重設範例"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg><span>重設範例</span></button>
+  <span class="push live">離線模式</span>
+  <details id="examples">
+    <summary role="button">範例<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div id="exampleList" class="panel">
+      <button id="reset" aria-label="重設範例">重設範例<small>回到雙矽區，清除編輯紀錄</small></button>
+      <button id="meshDemo" aria-label="載入 5 nm 範例">載入 5 nm 範例<small>檢查氧化層網格，可復原</small></button>
+      <button id="bookFrame" aria-label="圖 12.21">圖 12.21<small>填入 6 × 2 μm 畫布範圍</small></button>
+    </div>
+  </details>
 </nav></header>
 <main>
   <section class="board panel">
@@ -261,7 +296,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       <label class="check push"><input type="checkbox" id="layer" checked>疊加源項</label>
     </div>
     <form class="setup" id="domainPanel" hidden novalidate>
-      <div class="row"><span id="domainInfo"></span><button type="button" class="push" id="bookFrame" title="NPN 案例，6 × 2 μm">圖 12.21</button><button type="button" id="defaultFrame">12 × 8 μm</button></div>
+      <div class="row"><span id="domainInfo"></span><button type="button" class="push" id="defaultFrame">預設範圍</button></div>
       <div id="extentFields">
         <label>x 最小值<input id="extentX0" type="number" required step="any"></label>
         <label>x 最大值<input id="extentX1" type="number" required step="any"></label>
@@ -361,8 +396,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       <div class="row">
         <label>最大間距 <input type="number" id="meshStep" step="any" value="0.5"> μm</label>
         <label>每區間至少 <input type="number" id="meshCount" min="1" step="1" value="5"> 格</label>
-        <button id="meshDemo" class="push" title="以矽、二氧化矽和鋁取代畫布，可按復原">載入 5 nm 範例</button>
-        <button id="meshSave" disabled title="下載座標和逐格區域編號（JSON）">匯出網格</button>
+        <button class="push" id="meshSave" disabled title="下載座標和逐格區域編號（JSON）">匯出網格</button>
       </div>
       <div id="sourceRule">
         <label class="check"><input type="checkbox" id="sourceAware" checked>依源項加密</label>
@@ -382,6 +416,16 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <small id="meshReading">點選上圖可在格心取樣。</small>
       </div>
     </section>
+    <div id="viewBar" role="group" aria-label="畫布視野">
+      <small id="viewHint">滾輪縮放　·　按住空白鍵拖曳平移</small>
+      <button id="pan" class="push" aria-pressed="false" title="拖曳平移視野，保留繪圖工具"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2 7-6 7h-1c-3 0-5-1-7-4l-3-5q-1-3 2-2l3 3z"/></svg>平移視野</button>
+      <div class="zoomGroup">
+        <button id="zoomOut" aria-label="縮小畫布" title="縮小（−）"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <output id="zoomLevel" aria-label="縮放比例">100%</output>
+        <button id="zoomIn" aria-label="放大畫布" title="放大（+）"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      </div>
+      <button id="fit" aria-label="顯示全圖" title="顯示全圖（0）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>全圖</button>
+    </div>
     <figure class="plot">
       <canvas id="field" width="721" height="481" tabindex="0" aria-label="材料與源項。點擊取樣，或使用方向鍵移動取樣點。" aria-describedby="tip"></canvas>
       <canvas id="photoLayer" aria-hidden="true" hidden></canvas>
@@ -392,8 +436,10 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       <canvas id="preview" width="721" height="481" aria-hidden="true"></canvas>
       <div class="ticks xt"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><i class="unit">x / μm</i></div>
       <div class="ticks yt"><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span><i class="unit">y / μm</i></div>
-      <div id="tags"></div>
-      <div id="cutoff" hidden></div><div id="probe"></div><div id="nib" hidden></div>
+      <div id="markers">
+        <div id="tags"></div>
+        <div id="cutoff" hidden></div><div id="probe"></div><div id="nib" hidden></div>
+      </div>
     </figure>
     <div class="legend">
       <span class="key" id="legendText"></span>
@@ -442,13 +488,13 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <div id="params"></div>
       </div>
     </section>
-    <section class="panel samples">
-      <div class="row"><h2>固定取樣點</h2><small class="push">點座標可定位</small></div>
+    <details class="panel samples">
+      <summary>固定取樣點<small>點座標可定位</small></summary>
       <table>
         <thead><tr><th>(x, y) · μm</th><th>所在區域</th><th>相對強度</th></tr></thead>
         <tbody id="points"></tbody>
       </table>
-    </section>
+    </details>
   </aside>
 </main>
 <footer><span>幾何、源項與邊界條件預覽，尚未執行求解。重新整理會重設。</span><span><span id="extentLabel">畫布 12 × 8 μm</span>　·　可復原最近 24 步</span></footer>
@@ -756,9 +802,117 @@ function intensity(value) {
   if (value < 0.000001) return value.toExponential(2);
   return String(+value.toFixed(6));
 }
+// Only the projection changes with zoom. Keep the physical workspace, the
+// brush raster, material history and mesh coordinates independent of it.
+const MAX_ZOOM=256;
+let view, detailMap, panMode=false, spaceHeld=false, dragView=null;
+const viewCol=x=>(x-view.left)*scale*view.zoom;
+const viewRow=y=>(view.top-y)*scaleY*view.zoom;
+const viewX=u=>view.left+view.w*u, viewY=v=>view.top-view.h*v;
+const snapDistance=()=>snapRadius/view.zoom;
+const pointerDigits=()=>Math.min(12,precision+Math.ceil(Math.log10(view.zoom)));
+function setPan(enabled) {
+  panMode=enabled;
+  $('pan').setAttribute('aria-pressed',enabled);
+  canvas.classList.toggle('panning',enabled || spaceHeld || !!dragView);
+  $('nib').hidden=true;
+}
+function positionView(zoom,left,top) {
+  const w=Lx/zoom, h=Ly/zoom;
+  view={zoom,w,h,left:clamp(left,X1-w,X0),top:clamp(top,Y1,Y0+h)};
+  if (zoom===1) {
+    view.left=X0; view.top=Y1;
+    setPan(false);
+  }
+  $('zoomLevel').value=zoom>=10?+zoom.toFixed(1)+'×':Math.round(zoom*100)+'%';
+  const nm=Math.max(w,h)<1, size=v=>+(nm?1000*v:v).toPrecision(4);
+  $('viewHint').textContent=zoom===1?'滾輪縮放　·　按住空白鍵拖曳平移':
+    '視野 '+size(w)+' × '+size(h)+(nm?' nm':' μm')+'　·　空白鍵拖曳平移';
+  $('fit').disabled=$('zoomOut').disabled=$('pan').disabled=zoom===1;
+  $('zoomIn').disabled=zoom===MAX_ZOOM;
+  const length=Math.max(Lx,Ly);
+  const nx=Math.max(1,Math.round(6*Lx/length)), ny=Math.max(1,Math.round(6*Ly/length));
+  updateTicks('.xt',view.left,viewX(1),nx);
+  updateTicks('.yt',view.top,viewY(1),ny);
+  const plot=canvas.closest('.plot');
+  plot.classList.toggle('longTicks',Array.from(plot.querySelectorAll('.xt span')).some(s=>s.textContent.length>5));
+  plot.querySelector('.grid').style.backgroundSize=50/nx+'% '+50/ny+'%';
+}
+function repaintView() {
+  draft.clearRect(0,0,W,H);
+  $('nib').hidden=true;
+  syncWidth();
+  render();
+  drawEdges();
+  if (photo) { drawPhoto(); showCandidates(); }
+  if (meshPreview) drawGrid();
+}
+function zoomAt(zoom,u=0.5,v=0.5) {
+  if (stroke || dragView || fingers.size) return;
+  const factor=clamp(zoom,MAX_ZOOM,1);
+  if (factor===view.zoom) return;
+  positionView(factor,viewX(u)-u*Lx/factor,viewY(v)+v*Ly/factor);
+  repaintView();
+}
+function reveal(x,y) {
+  if (view.zoom===1 || (view.left<=x && x<=viewX(1) && viewY(1)<=y && y<=view.top)) return;
+  positionView(view.zoom,x-view.w/2,y+view.h/2);
+  repaintView();
+}
+$('zoomIn').onclick=()=>zoomAt(view.zoom*2);
+$('zoomOut').onclick=()=>zoomAt(view.zoom/2);
+$('fit').onclick=()=>zoomAt(1);
+$('pan').onclick=()=>setPan(!panMode);
+canvas.addEventListener('wheel',e=>{
+  if (!e.deltaY || e.ctrlKey || e.metaKey) return;
+  if (view.zoom===1 && e.deltaY>0 && !stroke) return;
+  e.preventDefault();
+  if (stroke || dragView || fingers.size) return;
+  const box=canvas.getBoundingClientRect();
+  const delta=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?100:1);
+  zoomAt(view.zoom*2**clamp(-delta/100,1,-1),(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height);
+  if (cadTool() && !panMode && !spaceHeld) cadPreview(...pointerPosition(e));
+},{passive:false});
+
+function startPan(e) {
+  e.preventDefault();
+  canvas.focus({preventScroll:true});
+  canvas.setPointerCapture(e.pointerId);
+  dragView={id:e.pointerId,x:e.clientX,y:e.clientY,left:view.left,top:view.top};
+  canvas.classList.add('panning');
+  $('nib').hidden=true;
+}
+function movePan(e) {
+  if (dragView.id!==e.pointerId) return;
+  const box=canvas.getBoundingClientRect();
+  positionView(view.zoom,dragView.left-(e.clientX-dragView.x)*view.w/box.width,
+    dragView.top+(e.clientY-dragView.y)*view.h/box.height);
+  repaintView();
+}
+function endPan() {
+  dragView=null;
+  setPan(panMode);
+}
+document.addEventListener('keydown',e=>{
+  if (e.key==='Escape') { endPan(); setPan(false); }
+  if (e.code!=='Space' || view.zoom===1 || e.target.closest('input,select,textarea,summary') ||
+      e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target===document.body || e.target===canvas) e.preventDefault();
+  spaceHeld=true;
+  setPan(panMode);
+});
+function releaseSpace() {
+  spaceHeld=false;
+  setPan(panMode);
+}
+document.addEventListener('keyup',e=>{ if (e.code==='Space' && spaceHeld) releaseSpace(); });
+window.addEventListener('blur',()=>{ endPan(); releaseSpace(); });
+
 function place(item,x,y) {
-  item.style.left = (100*(x-X0)/Lx)+'%';
-  item.style.top = (100*(Y1-y)/Ly)+'%';
+  const u=(x-view.left)/view.w, v=(view.top-y)/view.h;
+  item.classList.toggle('outside',u< -1e-9 || u>1+1e-9 || v< -1e-9 || v>1+1e-9);
+  item.style.left = (100*u)+'%';
+  item.style.top = (100*v)+'%';
 }
 function locate(x,y) {
   probe = [x,y];
@@ -775,6 +929,7 @@ for (const point of anchors) {
   button.innerHTML = '<svg class="ico"><use href="#pick"/></svg>('+x+', '+y+')';
   button.onclick = () => {
     chooseTool('inspect');
+    reveal(...point);
     locate(...point);
     canvas.scrollIntoView({block:'nearest'});
   };
@@ -794,28 +949,29 @@ const blank = [251,253,254];
 // Prefer wide runs near the top. Leave small loops visible when the canvas
 // shrinks by checking the badge's screen size against the region map.
 function labelRegions() {
+  const map=view.zoom===1?regions:detailMap;
   const top = [], bottom = [], positions = [];
   const widths = letters.map(() => 0);
   const half = Math.ceil((matchMedia('(max-width:760px)').matches ? 10 : 13) *
                          W / Math.max(1,canvas.clientWidth));
   for (let id=1; id<letters.length; id++) {
-    const first = regions.indexOf(id);
+    const first = map.indexOf(id);
     if (first<0) continue;
     top[id] = Math.floor(first/W);
-    bottom[id] = Math.floor(regions.lastIndexOf(id)/W);
+    bottom[id] = Math.floor(map.lastIndexOf(id)/W);
   }
   for (let j=0; j<H; j++) {
     for (let i=0; i<W;) {
-      const id = regions[j*W+i], start = i++;
-      while (i<W && regions[j*W+i]===id) i++;
+      const id = map[j*W+i], start = i++;
+      while (i<W && map[j*W+i]===id) i++;
       if (!id || i-start<2*half || j-half<top[id] || j+half>bottom[id]) continue;
       const preferred = top[id] + Math.max(half,(bottom[id]-top[id])*0.17);
       const score = (i-start)/(1+Math.abs(j-preferred)*0.08);
       if (score>widths[id]) {
         const center = Math.floor((start+i-1)/2);
-        if (regions[(j-half)*W+center]!==id || regions[(j+half)*W+center]!==id) continue;
+        if (map[(j-half)*W+center]!==id || map[(j+half)*W+center]!==id) continue;
         widths[id] = score;
-        positions[id] = [worldX((start+i-1)/2),worldY(j)];
+        positions[id] = [viewX((start+i-1)/(2*(W-1))),viewY(j/(H-1))];
       }
     }
   }
@@ -825,24 +981,34 @@ function labelRegions() {
   }
 }
 function render() {
+  // Re-evaluate CAD faces and thin layers at screen resolution. Freehand
+  // strokes retain their original grid, including cuts made by the eraser.
+  const map=view.zoom===1?regions:detailMap;
+  if (view.zoom!==1) {
+    for (let j=0;j<H;j++) {
+      const y=viewY(j/(H-1));
+      for (let i=0;i<W;i++) map[j*W+i]=ownerAt(viewX(i/(W-1)),y);
+    }
+  }
+  labelRegions();
   const overlay = $('layer').checked, pixels = image.data;
   $('legendText').textContent = overlay ? '材料邊界與源項' : '材料原色';
   document.querySelector('.legend .push').hidden = !overlay;
   for (let j=0; j<H; j++) {
-    const y = worldY(j);
+    const y = viewY(j/(H-1));
     for (let i=0; i<W; i++) {
-      const n = j*W+i, id = regions[n], offset = 4*n;
+      const n = j*W+i, id = map[n], offset = 4*n;
       const boundary = id && (!i || !j || i===W-1 || j===H-1 ||
-        regions[n-1]!==id || regions[n+1]!==id || regions[n-W]!==id || regions[n+W]!==id);
-      const v = overlay ? valueAt(id,worldX(i),y) : null;
+        map[n-1]!==id || map[n+1]!==id || map[n-W]!==id || map[n+W]!==id);
+      const v = overlay ? valueAt(id,viewX(i/(W-1)),y) : null;
       const rgb = boundary ? material(id).rim :
         v!==null ? colors[Math.round(1000*v)] : id ? material(id).fill : blank;
       pixels[offset] = rgb[0]; pixels[offset+1] = rgb[1]; pixels[offset+2] = rgb[2]; pixels[offset+3] = 255;
     }
   }
   ctx.putImageData(image,0,0);
-  $('cutoff').hidden = !parameters.gate || !overlay || parameters.xmin<X0 || parameters.xmin>X1;
-  $('cutoff').style.left = (100*(parameters.xmin-X0)/Lx)+'%';
+  $('cutoff').hidden = !parameters.gate || !overlay || parameters.xmin<view.left || parameters.xmin>viewX(1);
+  $('cutoff').style.left = (100*(parameters.xmin-view.left)/view.w)+'%';
   $('bound').textContent = '有效範圍　'+(scope ? '區域 '+regionName(scope) : '整張畫布')+
     (parameters.gate ? ' ∩ { x ≥ '+parameters.xmin+' μm }' : '');
   anchors.forEach(([x,y],i) => {
@@ -866,7 +1032,6 @@ function geometryChanged() {
   updateMaterials();
   refreshMesh();
   if (!stroke && !$('dimensions').hidden) refreshFigures();
-  labelRegions();
   updateHistory();
   render();
 }
@@ -968,7 +1133,7 @@ function drawEdges(hover=null) {
     c.lineWidth=active?9:condition?6:3.5;
     if (e===hover) { c.strokeStyle='#dd4524'; c.lineWidth=9; }
     c.beginPath();
-    for (const [x,y] of e.points) c.lineTo(2*col(x),2*row(y));
+    for (const [x,y] of e.points) c.lineTo(2*viewCol(x),2*viewRow(y));
     c.stroke();
     if (active) {
       c.strokeStyle='#fff'; c.lineWidth=2.5; c.setLineDash([9,7]);
@@ -1067,7 +1232,7 @@ const widthsByTool = {};
 function syncWidth() {
   const width = widthsByTool[tool] ?? (shapes.includes(tool) ? '0.10' : '1.00');
   $('width').value = width;
-  $('nib').style.width = (100*Number(width)/Lx)+'%';
+  $('nib').style.width = (100*Number(width)/view.w)+'%';
 }
 $('width').onchange = () => {
   widthsByTool[tool] = $('width').value;
@@ -1113,6 +1278,7 @@ function cancelDrawing() {
   tip(toolTip());
 }
 function chooseTool(next) {
+  setPan(false);
   cancelDrawing();
   tool = next;
   $('edgePanel').hidden=tool!=='edge';
@@ -1255,7 +1421,7 @@ function fill(x,y) {
 
 // A shape retains its physical dimensions. The canvas is a sampled view.
 const closedShape = kind => ['rect','rounded','circle'].includes(kind);
-const pretty = n => +n.toFixed(Math.max(6,precision));
+const pretty = n => +n.toFixed(Math.max(6,pointerDigits()));
 function makeFigure(s,x,y) {
   const dx=x-s.x, dy=y-s.y;
   const f = {kind:tool, id:s.id, x:s.x, y:s.y, origin:offsets[s.id],
@@ -1276,8 +1442,11 @@ function makeFigure(s,x,y) {
 function drawPath(context,f,color) {
   context.clearRect(0,0,W,H);
   context.save();
-  context.setTransform(scale,0,0,-scaleY,0.5-X0*scale,0.5+Y1*scaleY);
-  context.lineWidth=f.boundary?1.5/scale:f.thickness;
+  // Only the preview follows the view. Ink commits always use the full raster.
+  const camera=context===draft?view:{zoom:1,left:X0,top:Y1};
+  const sx=scale*camera.zoom, sy=scaleY*camera.zoom;
+  context.setTransform(sx,0,0,-sy,0.5-camera.left*sx,0.5+camera.top*sy);
+  context.lineWidth=f.boundary?1.5/sx:f.thickness;
   context.strokeStyle=context.fillStyle=color;
   context.lineJoin=f.kind==='rect' ? 'miter' : 'round';
   context.lineCap='round';
@@ -1482,7 +1651,7 @@ function dragLimits(id) {
 function dragAxis(distance,negative,positive,density,pixels) {
   const limit = distance<0 ? negative : positive;
   const steps=Math.abs(meshCoord(distance));
-  const snapped=Math.round(meshCoord(steps/snapRadius))*snapRadius*density;
+  const snapped=Math.round(meshCoord(steps/snapDistance()))*snapDistance()*density;
   const cells=steps*density>=limit ? limit : Math.min(limit,pixels?Math.round(snapped):snapped);
   return Math.sign(distance)*cells;
 }
@@ -1546,7 +1715,7 @@ function fillFace(x,y) {
 const deleted={kind:'deleted'};
 function trimTarget(x,y) {
   const editable=paths.filter(e=>scene[e.i]?.boundary);
-  return Cad.nearest(editable,[x,y],9*Lx/canvas.clientWidth)?.edge;
+  return Cad.nearest(editable,[x,y],9*view.w/canvas.clientWidth)?.edge;
 }
 function trimEdge(x,y) {
   const edge=trimTarget(x,y);
@@ -1637,7 +1806,7 @@ function bounds(f) {
   return {id:f.id,radius:f.r || 0,x0:f.x-r,x1:f.x+(f.w ?? r),y0:f.y-r,y1:f.y+(f.h ?? r)};
 }
 function solidGeometry() {
-  if (stroke && tool==='move') return {error:'放開後更新網格。'};
+  if (stroke && tool==='move' && !stroke.solids) return {error:'放開後更新網格。'};
   if (scene.some(f=>f!==deleted && !f.solid && !f.boundary && !['move','face'].includes(f.kind))) {
     return {error:'此圖混用筆跡與幾何。可復原筆跡以保留實心圖形尺寸，或勾選取樣建網，薄層可能消失。'};
   }
@@ -1795,21 +1964,26 @@ function refreshMesh() {
   drawMeshBand();
 }
 
+function drawGrid() {
+  const {x,y,bands}=meshPreview;
+  const {axis,lo,hi}=bands[$('meshBand').selectedIndex];
+  const grid=$('meshGrid'), g=grid.getContext('2d'), sx=grid.width/view.w, sy=grid.height/view.h;
+  g.clearRect(0,0,grid.width,grid.height);
+  g.fillStyle='#17445650';
+  for (const u of x) g.fillRect((u-view.left)*sx,0,1.5,grid.height);
+  for (const v of y) g.fillRect(0,(view.top-v)*sy,grid.width,1.5);
+  g.strokeStyle='#00776c'; g.lineWidth=3;
+  if (axis==='y') g.strokeRect(0,(view.top-hi)*sy,grid.width,(hi-lo)*sy);
+  else g.strokeRect((lo-view.left)*sx,0,(hi-lo)*sx,grid.height);
+}
 function drawMeshBand() {
+  drawGrid();
   const {x,y,cells,bands}=meshPreview;
   const band=bands[$('meshBand').selectedIndex], {axis,lo,hi,start,count}=band;
   const nm=v=>+((v*1000).toPrecision(8));
   $('meshReading').textContent='點選上圖可在格心取樣。';
   $('bandMetrics').textContent=nm(hi-lo)+' nm　·　'+count+' 格 × '+nm((hi-lo)/count)+' nm';
-  const grid=$('meshGrid'), g=grid.getContext('2d'), sx=grid.width/Lx, sy=grid.height/Ly;
-  g.clearRect(0,0,grid.width,grid.height);
-  g.fillStyle='#17445650';
-  for (const u of x) g.fillRect((u-X0)*sx,0,1.5,grid.height);
-  for (const v of y) g.fillRect(0,(Y1-v)*sy,grid.width,1.5);
   const vertical=axis==='y';
-  g.strokeStyle='#00776c'; g.lineWidth=3;
-  if (vertical) g.strokeRect(0,(Y1-hi)*sy,grid.width,(hi-lo)*sy);
-  else g.strokeRect((lo-X0)*sx,0,(hi-lo)*sx,grid.height);
 
   // Stretch only the selected interval. For an x interval, transpose the
   // view so that even a vertical nanometre layer has room for its rows.
@@ -1854,6 +2028,7 @@ $('meshDetail').onclick=e=>{
   const col=i===-1?across.length-2:i-1, row=start+Math.min(count-1,Math.floor(v*count));
   const [a,b]=axis==='y'?[col,row]:[row,col];
   const cx=(x[a]+x[a+1])/2, cy=(y[b]+y[b+1])/2;
+  reveal(cx,cy);
   if (tool==='bucket') {
     fill(cx,cy);
     locate(cx,cy);
@@ -1879,7 +2054,9 @@ $('meshToggle').onclick=()=>{
   refreshMesh();
 };
 $('meshDemo').onclick=()=>{
+  if ($('meshPanel').hidden) $('meshToggle').click();
   chooseTool('inspect');
+  zoomAt(1);
   const before=snapshot();
   if (extent!==defaultExtent) {
     configureCanvas(defaultExtent);
@@ -2071,7 +2248,7 @@ $('dimensions').onsubmit=e => {
 function cadPosition(x,y) {
   if (!$('snapNodes').checked || curve) return [x,y];
   const edges=paths.filter(e=>e.i!==-1);
-  const hit=Cad.nearest(edges,[x,y],snapRadius,true) || Cad.nearest(edges,[x,y],snapRadius);
+  const hit=Cad.nearest(edges,[x,y],snapDistance(),true) || Cad.nearest(edges,[x,y],snapDistance());
   return hit?.point ?? [x,y];
 }
 function cadPreview(x,y) {
@@ -2085,7 +2262,7 @@ function cadPreview(x,y) {
   }
   for (const [a,b] of [[u,v],...(pendingPoint?[[pendingPoint.x,pendingPoint.y]]:[])]) {
     draft.beginPath();
-    draft.arc(col(a)+.5,row(b)+.5,5,0,Math.PI*2);
+    draft.arc(viewCol(a)+.5,viewRow(b)+.5,5,0,Math.PI*2);
     draft.fillStyle='white'; draft.fill();
     draft.lineWidth=2.5; draft.strokeStyle='#008573'; draft.stroke();
   }
@@ -2128,17 +2305,20 @@ function pointerPosition(e) {
   const rect = canvas.getBoundingClientRect();
   // Round pointer coordinates before comparing an inclusive bound.
   // A browser pixel at x = 5 may otherwise be delivered as x = 4.9999998.
-  const x = +(X0+(e.clientX-rect.left)*Lx/rect.width).toFixed(precision);
-  const y = +(Y0+(rect.bottom-e.clientY)*Ly/rect.height).toFixed(precision);
+  const x=+viewX((e.clientX-rect.left)/rect.width).toFixed(pointerDigits());
+  const y=+viewY((e.clientY-rect.top)/rect.height).toFixed(pointerDigits());
   if (onCanvas(x,y) && !$('snapControl').hidden && $('snapEdge').checked) {
-    const snap = (v,start,end) => v<=start+snapRadius ? start : v>=end-snapRadius ? end : v;
+    const snap = (v,start,end) => v<=start+snapDistance() ? start : v>=end-snapDistance() ? end : v;
     return [snap(x,X0,X1),snap(y,Y0,Y1)];
   }
   return [x,y];
 }
 function move(e) {
+  if (dragView) return movePan(e);
+  if (!stroke && (panMode || spaceHeld)) return;
   if (stroke && e.pointerId!==stroke.pointer) return;
   const [x,y] = pointerPosition(e);
+  if (view.zoom>1 && !stroke && onCanvas(x,y) && cadTool()) locate(...cadPosition(x,y));
   if (cadTool()) return cadPreview(x,y);
   if (tool==='trim') return drawEdges(trimTarget(x,y));
   if ((tool==='paint' || tool==='erase') && e.pointerType!=='touch') {
@@ -2172,14 +2352,24 @@ function move(e) {
   }
 }
 canvas.onpointerdown = e => {
-  if (stroke || !e.isPrimary || e.button!==0) return;
+  if (e.pointerType==='touch' && startTouch(e)) return;
+  if (stroke || !e.isPrimary || dragView) return;
+  if (view.zoom>1 && (e.button===1 || (e.button===0 && (spaceHeld || panMode)))) return startPan(e);
+  if (e.button!==0) return;
+  if (e.pointerType==='touch' && (cadTool() || ['bucket','trim','edge'].includes(tool))) {
+    deferredTap={id:e.pointerId,event:e,tool};
+    return;
+  }
+  beginEdit(e);
+};
+function beginEdit(e) {
   const [x,y] = pointerPosition(e);
   // Touch hit testing may extend past the element. Reject outside starts
   // before converting x,y to a linear index, which could wrap to another row.
   if (!onCanvas(x,y)) return;
   if (tool==='trim') return trimEdge(x,y);
   if (tool==='edge') {
-    const hit=Cad.nearest(paths,[x,y],9*Lx/canvas.clientWidth);
+    const hit=Cad.nearest(paths,[x,y],9*view.w/canvas.clientWidth);
     if (hit) {
       $('edgeMenu').value=hit.edge.key;
       showEdge();
@@ -2214,14 +2404,59 @@ canvas.onpointerdown = e => {
     stroke.mask = new Uint8Array(regions.length);
   }
   move(e);
+}
+// A second touch takes over the current gesture. Defer single-tap tools
+// until release so a pinch cannot erase an edge or finish a pending line.
+const fingers=new Map();
+let pinch=null, deferredTap=null;
+function fingerPair() {
+  const [a,b]=fingers.values(), box=canvas.getBoundingClientRect();
+  return {u:((a.clientX+b.clientX)/2-box.left)/box.width,
+          v:((a.clientY+b.clientY)/2-box.top)/box.height,
+          distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+}
+function startTouch(e) {
+  fingers.set(e.pointerId,e);
+  canvas.setPointerCapture(e.pointerId);
+  if (fingers.size===1) return false;
+  if (fingers.size===2) {
+    deferredTap=null;
+    endPan();
+    if (stroke) cancelDrawing();
+    const {u,v,distance}=fingerPair();
+    pinch={x:viewX(u),y:viewY(v),distance,zoom:view.zoom};
+  }
+  return true;
+}
+function finishTouch(e) {
+  if (!fingers.delete(e.pointerId)) return false;
+  if (pinch) {
+    if (!fingers.size) pinch=null;
+    return true;
+  }
+  if (deferredTap?.id!==e.pointerId) return false;
+  const tap=deferredTap;
+  deferredTap=null;
+  if (e.type==='pointerup' && tool===tap.tool) beginEdit(tap.event);
+  return true;
+}
+canvas.onpointermove=e=>{
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId,e);
+  if (!pinch) return move(e);
+  if (fingers.size!==2) return;
+  const {u,v,distance}=fingerPair();
+  const factor=clamp(pinch.zoom*distance/pinch.distance,MAX_ZOOM,1);
+  positionView(factor,pinch.x-u*Lx/factor,pinch.y+v*Ly/factor);
+  repaintView();
 };
-canvas.onpointermove = move;
 canvas.onpointerleave = () => {
   $('nib').hidden = true;
   if (cadTool()) draft.clearRect(0,0,W,H);
   if (tool==='trim') drawEdges();
 };
 canvas.onpointerup = e => {
+  if (finishTouch(e)) return;
+  if (dragView?.id===e.pointerId) { movePan(e); endPan(); return; }
   if (e.pointerId!==stroke?.pointer) return;
   move(e);
   const finished = stroke;
@@ -2239,13 +2474,20 @@ canvas.onpointerup = e => {
   } else if (tool==='move') geometryChanged();
 };
 canvas.onlostpointercapture = canvas.onpointercancel = e => {
+  if (finishTouch(e)) return;
+  if (e.pointerId===dragView?.id) endPan();
   if (e.pointerId===stroke?.pointer) cancelDrawing();
 };
 canvas.onkeydown = e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const multiplier={'+':2,'=':2,'-':0.5,'0':1/view.zoom}[e.key];
+  if (multiplier) { e.preventDefault(); zoomAt(view.zoom*multiplier); return; }
   const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
   if (!step || stroke) return;
   e.preventDefault();
-  locate(...probe.map((v,i) => clamp(meshCoord(v+snapRadius*step[i]),i?Y1:X1,i?Y0:X0)));
+  const point=probe.map((v,i)=>clamp(meshCoord(v+snapDistance()*step[i]),i?Y1:X1,i?Y0:X0));
+  reveal(...point);
+  locate(...point);
 };
 // Extract contrast boundaries on a bounded analysis raster. Decoding, edge
 // detection and simplification run offline. No material is inferred from grey.
@@ -2406,6 +2648,7 @@ function photoStatus(message,warn=false) {
 }
 function clearPhoto() {
   photoRequest++;
+  photo?.bitmap.close();
   photo=null; candidates=[];
   $('photoFile').value='';
   $('photoName').textContent='';
@@ -2440,20 +2683,28 @@ function showCandidates() {
   c.clearRect(0,0,c.canvas.width,c.canvas.height);
   c.beginPath();
   for (const {x,y,x2,y2} of candidates) {
-    c.moveTo(2*col(x),2*row(y)); c.lineTo(2*col(x2),2*row(y2));
+    c.moveTo(2*viewCol(x),2*viewRow(y)); c.lineTo(2*viewCol(x2),2*viewRow(y2));
   }
   c.strokeStyle='#182b37'; c.lineWidth=6; c.stroke();
   c.strokeStyle='#42ffe2'; c.lineWidth=3.5; c.stroke();
 }
+function drawPhoto() {
+  const {bitmap,left,top,w,h}=photo;
+  const c=$('photoLayer').getContext('2d');
+  c.clearRect(0,0,c.canvas.width,c.canvas.height);
+  const rect=[2*viewCol(left),2*viewRow(top),2*scale*view.zoom*w,2*scaleY*view.zoom*h];
+  c.fillStyle='white';
+  c.fillRect(...rect);
+  c.drawImage(bitmap,...rect);
+}
 function tracePhoto() {
   if (!photo) return;
-  const {bitmap,data,width,height}=photo;
+  const {data,width,height}=photo;
   const stretch=$('photoStretch').checked, unit=Math.min(Lx/width,Ly/height);
   const w=stretch?Lx:width*unit, h=stretch?Ly:height*unit;
   const left=X0+(Lx-w)/2, top=Y1-(Ly-h)/2;
-  const c=$('photoLayer').getContext('2d');
-  c.clearRect(0,0,c.canvas.width,c.canvas.height);
-  c.drawImage(bitmap,2*col(left),2*row(top),2*scale*w,2*scaleY*h);
+  Object.assign(photo,{left,top,w,h});
+  drawPhoto();
   $('photoLayer').hidden=false;
   photoOpacity();
   $('sensitivityOut').value=$('sensitivity').value;
@@ -2498,8 +2749,9 @@ $('photoFile').onchange=async e=>{
     c.fillStyle='white'; c.fillRect(0,0,w,h);
     c.imageSmoothingQuality='high';
     c.drawImage(input,0,0,w,h);
-    input.close();
-    photo={bitmap,width,height,data:CrossSection.gradients(c.getImageData(0,0,w,h))};
+    // Keep the original pixels for manual tracing, and use the smaller
+    // analysis image only for the automatic detector.
+    photo={bitmap:input,width,height,data:CrossSection.gradients(c.getImageData(0,0,w,h))};
     $('photoName').textContent=file.name;
     $('photoRatio').hidden=$('photoControls').hidden=false;
     $('tracePreview').checked=true;
@@ -2548,7 +2800,8 @@ function updateTicks(selector,lo,hi,n) {
   for (let k=0;k<=n;k++) {
     const label=document.createElement('span');
     const value=meshCoord(lo+(hi-lo)*k/n);
-    label.textContent=k===0||k===n?value:+value.toPrecision(4);
+    const digits=Math.max(0,Math.min(12,Math.ceil(1-Math.log10(Math.abs(hi-lo)/n))));
+    label.textContent=view.zoom===1?(k===0||k===n?value:+value.toPrecision(4)):+value.toFixed(digits);
     ticks.append(label);
   }
   ticks.append(unit);
@@ -2568,17 +2821,16 @@ function configureCanvas(values,source) {
   canvas.style.aspectRatio=Lx+' / '+Ly;
   const plot=canvas.closest('.plot');
   plot.style.maxWidth=Ly>Lx?(740*Lx/Ly)+'px':'';
-  const nx=Math.max(1,Math.round(6*Lx/length)), ny=Math.max(1,Math.round(6*Ly/length));
-  updateTicks('.xt',X0,X1,nx); updateTicks('.yt',Y1,Y0,ny);
+  positionView(1,X0,Y1);
   const margin=selector=>Math.max(...Array.from(plot.querySelectorAll(selector),s=>s.textContent.length));
   plot.classList.toggle('longTicks',margin('.xt span')>5);
   if (values===defaultExtent) {
     plot.style.marginLeft=''; plot.style.marginRight='';
   } else {
-    plot.style.marginLeft=Math.max(27,17+margin('.yt span')*6.8)+'px';
-    plot.style.marginRight=Math.max(10,margin('.xt span')*3.5)+'px';
+    plot.style.marginLeft=Math.max(43,15+margin('.yt span')*6.8)+'px';
+    plot.style.marginRight=Math.max(18,margin('.xt span')*3.5)+'px';
   }
-  plot.querySelector('.grid').style.backgroundSize=50/nx+'% '+50/ny+'%';
+  detailMap=new Uint8Array(W*H);
   regions=new Uint8Array(W*H);
   image=ctx.createImageData(W,H);
   anchors.forEach((point,i)=>{
@@ -2617,7 +2869,19 @@ function toggleSetup(id,panel) {
   };
 }
 toggleSetup('domainToggle','domainPanel');
-$('bookFrame').onclick=()=>extentFields([0,6,-2,0]);
+$('examples').addEventListener('click',e=>{
+  if (e.target.closest('button')) $('examples').open=false;
+});
+document.addEventListener('pointerdown',e=>{
+  if (!$('examples').contains(e.target)) $('examples').open=false;
+});
+document.addEventListener('keydown',e=>{
+  if (e.key==='Escape') $('examples').open=false;
+});
+$('bookFrame').onclick=()=>{
+  if ($('domainPanel').hidden) $('domainToggle').click();
+  extentFields([0,6,-2,0]);
+};
 $('defaultFrame').onclick=()=>extentFields(defaultExtent);
 $('domainPanel').onsubmit=e=>{
   e.preventDefault();

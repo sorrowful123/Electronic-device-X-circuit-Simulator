@@ -39,6 +39,10 @@ class RegionDomainTests(unittest.TestCase):
     def click(self, name):
         self.page.get_by_role("button", name=name, exact=True).click()
 
+    def example(self, name):
+        self.click("範例")
+        self.click(name)
+
     def sample(self, x, y):
         return self.page.evaluate("([x,y]) => sample(x,y)", [x, y])
 
@@ -129,7 +133,7 @@ class RegionDomainTests(unittest.TestCase):
         for action, end in [("escape", (9, 5)), ("overlap", (7, 4)),
                             ("tap", (9, 4))]:
             with self.subTest(action=action):
-                self.click("重設範例")
+                self.example("重設範例")
                 self.start_move()
                 mouse = self.page.mouse
                 mouse.move(*self.position(9, 4))  # B and A have the same colour.
@@ -223,6 +227,7 @@ class RegionDomainTests(unittest.TestCase):
         self.assertEqual(self.sample(4, 5), 1)
         self.assertEqual(self.pixel(4, 5), peak)
         self.assertAlmostEqual(self.sample(4, 4), math.exp(-1/8))
+        self.page.locator("summary", has_text="固定取樣點").click()
         self.assertEqual(self.page.locator("#points tr").first.locator("td").last.inner_text(),
                          "0.882497")
         self.assertEqual(self.page.locator("#cy").input_value(), "5")
@@ -236,7 +241,7 @@ class RegionDomainTests(unittest.TestCase):
         self.assertAlmostEqual(self.sample(4, 4), 0.6 * math.exp(-0.3**2/2))
         self.click("重做")
         self.assertEqual(self.sample(4, 5.3), 0.6)
-        self.click("重設範例")
+        self.example("重設範例")
         self.assertEqual(self.sample(4, 4), 1)
         self.assertEqual(self.page.get_by_role("button", name="固定位置")
                          .get_attribute("aria-pressed"), "true")
@@ -627,7 +632,7 @@ class RegionDomainTests(unittest.TestCase):
     def test_mesh_ui_demo_focus_export_and_undo(self):
         self.mesh_panel()
         self.assertIn("曲", self.page.locator("#meshStatus").inner_text())
-        self.click("載入 5 nm 範例")
+        self.example("載入 5 nm 範例")
         metrics = self.page.locator("#bandMetrics")
         self.assertIn("5 nm", metrics.inner_text())
         self.assertIn("5 格", metrics.inner_text())
@@ -719,7 +724,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_mesh_detail_samples_true_cell_centres_in_both_orientations(self):
         self.mesh_panel()
-        self.click("載入 5 nm 範例")
+        self.example("載入 5 nm 範例")
         self.click("區域 C")
         detail = self.page.locator("#meshDetail")
         detail.tap(position={"x": 9, "y": 45})
@@ -1124,7 +1129,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_section_gss_range_points_mesh_and_history(self):
         self.open_frame()
-        self.click("圖 12.21")
+        self.example("圖 12.21")
         self.click("建立空白畫布")
         rect = self.canvas.bounding_box()
         self.assertAlmostEqual(rect["width"]/rect["height"], 3, delta=0.002)
@@ -1380,6 +1385,235 @@ class RegionDomainTests(unittest.TestCase):
             self.assertAlmostEqual(sum(self.areas(mesh)), 18)
             self.assertAlmostEqual(self.areas(mesh)[1], 6)
 
+    def zoom(self, steps=1):
+        self.assertEqual(self.page.locator("#zoomIn").count(), 1, "缺少畫布縮放")
+        for _ in range(steps):
+            self.click("放大畫布")
+
+    def test_zoom_examples_collapsed_and_fit_independent_of_history(self):
+        self.assertTrue(self.page.locator("#meshDemo").is_hidden())
+        self.assertTrue(self.page.locator("#reset").is_hidden())
+        self.assertTrue(self.page.locator("#points").is_hidden())
+        self.zoom()
+        self.assertEqual(self.page.locator("#zoomLevel").inner_text(), "200%")
+        self.assertTrue(self.page.locator("#undo").is_disabled())
+        self.click("清空畫布")
+        self.click("復原")
+        self.assertEqual(self.page.locator("#zoomLevel").inner_text(), "200%")
+        self.click("顯示全圖")
+        self.assertTrue(self.page.locator("#zoomOut").is_disabled())
+        self.assertTrue(self.page.locator("#redo").is_enabled())
+        self.click("重做")
+        self.assertIsNone(self.sample(4,4))
+        self.click("範例")
+        self.click("載入 5 nm 範例")
+        self.assertTrue(self.page.locator("#meshDetail").is_visible())
+        self.assertTrue(self.page.locator("#meshDemo").is_hidden())
+
+    def test_zoom_wheel_anchors_pointer_and_space_pan_does_not_paint(self):
+        self.click("清空畫布")
+        self.canvas.scroll_into_view_if_needed()
+        # Use a real wheel over an off-centre point.
+        anchor = self.position(3, 6)
+        self.page.mouse.move(*anchor)
+        self.page.mouse.wheel(0, -100)
+        self.page.wait_for_function("document.querySelector('#zoomLevel')?.innerText==='200%'")
+        self.page.mouse.click(*anchor)
+        x, y = self.page.evaluate("probe")
+        self.assertAlmostEqual(x, 3, delta=0.025)
+        self.assertAlmostEqual(y, 6, delta=0.025)
+        self.click("畫筆")
+        history = self.page.evaluate("past.length")
+        self.page.keyboard.down("Space")
+        self.drag((6, 4), (3, 6))
+        self.page.keyboard.up("Space")
+        self.assertEqual(self.page.evaluate("past.length"), history)
+        self.assertTrue(self.page.locator("#clear").is_disabled())
+        self.click("取樣")
+        self.page.mouse.click(*self.position(6,4))
+        x, y = self.page.evaluate("probe")
+        self.assertAlmostEqual(x, 6, delta=0.03)
+        self.assertAlmostEqual(y, 4, delta=0.03)
+
+    def test_zoom_cad_subpixel_layer_is_visible_fillable_and_editable(self):
+        self.click("清空畫布")
+        self.zoom(6)
+        # x 5.953125…6.046875 and y 4.003…4.008 μm.
+        self.draw_points("矩形", (3,4.192), (9,4.512))
+        self.draw_points("油漆桶", (6,4.32))
+        self.assertIsNotNone(self.sample(6,4.005))
+        self.assertIsNone(self.sample(6,4.002))
+        self.assertIsNone(self.sample(6,4.009))
+        self.page.locator("#layer").uncheck()
+        self.assertEqual(self.pixel(6,4.32), [181,219,246,255])
+        self.assign_edge((6,4.512), "potential", 1.2)
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertAlmostEqual(data["boundaries"][0]["points"][0][1], 4.008, delta=0.00011)
+        self.assertAlmostEqual(self.areas(data)[1], 0.09375*0.005, delta=0.000015)
+        self.click("顯示全圖")
+        self.assertEqual(self.download_mesh(), data)
+        self.zoom(6)
+        self.draw_points("擦除 CAD", (6,4.192))
+        self.assertIsNone(self.sample(6,4.005))
+        self.assertEqual(self.download_mesh()["boundaries"], data["boundaries"])
+
+    def test_zoom_pan_boundaries_custom_extent_and_new_canvas(self):
+        self.new_frame(0,6,-2,0)
+        self.zoom()
+        self.click("平移視野")
+        self.drag((1,1),(11,7))
+        self.click("取樣")
+        self.page.mouse.click(*self.position(6,4))
+        self.assertEqual(self.page.evaluate("probe"), [1.5,-1.5])
+        self.assertEqual(self.page.locator(".xt span").first.inner_text(), "0")
+        self.assertEqual(self.page.locator(".yt span").first.inner_text(), "-1")
+        self.new_frame(0,6,-2,0)
+        self.assertEqual(self.page.locator("#zoomLevel").inner_text(), "100%")
+
+    def test_zoom_during_line_keeps_start_and_clips_off_view_probe(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (1,1))
+        self.zoom()
+        self.page.mouse.click(*self.position(6,4))
+        self.assertEqual(self.page.evaluate("scene[0] && [scene[0].x,scene[0].y,scene[0].x2,scene[0].y2]"),
+                         [1,1,6,4])
+        self.click("顯示全圖")
+        self.draw_points("取樣", (1,1))
+        self.zoom()
+        self.assertTrue(self.page.locator("#probe").is_hidden())
+        self.click("縮小畫布")
+        self.assertTrue(self.page.locator("#probe").is_visible())
+
+    def test_zoom_pinch_during_cad_does_not_commit_the_next_endpoint(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (2, 2))
+        # Chromium touch protocol produces actual concurrent pointers.
+        session = self.page.context.new_cdp_session(self.page)
+        def fingers(event, xs):
+            coords = [self.position(x,4) for x in xs]
+            session.send("Input.dispatchTouchEvent", {"type":event, "touchPoints":[
+                {"id":i+1,"x":x,"y":y} for i,(x,y) in enumerate(coords)]})
+        fingers("touchStart", [5,7])
+        fingers("touchMove", [4,8])
+        fingers("touchEnd", [])
+        self.assertTrue(self.page.locator("#clear").is_disabled())
+        self.assertAlmostEqual(self.page.evaluate("view.zoom"), 2, delta=0.04)
+        self.page.touchscreen.tap(*self.position(6,4))
+        self.assertEqual(self.page.evaluate("scene.length"), 1)
+        self.assertAlmostEqual(self.page.evaluate("scene[0].x2"), 6, delta=0.02)
+        self.assertEqual(self.page.evaluate("scene[0].x"), 2)
+
+    def test_zoom_space_after_click_does_not_repeat_last_command(self):
+        self.zoom()
+        self.page.keyboard.down("Space")
+        self.drag((6,4),(3,4))
+        self.page.keyboard.up("Space")
+        self.assertEqual(self.page.evaluate("view.zoom"), 2)
+        self.assertTrue(self.page.locator("#undo").is_disabled())
+
+    def test_zoom_photo_preview_tracks_cad_and_edited_mesh_in_pan(self):
+        self.click("清空畫布")
+        self.upload_section("c.fillStyle='#333'; c.fillRect(120,60,120,120);")
+        self.zoom()
+        self.assertTrue(self.page.locator("#traceLayer").is_visible())
+        def column(layer, x, channel):
+            return self.page.locator("#"+layer).evaluate("""(canvas, [x,k])=>
+                canvas.getContext('2d').getImageData(
+                    Math.round(x*canvas.width/12),canvas.height/2,1,1).data[k]""", [x, channel])
+        self.assertGreater(column("photoLayer", 1, 0), 200)
+        self.assertLess(column("photoLayer", 3, 0), 80)
+        # The extracted side is about half an image pixel inside the source.
+        left = self.page.evaluate("Math.min(...candidates.map(f=>f.x))")
+        at = (left-3)*2  # 2x view spans x = 3 to 9
+        self.assertGreater(column("traceLayer", at, 3), 0)
+        self.click("轉成 CAD")
+        self.assertGreater(column("cadLines", at, 3), 0)
+        self.click("平移視野")
+        self.drag((4,4), (6,4))
+        self.assertGreater(column("photoLayer", 3, 0), 200)
+        self.assertLess(column("photoLayer", 5, 0), 80)
+        self.assertGreater(column("cadLines", at+2, 3), 0)
+        self.draw_points("油漆桶", (5,4))
+        self.assertIsNotNone(self.sample(5,4))
+        self.assertIsNone(self.sample(3,4))
+        self.mesh_panel()
+        self.assertGreater(column("meshGrid", at+2, 3), 0)
+
+    def test_zoom_ink_commit_size_is_independent_of_view(self):
+        self.click("清空畫布")
+        self.zoom(2)
+        self.stroke_tool("直線")
+        self.drag((2,4), (10,4))
+        self.assertIsNotNone(self.sample(5.1,4))
+        self.assertIsNone(self.sample(4.8,4))
+        self.assertIsNone(self.sample(6,4.1))
+        self.click("顯示全圖")
+        self.assertIsNotNone(self.sample(5.1,4))
+        self.assertIsNone(self.sample(4.8,4))
+
+    def test_zoom_mobile_controls_stay_on_one_line(self):
+        self.page.set_viewport_size({"width":320,"height":740})
+        self.zoom(7)
+        self.assertLess(self.page.locator("#viewBar").bounding_box()["height"], 43)
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+
+    def test_zoom_move_live_preview_keeps_thin_cad_fill(self):
+        self.click("清空畫布")
+        self.zoom(6)
+        self.draw_points("矩形", (3,4.192), (9,4.512))
+        self.draw_points("油漆桶", (6,4.32))
+        self.page.locator("#layer").uncheck()
+        self.start_move()
+        self.page.mouse.move(*self.position(6,4.32))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.position(6,5.32))
+        self.assertEqual(self.pixel(6,5.32), [181,219,246,255])
+        self.page.mouse.up()
+        self.assertIsNotNone(self.sample(6,4.020625))
+        self.click("復原")
+        self.assertIsNotNone(self.sample(6,4.005))
+
+    def test_zoom_tiny_frame_does_not_round_a_rectangle_to_zero(self):
+        self.new_frame(0, 0.001, -0.001, 0)
+        self.zoom(8)
+        self.draw_points("矩形", (5.4,4), (6.6,4.6))
+        self.assertEqual(self.page.evaluate("paths.length"), 8)
+        self.assertAlmostEqual(self.page.evaluate("scene[0].w"), 0.001/256/10, delta=2e-9)
+        self.draw_points("油漆桶", (6,4.3))
+        self.assertIsNotNone(self.sample(0.0005,-0.00049985))
+
+    def test_zoom_original_photo_keeps_detail_beyond_detection_resolution(self):
+        self.upload_section("""
+            canvas.width=1800; canvas.height=1200;
+            c.fillStyle='white'; c.fillRect(0,0,1800,1200);
+            c.fillStyle='black'; c.fillRect(900,0,1,1200);
+        """)
+        self.zoom(5)
+        # A single source pixel projects to 25.6 pixels on the 1440 px overlay.
+        value = self.page.locator("#photoLayer").evaluate("""canvas=>
+            canvas.getContext('2d').getImageData(733,480,1,1).data[0]""")
+        self.assertLess(value, 40)
+        self.assertEqual(self.page.evaluate("photo.data.w"), 900)
+
+    def test_zoom_keyboard_and_middle_button_preserve_redo(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (1,1), (3,3))
+        self.canvas.press("=")
+        self.click("復原")
+        self.page.keyboard.down("Space")
+        self.drag((5,4), (6,4))
+        self.page.keyboard.up("Space")
+        self.assertEqual(self.page.evaluate("[scene.length, future.length]"), [0,1])
+        self.page.mouse.move(*self.position(5,4))
+        self.page.mouse.down(button="middle")
+        self.page.mouse.move(*self.position(4,4))
+        self.page.mouse.up(button="middle")
+        self.assertAlmostEqual(self.page.evaluate("view.left"), 3, delta=0.02)
+        self.canvas.press("0")
+        self.click("重做")
+        self.assertEqual(self.page.evaluate("[view.zoom,scene.length]"), [1,1])
+
     def test_line_previews_then_commits_one_undoable_stroke(self):
         self.stroke_tool("直線")
         mouse = self.page.mouse
@@ -1512,7 +1746,7 @@ class RegionDomainTests(unittest.TestCase):
         self.assertEqual(oxide, self.pixel(4, 4))
         self.click("重做")
         self.assertEqual(oxide, self.pixel(9, 4))
-        self.click("重設範例")
+        self.example("重設範例")
         self.page.locator("#layer").uncheck()
         self.assertEqual(original, self.pixel(4, 4))
 
@@ -1704,7 +1938,7 @@ class RegionDomainTests(unittest.TestCase):
         self.page.locator("#sigma").fill("0")
         self.page.locator("#sigma").blur()
         self.assertTrue(math.isfinite(self.sample(4, 4)))
-        self.click("重設範例")
+        self.example("重設範例")
         self.assertEqual(self.sample(4, 4), 1)
         self.assertIsNone(self.sample(9, 4))
 
@@ -1744,6 +1978,7 @@ class RegionDomainTests(unittest.TestCase):
         self.assertEqual(value.inner_text(), "0.882497")
         self.canvas.press("ArrowLeft")
         self.assertEqual(value.inner_text(), "未作用")
+        self.page.locator("summary", has_text="固定取樣點").click()
         self.click("(5, 4)")
         self.assertEqual(value.inner_text(), "0.882497")
 
