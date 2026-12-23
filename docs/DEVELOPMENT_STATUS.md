@@ -17,6 +17,16 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 圖形尺寸與貼邊操作
+
+2026-12-23　從 `work@35a793f` 接手。[二維原型](../prototypes/Device-Lab-regions.html)在 `cffc450` 支援碰牆滑動、靠邊吸附與油漆桶貼邊填色。`7683afb` 新增五種圖形的數值建立與修改，封閉圖形可選實心。見[截面示例](figures/precision-geometry.png)、[操作設定](decisions/technical/TDR-0005-gui.md#圖形參數與畫布邊緣)與[求解域說明](decisions/scientific/SDR-0005-rectangular-poisson.md#畫布與求解域)。
+
+以 `python3 -B -m unittest -v tests.region_domain_browser` 跑 Chromium。加上 `-k test_wall_` 可單跑貼邊的 5 項，`-k precise_` 驗證尺寸與薄層共 5 項。間距約 16.7 nm 的預覽對 5 nm 薄層會提示可能失真，沒有取樣點則拒絕套用。
+
+獨立審查發現的 5 個問題先以 `-k reedit_` 重現，再於 `0077bc5` 修正並重跑通過。涵蓋貼牆後改位置被裁短、貼邊座標超界、分隔線移動造成填色換邊、輪廓加粗蓋住填色起點，以及縮小圖形後缺少同區重疊筆跡。
+
+二維 46 項全數通過。重跑[一維驗證四條指令](#一維函數編輯器原型)，正式版 103 項與 v4 的 5 項均通過，共 154 項，無失敗、錯誤或跳過。正式 GUI 檢查通過，Poisson 正弦範例的解析、DenseAD、SparseAD 收斂階皆為 2.002087。另在圖形參數展開時檢查 10 種工具 × 13 種視窗寬度（320 至 1360 px），均無水平溢出。瀏覽器測試直接載入原型 HTML，觸控以 Chromium 模擬，尚未驗實體手機。
+
 ## 二維材料平移
 
 2026-12-23　從 `work@0d561b7` 接手，依[設計](superpowers/specs/2026-12-23-region-motion-design.md)與[計畫](superpowers/plans/2026-12-23-region-motion.md)擴充[二維原型](../prototypes/Device-Lab-regions.html)。`5cb1ba2` 支援拖曳整區、即時預覽、越界與重疊保護。`fb4d09e` 加入「固定位置」與「跟隨區域」。[對照圖](figures/region-motion.png)取自兩次實際操作，見[座標與取值約定](decisions/scientific/SDR-0008-function-domains.md#整區平移的取樣基準)。
