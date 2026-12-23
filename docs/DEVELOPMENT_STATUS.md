@@ -17,6 +17,22 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 二維繪圖與靜電算例的收尾驗證
+
+2026-12-23　在 `work@da9525c` 核對從 `69ff7e5` 接續的繪圖、網格匯出、平板與鏡像法算例。收尾僅整理文件。正式 GUI、M2 與 M3 進度不變。[窄間隙](decisions/technical/TDR-0003-mesh.md#窄間隙備忘)維持暫緩。
+
+| 在倉庫根目錄執行 | 本次結果 |
+| --- | --- |
+| `python3 -B -W error -m unittest discover` | 123 項通過 |
+| `python3 -B -m unittest tests.region_domain_browser` | 117 項中首次 109 項通過。7 項載入頁面、1 項點選「邊界條件」超過 3 秒。單獨重跑這 8 項全數通過 |
+| `python3 -B -m unittest tests.function_editor_browser` | 5 項通過 |
+| `python3 -B -W error -m unittest -v tests.image_lab_browser` | 10 項中首次 9 項通過。橘點位置測試等候頁面就緒超過 15 秒。單獨重跑整套 10 項全數通過 |
+| `python3 -B -m tests.gui_browser` | 正式一維 Poisson 操作流程通過 |
+
+四套 unittest 共 255 項。首次執行時兩套二維瀏覽器測試有重疊，合計 9 項逾時。分開複驗後，255 項均有通過紀錄，無未解決的失敗、錯誤或跳過。未修改逾時設定。正式 GUI 操作另計。瀏覽器僅驗 Chromium，未測實體手機。
+
+數值複核沿用[雙層平板](#雙層平板的二維驗證)和[圓周比較](#固定網格的圓周比較)的參數。`python3 -B -W error -m examples.parallel_plate` 在 +20 μC/m² 得介面電位 0.856037 V，最大電位誤差 4.88 × 10⁻¹⁵ V。`python3 -B -W error -m examples.image_plane --circle` 的四對結果與下表相符。`python3 -B -W error -m examples.poisson_1d` 的三路正弦解末次收斂階均為 2.002087。
+
 ## 固定網格的圓周比較
 
 2026-12-23　從 `work@4855665` 接手。`664bd6a` 在 [Python 算例](../examples/image_plane.py)和[單檔實驗室](../prototypes/Device-Lab-image-lab.html)加入[圓周交點對照](decisions/scientific/SDR-0005-rectangular-poisson.md#圓周交點對照)。同一對解共用所有頂點、自由度和外框，僅修正跨圓周格邊的電極距離。[二維加密的三種依據](decisions/technical/TDR-0003-mesh.md#二維加密的三種依據)列為研究方向。正式網格、CAD、四元樹與 GPU 均未變動。
