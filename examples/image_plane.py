@@ -166,6 +166,12 @@ def table(rows):
 
 
 def report(rows):
+    """Render both prescribed sweeps, including the paired controls at every L."""
+    expected = [(4., 1/n, False) for n in RESOLUTIONS]
+    expected.extend((r*R, 1/RESOLUTIONS[-1], True) for r in RADII)
+    actual = [(r["length"], r["step"], "ground_wire" in r) for r in rows]
+    if actual != expected or any(("ground_wire" in r) != ("ground_line" in r) for r in rows):
+        raise ValueError("報告需要依序提供完整的網格與畫布試算")
     data = dict(rows=rows, cap=C_INF, field=E_INF, radius=R, height=H, source=A,
                 voltage=VOLTAGE, core=CORE, probe=PROBE)
     template = Path(__file__).with_suffix(".html.in").read_text(encoding="utf-8")

@@ -34,6 +34,8 @@ def check(path):
             assert "198.922" in read("#value")
             assert "+2.895" in read("#shift")
             assert "0.724" in read("#bias")
+            assert "-2.1706%" in read("#insight")
+            assert "197.492" in read("#ref")
             # Rightmost point of the dashed circle in the 6 × 3 μm window.
             outline = page.locator("canvas").evaluate("""el => {
                 const ctx = el.getContext('2d'), scale = el.height/3;

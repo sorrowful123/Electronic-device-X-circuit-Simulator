@@ -205,12 +205,19 @@ function render(){
   plot(points);
   $('explain').textContent=moving?'上圖以外框接地為準。同網格套用解析邊界時為 '+fmt(read(base))+' '+unit+'。外框影響以兩次計算之差除以無界解析值。'
     :'畫布固定為 8 × 4 μm。上、左、右取解析電位，底部接地。';
-  $('insight').textContent=moving ?
-    (cap?'注意 10R 的兩種偏差部分抵消。到 20R 時，外框造成的電容變化才低於解析值的 1%。'
-      :wire?'間隙兩端的電位固定，外框對這個位置的電場影響很小。切到每米電容，能看到遠處邊界的影響。'
-      :'線電荷的電量固定。放大畫布時，外框對間隙電場的影響逐漸減小。')
-    :wire?'圓周採階梯近似。網格加密後電容逐漸接近解析值，單點電場誤差仍可能回升。'
+  if(moving && cap){
+    const ten=points.find(p=>p.row.length===10*radius);
+    const first=points.find(p=>Math.abs(p.shift)<1);
+    $('insight').textContent='10R 時，解析邊界偏差 '+pct(ten.bias-ten.shift)+' 加上外框影響 '
+      +pct(ten.shift)+'，總偏差為 '+pct(ten.bias)+'。'
+      +(first?'本次測試到 '+label(first.row)+' 才觀察到外框影響低於 1%。':'');
+  }else if(moving){
+    $('insight').textContent=wire?'間隙兩端的電位固定，外框對這個位置的電場影響很小。切到每米電容，能看到遠處邊界的影響。'
+      :'線電荷的電量固定。放大畫布時，外框對間隙電場的影響逐漸減小。';
+  }else{
+    $('insight').textContent=wire?'圓周採階梯近似。網格加密後電容逐漸接近解析值，單點電場誤差仍可能回升。'
       :'電位在源點發散。只比較圓周及圓外，間距減半時最大電位誤差約降至四分之一。';
+  }
   $('mesh').textContent='畫布 '+row.length*2+' × '+row.length+' μm　'+row.nx+' × '+row.ny+' 格';
   const headers=[moving?'L':'間距',moving?'接地解':'數值解',...(moving?['解析邊界解']:[]),'總偏差',...(moving?['外框影響']:[]),moving?'接地最大電位誤差':'最大電位誤差'];
   headers[1]+=' ('+unit+')';

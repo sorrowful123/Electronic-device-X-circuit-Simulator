@@ -1,6 +1,5 @@
 """Mirror-charge checks at fixed physical coordinates, lengths in μm."""
 
-import json
 import math
 from pathlib import Path
 import subprocess
@@ -110,7 +109,7 @@ class ImagePlaneTests(unittest.TestCase):
         self.assertAlmostEqual(row["ground_line"]["error"],
                                np.max(abs(u[outside]-ref/(2*math.log(3)))), delta=5e-5)
 
-    def test_report_and_console_distinguish_frame_shift_from_total_error(self):
+    def test_console_distinguishes_frame_shift_from_total_error(self):
         rows = [bench.summarize(bench.compare(8)), bench.summarize(bench.compare(8, radii=5))]
         table = bench.table(rows)
         wire = rows[1]["ground_wire"]["charge"]
@@ -118,11 +117,11 @@ class ImagePlaneTests(unittest.TestCase):
         shift = (wire-rows[1]["wire"]["charge"])/bench.C_INF*100
         self.assertIn(f"{relative:+.4f}%", table)
         self.assertIn(f"{shift:+.4f}%", table)
-        page = bench.report(rows)
-        payload, _ = json.JSONDecoder().raw_decode(page.split("const data=")[1])
-        self.assertEqual(payload["rows"], rows)
-        self.assertAlmostEqual(payload["cap"]*1e12, 197.492, delta=0.001)
-        self.assertAlmostEqual(payload["field"], -1.94184368)
+
+    def test_report_rejects_incomplete_sweeps_before_rendering(self):
+        rows = [bench.summarize(bench.compare(8)), bench.summarize(bench.compare(8, radii=5))]
+        with self.assertRaises(ValueError):
+            bench.report(rows)
 
     def test_cli_rejects_non_html_without_overwriting(self):
         with tempfile.TemporaryDirectory() as directory:
