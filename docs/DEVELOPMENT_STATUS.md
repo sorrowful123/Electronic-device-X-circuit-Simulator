@@ -13,13 +13,17 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)可獨立試用 | 函數源項接入 M2、二維材料繪製、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維區域引用](#手繪區域作為函數定義域)可分別試用 | 函數源項接入 M2、二維任意公式及解析邊界、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## 手繪區域作為函數定義域
 
-2026-12-23　`work@69ff7e5` 上確認[使用方式](decisions/technical/TDR-0005-gui.md#函數編輯與二維材料)。手繪工具設定材料及邊界，函數編輯器可引用指定區域。已按公式核對[兩塊同色矽的高斯取樣](decisions/scientific/SDR-0008-function-domains.md#手繪區域與公式條件)。這是[二維範例](superpowers/specs/2026-12-23-region-domain-design.md)的預期值，尚未驗收二維畫布或求解功能。
+2026-12-23　依[設計](superpowers/specs/2026-12-23-region-domain-design.md)與[計畫](superpowers/plans/2026-12-23-region-domain.md)完成[獨立範例](../prototypes/Device-Lab-regions.html)及[測試](../tests/region_domain_browser.py)，基準 `ecab1ef`。區域編號和顏色分開，畫布用 721 × 481 個取樣點表示 12 × 8 μm，指標座標取至 0.01 μm。手繪與擦除會更新所選作用範圍。筆刷直徑為 1 μm，可復原最近 24 筆繪製。重整即重設。
+
+用 `python3 -B -m unittest -v tests.region_domain_browser` 跑 Chromium，先確認缺頁時原 6 項失敗。另重現並修正窄面板公式溢出、點選 x = 5 μm 時浮點誤差排除閉端點的問題。最後 8 項全數通過，含[同色區分與高斯值](decisions/scientific/SDR-0008-function-domains.md#手繪區域與公式條件)、孔洞、復原、重做、零值、條件交集、連續畫筆、參數與 390 px 觸控模擬。直接載入 HTML 內容，沒有外部請求。另重跑下節四條指令，結果不變。
+
+預覽採無因次相對強度，只提供可調高斯與 x 下限，尚無任意二維公式、物理積分或二維求解。未驗實體手機。雲端 Chromium 的 `file://` 受到管理政策限制。
 
 ## 一維函數編輯器原型
 

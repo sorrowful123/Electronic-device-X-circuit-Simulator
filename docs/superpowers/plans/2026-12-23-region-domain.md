@@ -30,7 +30,7 @@
 
 **Interfaces**　以左下角為原點，畫布 12 × 8 μm。預設 A、B 中心分別為 (4,4)、(9,4)，半徑 2 μm。`sample(x, y)` 回傳相對強度或 `null`。高斯預設中心 (4,4)、標準差 2 μm、振幅 1。
 
-- [ ] 先寫瀏覽器測試，選 A 時驗證下列讀值，再用指標在中心挖孔、復原，並在 390 px 寬度重跑。以畫面像素和讀值分別核對。
+- [x] 先寫瀏覽器測試，選 A 時驗證下列讀值，再用指標在中心挖孔、復原，並在 390 px 寬度重跑。以畫面像素和讀值分別核對。
 
   ```python
   self.assertEqual(values(), [1, None, None])  # (4,4), (9,4), (0,0)
@@ -41,7 +41,7 @@
   self.assertAlmostEqual(sample(9, 4), math.exp(-25/8))
   ```
 
-- [ ] 執行 `python3 -B -m unittest -v tests.region_domain_browser`，確認因示範頁尚缺而失敗。
-- [ ] 建立離線頁。提供畫筆、橡皮擦、復原、區域選擇、可調高斯與可選的 x 下限。先檢查區域及公式條件，再於固定座標求值。切換至不限材料時只解除區域限制。
-- [ ] 重跑上述瀏覽器測試與 `python3 -B -m unittest -v tests.function_editor_browser`。確認兩組皆通過且不發出網路請求。
-- [ ] 核對文件及 `git diff --check`，依 [AGENTS.md](../../../AGENTS.md) 在交付時按路徑提交。
+- [x] 執行 `python3 -B -m unittest -v tests.region_domain_browser`，確認因示範頁尚缺而失敗。
+- [x] 建立離線頁。提供畫筆、橡皮擦、復原、區域選擇、可調高斯與可選的 x 下限。先檢查區域及公式條件，再於固定座標求值。切換至不限材料時只解除區域限制。
+- [x] 重跑上述瀏覽器測試與 `python3 -B -m unittest -v tests.function_editor_browser`。確認兩組皆通過且不發出網路請求。
+- [x] 核對文件及 `git diff --check`，依 [AGENTS.md](../../../AGENTS.md) 在交付時按路徑提交。
