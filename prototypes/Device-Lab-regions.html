@@ -514,7 +514,7 @@ const Cad=(()=>{
       const addEdge=(name,points,curved=false)=>{
         if (f.removed?.includes(name)) return;
         if (points.length===2 && distance(...points)<eps) return;
-        out.push({key:i+'/'+name,i,name,points,curved});
+        out.push({key:i+'/'+name,i,name,points,curved,closed:closedShape(kind) && !f.removed});
       };
       const line=(name,x,y,u,v)=>addEdge(name,[xy(x,y),xy(u,v)]);
       function arc(name,a,b,quarter,n=1) {
@@ -635,7 +635,7 @@ const Cad=(()=>{
     }
     function half(from,to,edge,sign) {
       const angle=Math.atan2(to.p[1]-from.p[1],to.p[0]-from.p[0]);
-      const e={from,to,angle,frame:edge.i===-1,owner:edge.i,key:sign+edge.key};
+      const e={from,to,angle,frame:edge.i===-1,owner:edge.i,closed:edge.closed,key:sign+edge.key};
       from.out.push(e); halves.push(e);
       return e;
     }
@@ -652,6 +652,11 @@ const Cad=(()=>{
             existing.owner=existing.twin.owner=s.edge.i;
             existing.key='+'+s.edge.key;
             existing.twin.key='-'+s.edge.key;
+          } else if (existing.closed && s.edge.closed && existing.key.startsWith('-')) {
+            // Adjacent closed shapes run counterclockwise. Each face keeps
+            // its own forward side even when both sides share one segment.
+            existing.key='+'+s.edge.key;
+            existing.owner=s.edge.i;
           }
           continue;
         }
@@ -1242,7 +1247,7 @@ const tips = {
   trim:'點選紅色預覽的 CAD 邊，移除這條邊、它的條件及失去邊界的填色。可復原。',
   edge:'點選線段、圖形的一邊或畫布外框。紫色為指定電位，橘色為面電荷。',
   inspect:'點畫布取樣。取消「疊加源項」可查看材料原色。',
-  move:'拖曳整區，碰到外框可沿邊滑動。Esc 取消。',
+  move:'拖曳整區，碰到其他區域或外框可沿邊滑動。Esc 取消。',
   paint:'按住拖曳畫入所選區域，經過其他區域會重新著色。',
   erase:'拖曳擦除材料，孔洞會排除引用這塊材料的源項。',
   line:'拖曳決定兩端，放開畫直線。',
@@ -1574,17 +1579,102 @@ function shiftedMap(source,id,dx,dy) {
   }
   return {regions:map};
 }
-// Rectangles, rounded rectangles and circles are all rectangles dilated by
-// a disk (possibly of radius zero). Compare the distances between their cores.
-function touchesOther(figures,id) {
-  const boxes=figures.map(bounds);
-  return boxes.some(a=>a.id===id && boxes.some(b=>{
-    if (b.id===id) return false;
-    const r=a.radius+b.radius;
-    const x=Math.max(a.x0-b.x1+r,b.x0-a.x1+r,0);
-    const y=Math.max(a.y0-b.y1+r,b.y0-a.y1+r,0);
-    return Math.hypot(x,y)<=r+1e-12;
-  }));
+// In displacement space each moving/fixed pair excludes one rounded
+// rectangle. Its corner radius is the sum of the two shape radii. Boundary
+// contact is legal, so a touching pair can still slide apart on the next drag.
+function movementObstacles(solids,id) {
+  const boxes=solids.filter(Boolean).map(bounds), obstacles=[];
+  for (const a of boxes) if (a.id===id) {
+    for (const b of boxes) if (b.id!==id) {
+      obstacles.push({id:b.id,left:b.x0-a.x1,right:b.x1-a.x0,bottom:b.y0-a.y1,top:b.y1-a.y0,
+        r:a.radius+b.radius});
+    }
+  }
+  return obstacles;
+}
+let contactEps;
+function overlaps(b,x,y) {
+  if (x<=b.left+contactEps || x>=b.right-contactEps ||
+      y<=b.bottom+contactEps || y>=b.top-contactEps) return false;
+  if (!b.r) return true;
+  return Math.hypot(x-clamp(x,b.right-b.r,b.left+b.r),
+    y-clamp(y,b.top-b.r,b.bottom+b.r))<b.r-contactEps;
+}
+// Clip a segment against the open box first. When it enters through a
+// rounded corner, use the first intersection with that corner's circle.
+function hitTime(b,x,y,dx,dy) {
+  let enter=0, exit=1;
+  function clip(p,d,lo,hi) {
+    if (d<=0 && p<=lo+contactEps || d>=0 && p>=hi-contactEps) return false;
+    if (d===0) return true;
+    enter=Math.max(enter,((d>0?lo:hi)-p)/d);
+    exit=Math.min(exit,((d>0?hi:lo)-p)/d);
+    return enter<exit;
+  }
+  if (!clip(x,dx,b.left,b.right) || !clip(y,dy,b.bottom,b.top)) return 1;
+  const px=x+dx*enter, py=y+dy*enter, r=b.r;
+  const cx=clamp(px,b.right-r,b.left+r), cy=clamp(py,b.top-r,b.bottom+r);
+  if (!r || cx===px || cy===py) return enter;
+  const speed=Math.hypot(dx,dy);
+  const along=((cx-x)*dx+(cy-y)*dy)/speed;
+  const across=Math.abs((cx-x)*dy-(cy-y)*dx)/speed;
+  if (along<=0 || across>=r-contactEps) return 1;
+  return clamp((along-Math.sqrt((r-across)*(r+across)))/speed,1,enter);
+}
+function slideSolids(s,dx,dy) {
+  let x=s.dx/scale, y=s.dy/scaleY;
+  const u=dx/scale, v=dy/scaleY;
+  // Start each leg at the last reachable position, including for a pointer
+  // jump that crosses an entire thin layer between successive events.
+  function advance(a,b) {
+    if (x===a && y===b) return;
+    let t=1, wall;
+    for (const obstacle of s.obstacles) {
+      const hit=hitTime(obstacle,x,y,a-x,b-y);
+      if (hit<t) { t=hit; wall=obstacle; }
+    }
+    x=wall?x+t*(a-x):a;
+    y=wall?y+t*(b-y):b;
+    return wall;
+  }
+  const wall=advance(u,v);
+  if (!wall) { s.contact=null; return [dx,dy]; }
+  // Keep the approach side while pressing against the same arc. Rechoosing
+  // at 45 degrees would abruptly release the blocked pointer displacement.
+  const side=x<(wall.left+wall.right)/2?wall.left:wall.right;
+  const end=y<(wall.bottom+wall.top)/2?wall.bottom:wall.top;
+  if (s.contact?.wall!==wall) s.contact={wall,vertical:Math.abs(x-side)<=Math.abs(y-end)};
+  if (Math.abs(x-u)>contactEps && Math.abs(y-v)>contactEps) {
+    // Back out to the tangent, slide, then approach at the new height or width.
+    if (s.contact.vertical) {
+      advance(clamp(side,s.right/scale,-s.left/scale),y);
+      advance(x,v);
+      advance(u,y);
+    } else {
+      advance(x,clamp(end,s.up/scaleY,-s.down/scaleY));
+      advance(u,y);
+      advance(x,v);
+    }
+  }
+  return [meshCoord(x)*scale,meshCoord(y)*scaleY];
+}
+// A single pixel step can only introduce a collision at the leading
+// edge of the mask. Test those samples, without rebuilding intermediate maps.
+function slideInk(s,dx,dy) {
+  let x=s.dx,y=s.dy;
+  const source=s.before.regions;
+  const free=(edge,offset)=>edge.every(n=>{
+    const other=source[n+offset];
+    return !other || other===s.id || s.cutout?.has(other);
+  });
+  const steps=Math.max(Math.abs(dx-x),Math.abs(dy-y));
+  for (let k=1;k<=steps;k++) {
+    const stepX=Math.sign(Math.round((dx-s.dx)*k/steps)+s.dx-x);
+    const stepY=Math.sign(Math.round((dy-s.dy)*k/steps)+s.dy-y);
+    if (stepX && free(stepX>0?s.east:s.west,x+stepX-y*W)) x+=stepX;
+    if (stepY && free(stepY>0?s.north:s.south,x-(y+stepY)*W)) y+=stepY;
+  }
+  return [x,y];
 }
 function translateRegion(s,dx,dy) {
   const {id,before,solids}=s;
@@ -1593,8 +1683,7 @@ function translateRegion(s,dx,dy) {
   if (solids) {
     const entries=before.scene.map((f,i)=>solids[i]?.id===id ?
       {...f,x:meshCoord(f.x+dx/scale),y:meshCoord(f.y+dy/scaleY),origin:next[f.id]} : f);
-    const placed=entries.flatMap((f,i)=>solids[i]?[{...f,id:solids[i].id}]:[]);
-    if (touchesOther(placed,id)) return {error:'與其他區域重疊，請改選空位。'};
+    if (s.obstacles.some(b=>overlaps(b,dx/scale,dy/scale))) return {error:'移動受到其他區域阻擋。'};
     const error=validateConditions(Cad.edges(entries),conditions);
     if (error) return {error};
     const result=rebuild(entries);
@@ -1606,7 +1695,7 @@ function translateRegion(s,dx,dy) {
   return {...before, regions:moved.regions, offsets:next, assignments:before.assignments.slice()};
 }
 // An isolated closed shape and its filled interior form a rigid object.
-// Shared walls and holes require moving vertices, not translating pixels.
+// Moving part of one shared contour or a hole requires editing vertices.
 function movableFigures() {
   const solids=[];
   for (const [i,f] of scene.entries()) {
@@ -1628,7 +1717,9 @@ function dragLimits(id) {
   // Translate isolated solids directly so the same physical displacement
   // applies to every part, even if a part has no painting samples.
   const solids=movableFigures();
-  if (solids && !touchesOther(solids.filter(Boolean),id)) {
+  const obstacles=solids && movementObstacles(solids,id);
+  const cutout=new Set(obstacles?.filter(b=>overlaps(b,0,0)).map(b=>b.id));
+  if (solids && !cutout.size) {
     let left=Lx, right=Lx, up=Ly, down=Ly;
     for (const f of solids) {
       if (f?.id!==id) continue;
@@ -1636,17 +1727,24 @@ function dragLimits(id) {
       left=Math.min(left,b.x0-X0); right=Math.min(right,X1-b.x1);
       down=Math.min(down,b.y0-Y0); up=Math.min(up,Y1-b.y1);
     }
-    return {left:left*scale,right:right*scale,up:up*scaleY,down:down*scaleY,solids};
+    return {left:left*scale,right:right*scale,up:up*scaleY,down:down*scaleY,solids,obstacles};
   }
   if (scene.some(f=>f.boundary || f.kind==='face') || conditions.size) return null;
+  const east=[], west=[], north=[], south=[];
   let left=W, right=0, top=H, bottom=0;
   for (let n=0; n<regions.length; n++) {
     if (regions[n]!==id) continue;
     const i=n%W, j=Math.floor(n/W);
+    if (i===W-1 || regions[n+1]!==id) east.push(n);
+    if (!i || regions[n-1]!==id) west.push(n);
+    if (regions[n-W]!==id) north.push(n);
+    if (regions[n+W]!==id) south.push(n);
     left=Math.min(left,i); right=Math.max(right,i);
     top=Math.min(top,j); bottom=Math.max(bottom,j);
   }
-  return {left,right:W-1-right,up:top,down:H-1-bottom};
+  // A pre-existing overpaint is a cutout. Preserve the ability to lift it
+  // out of its hole and place the visible mask in a free location.
+  return {left,right:W-1-right,up:top,down:H-1-bottom,east,west,north,south,cutout};
 }
 function dragAxis(distance,negative,positive,density,pixels) {
   const limit = distance<0 ? negative : positive;
@@ -1656,14 +1754,22 @@ function dragAxis(distance,negative,positive,density,pixels) {
   return Math.sign(distance)*cells;
 }
 function previewMove(s,x,y) {
-  const dx = dragAxis(x-s.x,s.left,s.right,scale,!s.solids), dy = dragAxis(y-s.y,s.down,s.up,scaleY,!s.solids);
+  const wantX=dragAxis(x-s.x,s.left,s.right,scale,!s.solids);
+  const wantY=dragAxis(y-s.y,s.down,s.up,scaleY,!s.solids);
+  if (wantX===s.wantX && wantY===s.wantY) return;
+  s.wantX=wantX; s.wantY=wantY;
+  const [dx,dy]=s.solids ? slideSolids(s,wantX,wantY) : slideInk(s,wantX,wantY);
   if (dx===s.dx && dy===s.dy) return;
-  s.dx = dx; s.dy = dy;
   const next = (dx || dy) ? translateRegion(s,dx,dy) : s.before;
-  s.changed = !next.error && next!==s.before;
-  applySnapshot(next.error ? s.before : next);
-  tip(next.error || (s.changed ?
-    '區域 '+letters[s.id]+'　Δx '+ +(dx/scale).toFixed(4)+'　Δy '+ +(dy/scaleY).toFixed(4)+' μm' : tips.move),!!next.error);
+  // A conflicting boundary condition or invalid fill must leave the last
+  // valid preview intact, just as for a blocked drag at the canvas edge.
+  if (next.error) return tip(next.error,true);
+  s.dx=dx; s.dy=dy;
+  s.changed=next!==s.before;
+  if (s.changed) s.cutout=null;
+  applySnapshot(next);
+  tip(s.changed ?
+    '區域 '+letters[s.id]+'　Δx '+ +(dx/scale).toFixed(4)+'　Δy '+ +(dy/scaleY).toFixed(4)+' μm' : tips.move);
 }
 // Store the entire pen footprint, including places already painted the same
 // colour. They may become visible when an underlying shape is resized.
@@ -2809,6 +2915,9 @@ function updateTicks(selector,lo,hi,n) {
 function configureCanvas(values,source) {
   extent=values;
   [X0,X1,Y0,Y1]=values;
+  // Contact can round slightly inward when adding a small displacement to
+  // a large world coordinate. Treat that roundoff as tangency on re-grab.
+  contactEps=Math.max(1e-12,4*Number.EPSILON*Math.max(...values.map(Math.abs)));
   Lx=meshCoord(X1-X0); Ly=meshCoord(Y1-Y0);
   const length=Math.max(Lx,Ly);
   precision=values===defaultExtent?2:Math.min(12,Math.max(2,Math.ceil(3-Math.log10(Math.min(Lx,Ly))),

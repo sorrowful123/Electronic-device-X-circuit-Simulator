@@ -110,24 +110,24 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_move_fixed_rejections_and_escape_preserve_redo(self):
         self.start_move()
-        self.drag((4, 4), (4, 5))
+        self.drag((4, 4), (5, 4))  # Already touching B.
+        self.drag((5, 4), (5, 5))
         self.click("復原")
         original = self.canvas.evaluate("c => c.toDataURL()")
-        for end, reason in [((6, 4), "重疊"), ((4.02, 4), "")]:
-            self.drag((4, 4), end)
-            self.assertIn(reason, self.page.locator("#tip").inner_text())
+        for end in [(6, 4), (5.02, 4)]:
+            self.drag((5, 4), end)
             self.assertTrue(self.canvas.evaluate("(c, img) => c.toDataURL() === img", original))
             self.assertTrue(self.page.locator("#redo").is_enabled())
         mouse = self.page.mouse
-        mouse.move(*self.position(4, 4))
+        mouse.move(*self.position(5, 4))
         mouse.down()
-        mouse.move(*self.position(4, 3))
-        self.assertIsNotNone(self.sample(4, 1.5))
+        mouse.move(*self.position(5, 3))
+        self.assertIsNotNone(self.sample(5, 1.5))
         self.page.keyboard.press("Escape")
         mouse.up()
         self.assertTrue(self.canvas.evaluate("(c, img) => c.toDataURL() === img", original))
         self.click("重做")
-        self.assertIsNotNone(self.sample(4, 6.5))
+        self.assertIsNotNone(self.sample(5, 6.5))
 
     def test_move_fixed_aborted_drag_keeps_next_stroke_in_original_region(self):
         for action, end in [("escape", (9, 5)), ("overlap", (7, 4)),
@@ -135,6 +135,8 @@ class RegionDomainTests(unittest.TestCase):
             with self.subTest(action=action):
                 self.example("重設範例")
                 self.start_move()
+                if action == "overlap":
+                    self.drag((4, 4), (5, 4))  # No available travel for B to the left.
                 mouse = self.page.mouse
                 mouse.move(*self.position(9, 4))  # B and A have the same colour.
                 mouse.down()
@@ -147,6 +149,143 @@ class RegionDomainTests(unittest.TestCase):
                 self.assertIsNotNone(self.sample(1, 1))
                 self.click("區域 B")
                 self.assertIsNone(self.sample(1, 1))
+
+    def test_contact_live_circle_slide_reverse_and_cancel(self):
+        self.follow_region()
+        self.start_move()
+        mouse = self.page.mouse
+        mouse.move(*self.position(4, 4))
+        mouse.down()
+        mouse.move(*self.position(4.8, 4))
+        self.assertEqual(self.sample(4.8, 4), 1)
+        mouse.move(*self.position(8, 4))
+        self.assertEqual(self.sample(5, 4), 1)
+        self.assertEqual(self.page.evaluate("scene[1].x"), 9)
+        mouse.move(*self.position(8, 5))
+        cx, cy = self.page.evaluate("[parameters.cx,parameters.cy]")
+        self.assertEqual(cy, 5)
+        self.assertAlmostEqual(math.hypot(9-cx, 4-cy), 4, delta=1e-10)
+        mouse.move(*self.position(4.6, 5))
+        self.assertEqual(self.sample(4.6, 5), 1)
+        mouse.move(*self.position(8, 5))
+        self.page.keyboard.press("Escape")
+        mouse.up()
+        self.assertEqual(self.sample(4, 4), 1)
+        self.assertTrue(self.page.locator("#undo").is_disabled())
+
+    def test_contact_curved_slide_does_not_switch_sides_mid_drag(self):
+        self.click("清空畫布")
+        for letter, x in [("A", 3), ("B", 6)]:
+            self.page.locator("#target").select_option(letter)
+            self.draw_points("圓形", (x, 3), (x+1, 3))
+            self.draw_points("油漆桶", (x, 3))
+        self.start_move()
+        mouse = self.page.mouse
+        mouse.move(*self.position(3, 3))
+        mouse.down()
+        for y in [3, 4.5, 4.6, 4.7, 4.2, 3]:
+            mouse.move(*self.position(6.5, y))
+            cx, cy = self.page.evaluate("[scene[0].x,scene[0].y]")
+            self.assertAlmostEqual(cy, y)
+            self.assertLess(cx, 6)
+            self.assertAlmostEqual(math.hypot(cx-6, cy-3), 2, delta=1e-9)
+        mouse.up()
+        self.assertAlmostEqual(self.areas(self.mesh(0.1))[1], math.pi, delta=0.08)
+
+    def test_contact_at_large_world_origin_can_be_dragged_again(self):
+        self.new_frame(100000, 100012, 0, 8)
+        for letter, x in [("A", 2), ("B", 6)]:
+            self.page.locator("#target").select_option(letter)
+            self.draw_points("圓形", (x, 4), (x+1, 4))
+            self.draw_points("油漆桶", (x, 4))
+        self.start_move()
+        self.drag((2, 4), (5, 4.4))
+        contact = 100006 - math.sqrt(4-0.4**2)
+        self.assertAlmostEqual(self.page.evaluate("scene[0].x"), contact)
+        self.drag((4, 4.4), (3, 4.4))
+        self.assertAlmostEqual(self.page.evaluate("scene[0].x"), contact-1)
+
+    def test_contact_thin_wall_blocks_fast_drag_and_allows_sliding(self):
+        self.click("清空畫布")
+        self.solid("A", 1, 2, 1, 1)
+        self.solid("B", 4.003, 0, 0.005, 8)
+        self.follow_region()
+        self.start_move()
+        mouse = self.page.mouse
+        mouse.move(*self.position(1.5, 2.5))
+        mouse.down()
+        mouse.move(*self.position(9, 2.5))  # One event entirely beyond the barrier.
+        self.assertEqual(self.page.evaluate("scene[0].x"), 3.003)
+        mouse.move(*self.position(9, 4.5))
+        mouse.up()
+        self.assertEqual(self.page.evaluate("[scene[0].x,scene[0].y]"), [3.003, 4])
+        self.assertEqual(self.page.evaluate("[parameters.cx,parameters.cy]"), [6.003, 6])
+        self.assertAlmostEqual(self.areas(self.mesh())[2], 0.04)
+        self.click("復原")
+        self.assertEqual(self.page.evaluate("[scene[0].x,scene[0].y]"), [1, 2])
+        self.click("重做")
+        self.drag((3.5, 4.5), (2.5, 4.5))
+        self.assertEqual(self.page.evaluate("scene[0].x"), 2.003)
+        self.assertNotIn("error", self.mesh())
+
+    def test_contact_cad_faces_keep_fill_and_marked_edge_when_separated_again(self):
+        self.click("清空畫布")
+        for letter, x in [("A", 1), ("B", 6)]:
+            self.page.locator("#target").select_option(letter)
+            self.draw_points("矩形", (x, 2), (x+2, 5))
+            self.draw_points("油漆桶", (x+1, 3))
+        self.assign_edge((2, 5), "potential", 0.7)
+        self.start_move()
+        self.drag((2, 3), (7, 3))
+        self.assertEqual(self.page.evaluate("scene[0].x"), 4)
+        self.assertEqual(self.page.evaluate("[ownerAt(5,3),ownerAt(7,3)]"), [1, 2])
+        self.assertEqual(self.areas(self.mesh())[1:3], [6, 6])
+        self.mesh_panel()
+        self.assertEqual(self.download_mesh()["boundaries"][0]["points"], [[6, 5], [4, 5]])
+        self.drag((5, 3), (7, 4))
+        self.assertEqual(self.page.evaluate("scene[0].y"), 3)
+        self.drag((7, 3), (9, 3))
+        self.assertEqual(self.page.evaluate("[ownerAt(5,4),ownerAt(7,3),ownerAt(9,3)]"), [1, 0, 2])
+        self.assertEqual(self.areas(self.mesh())[1:3], [6, 6])
+
+    def test_contact_cutout_can_leave_hole_but_cannot_cross_another_wall(self):
+        self.click("清空畫布")
+        self.solid("A", 0, 0, 4, 4)
+        self.solid("B", 1, 1, 2, 2)
+        self.solid("C", 7, 0, 0.2, 8)
+        self.start_move()
+        mouse = self.page.mouse
+        for via in [[], [5.5]]:
+            mouse.move(*self.position(2, 2))
+            mouse.down()
+            for x in via + [9]:
+                mouse.move(*self.position(x, 2))
+            mouse.up()
+            self.assertEqual(self.page.evaluate("[ownerAt(2,2),ownerAt(6,2),ownerAt(7,2)]"), [0,2,3])
+            self.click("復原")
+
+    def test_contact_ink_stops_on_last_free_column_and_keeps_both_masks(self):
+        self.click("清空畫布")
+        self.draw_points("畫筆", (2, 3), (1, 1))
+        self.page.locator("#target").select_option("B")
+        self.stroke_tool("直線")
+        self.drag((5, 0.04), (5, 7.96))
+        self.assertEqual(self.page.evaluate("ownerAt(5,3)"), 2)
+        self.start_move()
+        self.page.evaluate("window.initial = regions.slice()")
+        self.drag((2, 3), (9, 5))
+        dx, dy = self.page.evaluate("offsets[1]")
+        self.assertGreater(dx, 0)
+        self.assertEqual(dy, 120)
+        self.assertTrue(self.page.evaluate("""([dx,dy])=>{
+            const stop=shiftedMap(initial,1,dx,dy);
+            return stop.regions.every((id,i)=>id===regions[i]) &&
+                !!shiftedMap(initial,1,dx+1,dy).error;
+        }""", [dx, dy]))
+        self.click("復原")
+        self.assertTrue(self.page.evaluate("regions.every((v,i)=>v===initial[i])"))
+        self.click("重做")
+        self.assertEqual(self.page.evaluate("offsets[1]"), [dx, dy])
 
     def test_wall_slides_and_follows_actual_translation_even_outside(self):
         self.follow_region()
@@ -265,7 +404,10 @@ class RegionDomainTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#xmin").input_value(), "4.7")
         self.assertEqual(self.page.locator("#cx").input_value(), "3.7")
         self.assertEqual(self.page.locator("#cy").input_value(), "4")
-        self.drag((3.7, 4), (6, 4))  # Rejected overlap must roll back all previews.
+        self.drag((3.7, 4), (6, 4))
+        self.assertEqual(self.page.locator("#cx").input_value(), "5")
+        self.assertEqual(self.page.locator("#xmin").input_value(), "6")
+        self.click("復原")
         self.assertEqual(self.page.locator("#cx").input_value(), "3.7")
         self.click("復原")
         self.assertAlmostEqual(self.sample(5, 4), math.exp(-1/8))
@@ -720,6 +862,8 @@ class RegionDomainTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#meshSave").is_enabled())
         self.assertNotIn("error", self.mesh())
         self.click("復原")
+        self.assertIsNotNone(self.sample(4,6.5))
+        self.click("復原")
         self.assertIsNone(self.sample(4,6.5))
 
     def test_mesh_detail_samples_true_cell_centres_in_both_orientations(self):
@@ -756,9 +900,9 @@ class RegionDomainTests(unittest.TestCase):
         self.solid("B", 11, 0, 1, 8)
         self.start_move()
         self.drag((2.5,2.5), (6.5,2.5))
-        self.assertIn("重疊", self.page.locator("#tip").inner_text())
         self.assertAlmostEqual(self.areas(self.mesh())[1], 1.04)
-        self.assertIsNotNone(self.sample(2.5, 2.5))
+        self.assertIsNone(self.sample(2.5, 2.5))
+        self.assertEqual(self.page.evaluate("scene.map(f=>f.x)"), [2.992, 10.995, 11])
 
     def test_mesh_tiny_circle_uses_physical_radius_at_the_cell_centre(self):
         self.click("清空畫布")
@@ -1069,13 +1213,22 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNotNone(self.sample(6,6))
         self.assertNotIn("error", self.mesh())
 
-    def test_cad_condition_collision_rejects_move_to_wall(self):
+    def test_cad_condition_collision_keeps_last_valid_preview(self):
         self.create_block()
         self.assign_edge((4,2), "potential", 0)
         self.assign_edge((4,0.05), "potential", 1)
         self.start_move()
-        self.drag((4,3), (4,0.2))
+        mouse = self.page.mouse
+        mouse.move(*self.position(4,3))
+        mouse.down()
+        mouse.move(*self.position(4,1.5))
+        self.assertEqual(self.page.evaluate("scene[0].y"), 0.5)
+        mouse.move(*self.position(4,0.2))
+        mouse.up()
         self.assertIn("重疊", self.page.locator("#tip").inner_text())
+        self.assertEqual(self.page.evaluate("scene[0].y"), 0.5)
+        self.assertEqual(self.page.evaluate("conditions.size"), 2)
+        self.click("復原")
         self.assertIsNotNone(self.sample(4,3))
         self.assertIsNone(self.sample(4,1))
 
