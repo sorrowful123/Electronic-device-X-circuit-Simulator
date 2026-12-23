@@ -1280,6 +1280,31 @@ class RegionDomainTests(unittest.TestCase):
             self.page.locator("#extent"+key).fill(str(value))
         self.click("建立空白畫布")
 
+    def test_plate_draw_export_and_solve_from_actual_download(self):
+        from examples.parallel_plate import DEFAULT_MESH, read_plate, solve
+
+        self.new_frame(0, 3, -1, 1)
+        self.page.locator("#amp").fill("0")
+        self.draw_points("直線", (0.03, 4), (11.97, 4))
+        for area, y in [("C", 2), ("D", 6)]:
+            self.page.locator("#target").select_option(area)
+            self.draw_points("油漆桶", (6, y))
+        self.assign_edge((6, 0.05), "potential", 0)
+        self.assign_edge((6, 7.95), "potential", 1)
+        self.assign_edge((6, 4), "surfaceCharge", 2e-5)
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertEqual(data, json.loads(DEFAULT_MESH.read_text(encoding="utf-8")))
+        plate = read_plate(data)
+        result = solve(plate)
+        self.assertLess(result.errors["potential"], 1e-12)
+        self.assertAlmostEqual(sum(result.charges), -6e-11, delta=1e-21)
+        self.page.locator("#meshStep").fill("0.2")
+        coarser = read_plate(self.download_mesh())
+        self.assertLess(coarser.normal.n_edges, plate.normal.n_edges)
+        self.assertAlmostEqual(solve(coarser).phi[coarser.interface, 0],
+                               result.phi[plate.interface, 0], delta=1e-12)
+
     def test_section_gss_range_points_mesh_and_history(self):
         self.open_frame()
         self.example("圖 12.21")
