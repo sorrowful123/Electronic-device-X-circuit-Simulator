@@ -13,9 +13,23 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維繪圖工具](#二維繪圖工具)可分別試用 | 函數源項接入 M2、二維任意公式及解析邊界、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用 | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## CAD 點選與邊界條件
+
+2026-12-23　從 `work@a34b577` 接手，`b5c67af` 在[二維原型](../prototypes/Device-Lab-regions.html)加入[點選建圖與邊界標記](decisions/technical/TDR-0005-gui.md#cad-邊界與填色)、油漆桶按面填色和[依源項加密](decisions/technical/TDR-0003-mesh.md#幾何填色與源項加密)。見[操作](../README.md#沿著邊指定條件)與[實際截面](figures/cad-boundaries.png)。尚未把電位和面電荷組裝進二維方程。
+
+執行 `python3 -B -m unittest -v tests.region_domain_browser -k test_cad_` 可重跑 [19 項 CAD 測試](../tests/region_domain_browser.py)。先確認舊版缺少點選與填色建網，再核對下列案例。
+
+- 填色矩形改成 x = 6–11、y = 4.003–4.008 μm，面積保持 0.025 μm²，與手算值差小於 10⁻⁷ μm²。直接點放大圖也能填入主畫布取樣不到的 5 nm 薄層。交叉分隔線可分出 15 和 27 μm²。圓環半徑 1、3 μm，以 0.05 μm 最大間距建網，面積與 8π μm² 相差不超過 0.12 μm²。
+- 高斯中心 x = 3.7、σ = 0.1 μm，保留 x = 3.6 μm 下限。中心右側格距 ≤ 0.025000001 μm，關閉熱圖前後匯出相同。只選 C 而引用 A 的空域不再引入多餘的格線。
+- 上邊 0 V、左邊 −0.00015 C/m² 對應正確的格線、端點與單位。獨立審查後補驗條件隨圖形平移、重疊拒絕、圓角邊的索引、圓周交點的浮點誤差及數值建線。另重現填色矩形碰牆後跳回原位，重合處保留圖形邊的身分，修正後面積仍為 12 μm²。
+
+執行 `python3 -B -m unittest -v tests.region_domain_browser` 及[一維驗證四條指令](#一維函數編輯器原型)。二維 79 項、正式版 103 項、一維 v4 的 5 項共 187 項通過，無失敗、錯誤或跳過。正式 GUI 通過，正弦例的解析偏導、DenseAD、SparseAD 收斂階皆為 2.002087。觸控只在 Chromium 模擬。
+
+額外檢查未納入套件。以 (6, 4) μm 為圓心、半徑 3 μm，取 θ = kπ/1000（k = 0…999）產生直徑端點，座標捨入至 0.01 μm 再吸附。每次均分出兩個內部面，h = 0.5 μm、m = 5 皆可建網。兩面折線面積和與 9π μm² 的最大絕對差約 0.003125 μm²，此值未計格心分類誤差。另查 320 至 1360 px 的 15 種視窗寬度，10 種工具和邊界面板均無水平溢出。
 
 ## 二維實心材料網格
 
