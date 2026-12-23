@@ -97,6 +97,10 @@ math{font:16px "Cambria Math","STIX Two Math",math,serif;font-size:min(19px,4.65
 .scope{display:grid;grid-template-columns:auto repeat(6,1fr);gap:4px;margin:9px 0 12px}
 .scope button{justify-content:center;padding:8px 3px;font-size:13px}
 .scope button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+.frame{display:flex;gap:4px;padding:3px;background:#f1f4f7;border-radius:9px}
+.frame button{justify-content:center;background:transparent;border-color:transparent;padding:5px 9px;font-size:13px}
+.frame button[aria-pressed=true]{background:white;border-color:#c1ddd9;color:var(--green);box-shadow:0 1px 3px #12354510}
+#frameHint{display:block;margin-top:6px;font-size:12px}
 input[type=number]{border:1px solid #cedce3;background:#fcfefe;border-radius:7px;text-align:center;padding:5px 4px;font:15px/1.4 Arial,sans-serif;width:68px;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button{appearance:none}
 input[type=number]:disabled{background:#f3f6f8;color:#748690}
@@ -242,7 +246,14 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       </div>
       <p id="bound"></p>
       <div class="params">
-        <div class="row"><h3>函數參數</h3><small class="push">固定元件座標</small></div>
+        <div class="row">
+          <h3>源項座標</h3>
+          <div class="frame push" role="group" aria-label="源項座標" aria-describedby="frameHint">
+            <button id="fixed" aria-pressed="true">固定位置</button>
+            <button id="follow" aria-pressed="false">跟隨區域</button>
+          </div>
+        </div>
+        <small id="frameHint"></small>
         <div id="params"></div>
       </div>
     </section>
@@ -333,7 +344,7 @@ const parameters = {};
 const anchors = [[4,4],[5,4],[9,4]];
 let regions = new Uint8Array(W*H);
 let offsets;
-let scope, tool, probe, stroke, curve;
+let scope, tool, probe, stroke, curve, following;
 const past = [], future = [];
 const clamp = (v, max) => Math.min(max,Math.max(0,v));
 const onCanvas = (x,y) => x>=0 && x<=12 && y>=0 && y<=8;
@@ -438,7 +449,7 @@ function render() {
     }
   }
   ctx.putImageData(image,0,0);
-  $('cutoff').hidden = !parameters.gate || !overlay;
+  $('cutoff').hidden = !parameters.gate || !overlay || parameters.xmin<0 || parameters.xmin>12;
   $('cutoff').style.left = (100*parameters.xmin/12)+'%';
   $('bound').textContent = '有效範圍　'+(scope ? '區域 '+regionName(scope) : '整張畫布')+
     (parameters.gate ? ' ∩ { x ≥ '+parameters.xmin+' μm }' : '');
@@ -461,8 +472,22 @@ function geometryChanged() {
   updateHistory();
   render();
 }
+function setFollowing(enabled) {
+  if (stroke && tool==='move') cancelDrawing();
+  following = Boolean(scope && enabled);
+  $('follow').disabled = !scope;
+  $('follow').setAttribute('aria-pressed',following);
+  $('fixed').setAttribute('aria-pressed',!following);
+  $('frameHint').textContent = !scope ? '先引用材料區域，才能讓源項跟隨。' :
+    following ? '中心與 x 下限隨區域 '+letters[scope]+' 平移，寬度不變。' :
+    '中心與 x 下限固定，移動材料只改變作用範圍。';
+}
+$('fixed').onclick = () => setFollowing(false);
+$('follow').onclick = () => setFollowing(true);
 function chooseScope(value) {
+  if (stroke && tool==='move') cancelDrawing();
   scope = ids[value];
+  setFollowing(following);
   for (const b of document.querySelectorAll('[data-scope]')) {
     b.setAttribute('aria-pressed',b.dataset.scope===value);
   }
@@ -496,6 +521,21 @@ for (const [id,symbol,label,min,max,step] of controls) {
   $('params').append(row);
 }
 bindNumber($('xmin'));
+// Keep the physical centre and cutoff even if the peak lies beyond the canvas.
+// Integer tenths avoid drift at an inclusive x boundary across undo/redo.
+function shiftSource(dx,dy) {
+  for (const [id,delta,limit] of [['cx',dx,12],['cy',dy,8],['xmin',dx,12]]) {
+    const value = (Math.round(parameters[id]*10)+delta)/10;
+    parameters[id] = value;
+    const field = $(id);
+    const inputs = id==='xmin' ? [field] : [field,field.previousElementSibling];
+    for (const input of inputs) {
+      input.min = Math.min(0,value);
+      input.max = Math.max(limit,value);
+      input.value = value;
+    }
+  }
+}
 $('xGate').onchange = () => {
   parameters.gate = $('xGate').checked;
   $('xmin').disabled = !parameters.gate;
@@ -583,6 +623,12 @@ function snapshot(map=regions.slice()) {
   return {regions:map, assignments:assignments.slice(), offsets};
 }
 function applySnapshot(state) {
+  // Follow the currently referenced ID, independent of the drawing target.
+  // Undo only the translation, preserving subsequent edits to the source.
+  if (following && state.offsets[scope]!==offsets[scope]) {
+    const [x,y] = offsets[scope], [nextX,nextY] = state.offsets[scope];
+    shiftSource(nextX-x,nextY-y);
+  }
   ({regions,assignments,offsets} = state);
   geometryChanged();
 }
@@ -853,6 +899,8 @@ function reset() {
     parameters[id] = value;
     field.value = field.previousElementSibling.value = value;
   }
+  following = false;
+  shiftSource(0,0);
   chooseTool('inspect');
   chooseScope('A');
   geometryChanged();
