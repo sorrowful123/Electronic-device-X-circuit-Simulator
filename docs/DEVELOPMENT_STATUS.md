@@ -17,6 +17,19 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 二維區域拖曳碰撞修正
+
+2026-12-23　從 `work@b30a09e` 接手。[二維原型](../prototypes/Device-Lab-regions.html)與[測試](../tests/region_domain_browser.py)基準 `dad5101`。原先碰撞時套用拖曳前的快照，導致材料和跟隨源項一起跳回。改為檢查路徑，限制實際位移，仍可沿邊滑動。見[操作](../README.md#比較材料移動前後的源項)及[技術選擇](decisions/technical/TDR-0005-gui.md#拖曳時的區域接觸)。
+
+以 `python3 -B -m unittest -v tests.region_domain_browser -k test_contact_` 重跑 7 項新增案例。
+
+- 兩個半徑 2 μm 的圓，圓心 (4, 4)、(9, 4) μm。向右拖第一個到 (8, 4) 時，圓心與跟隨高斯中心都停在 (5, 4)，相對強度為 1。接著向上滑至 y = 5 μm，圓心距離仍為 4 μm，允差 10⁻¹⁰ μm。反向拖動、取消、完全受阻時保留重做、一次復原及跟隨的 x 下限都有檢查。
+- 一次滑鼠事件把 1 μm 寬的實心矩形拖越 x = 4.003–4.008 μm 的直立薄層，左緣停在 3.003 μm，仍可上下移動。兩個 2 × 3 μm 的 CAD 填色矩形貼齊、滑動、分離後面積各為 6 μm²，0.7 V 標記隨原邊移動。手繪另外核對最後可用的取樣欄與整張區域編號圖。
+- 獨立審查重現三種情況並修正。沿弧滑動跨過 45° 時維持原接觸方向。從覆畫形成的切口移出時，另一編號的阻擋線仍有效。x 起點為 100000 μm 時，接觸容差考慮浮點捨入，兩個相切的圓可再次拖開。
+- 額外在 Chromium 模擬 390 px 寬的觸控拖曳，範例 A 停在 x = 5 μm。另在 64 倍下將 0.01 × 0.02 μm 的 A 拖向 x = 6.003–6.008 μm、長 8 μm 的 C。縮回全圖後建網，兩區面積分別為 0.0002、0.04 μm²，絕對誤差均小於 10⁻¹² μm²。未測實體觸控裝置。
+
+重跑 `python3 -B -m unittest -v tests.region_domain_browser` 和[一維驗證四條指令](#一維函數編輯器原型)。二維 116 項、正式版 103 項、一維 v4 的 5 項共 224 項通過，無失敗、錯誤或跳過。正式 GUI 通過，正弦範例解析偏導、DenseAD、SparseAD 收斂階均為 2.002087。
+
 ## 二維畫布縮放與平移
 
 2026-12-23　從 `work@0259763` 接手。[二維原型](../prototypes/Device-Lab-regions.html)和[瀏覽器測試](../tests/region_domain_browser.py)基準 `c701530`。可在 CAD 兩次點選間縮放、平移，將範例集中到同一選單。見[手勢與 5 nm 操作](../README.md#放大畫布描繪細節)、[128 倍畫面](figures/canvas-zoom.png)和[技術選擇](decisions/technical/TDR-0005-gui.md#縮放與平移視野)。
