@@ -410,6 +410,95 @@ class RegionDomainTests(unittest.TestCase):
         self.click("區域 A")
         self.assertIsNotNone(self.sample(5.5, 5))
 
+    def create_block(self, x=2, w=4):
+        self.click("清空畫布")
+        self.dimensions()
+        self.set_sizes(x=x, y=2, w=w, h=2)
+        self.click("建立圖形")
+
+    def test_reedit_after_wall_move_retains_both_ends_of_full_width(self):
+        self.create_block()
+        self.start_move()
+        self.drag((3, 3), (0.3, 3))
+        self.set_sizes(x=8)
+        self.click("套用尺寸")
+        for x in (8, 10, 11, 12):
+            self.assertIsNotNone(self.sample(x, 3))
+        self.assertIsNone(self.sample(0, 3))
+        self.click("復原")
+        self.assertIsNotNone(self.sample(0, 3))
+        self.click("重做")
+        self.assertIsNotNone(self.sample(12, 3))
+
+    def test_reedit_wall_contact_is_a_valid_physical_coordinate(self):
+        self.create_block(x=2.28)
+        self.start_move()
+        self.drag((3, 3), (0.3, 3))
+        self.assertEqual(self.page.locator("#dim-x").input_value(), "0")
+        self.set_sizes(w=3)
+        self.click("套用尺寸")
+        self.assertIsNotNone(self.sample(0, 3))
+        self.assertIsNotNone(self.sample(3, 3))
+        self.assertIsNone(self.sample(3.5, 3))
+
+    def test_reedit_divider_keeps_original_filled_side(self):
+        self.click("清空畫布")
+        self.click("直線")
+        self.drag((5, 0.05), (5, 7.95))
+        self.page.locator("#target").select_option("C")
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(2, 4))
+        self.click("區域 C")
+        self.dimensions()
+        self.set_sizes(x=1, x2=1)
+        self.click("套用尺寸")
+        self.assertIsNotNone(self.sample(0, 4))
+        self.assertIsNone(self.sample(2, 4))
+        self.assertIsNone(self.sample(12, 4))
+        self.set_sizes(y2=7)
+        self.click("套用尺寸")
+        self.assertIn("填色", self.page.locator("#geomStatus").inner_text())
+        self.assertIsNone(self.sample(12, 4))
+
+    def test_reedit_outline_does_not_swallow_a_bucket_seed(self):
+        self.click("清空畫布")
+        self.click("矩形")
+        self.drag((2, 2), (6, 4))
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(2.1, 3))
+        self.dimensions()
+        self.set_sizes(thickness=0.4)
+        self.click("套用尺寸")
+        self.assertIsNotNone(self.sample(4, 3))
+        self.assertIsNotNone(self.sample(1.85, 3))
+        self.assertIsNone(self.sample(1, 3))
+
+    def test_reedit_preserves_overlapping_part_of_a_freehand_stroke(self):
+        self.create_block(w=2)
+        self.click("畫筆")
+        self.drag((3, 3), (5.5, 3))
+        self.set_sizes(w=0.5)
+        self.click("套用尺寸")
+        for x in (3, 3.8, 5.5):
+            self.assertIsNotNone(self.sample(x, 3))
+        self.assertIsNone(self.sample(3.8, 2.2))
+
+    def test_precise_thin_layer_warns_about_sampling_and_never_silently_disappears(self):
+        self.click("清空畫布")
+        self.dimensions()
+        self.set_sizes(x=0, y=2, w=12, h=0.005)
+        self.click("建立圖形")
+        status = self.page.locator("#geomStatus")
+        self.assertIn("小於", status.inner_text())
+        self.assertEqual(self.page.locator("#dim-h").input_value(), "0.005")
+        self.assertIsNotNone(self.sample(4, 2))
+        self.set_sizes(y=2.005)
+        self.click("套用尺寸")
+        self.assertIn("未涵蓋取樣點", status.inner_text())
+        self.assertIsNotNone(self.sample(4, 2))
+        self.click("復原")
+        self.assertIsNone(self.sample(4, 2))
+
     def test_line_previews_then_commits_one_undoable_stroke(self):
         self.click("直線")
         mouse = self.page.mouse

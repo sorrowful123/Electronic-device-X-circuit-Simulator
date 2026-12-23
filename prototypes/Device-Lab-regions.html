@@ -713,7 +713,8 @@ function flood(map,start,id,closed) {
   const old=map[start];
   if (old===id) return {error:'這裡已屬於區域 '+letters[id]+'，請點選輪廓內部。'};
   const queue = new Int32Array(map.length);
-  let head=0, tail=0, edge=false;
+  let head=0, tail=0, edges=0;
+  const contacts=[];
   function visit(n) {
     if (map[n]!==old) return;
     map[n]=id;
@@ -724,24 +725,31 @@ function flood(map,start,id,closed) {
     const n=queue[head++], column=n%W;
     if (column===0 || column===W-1 || n<W || n>=map.length-W) {
       if (closed) return {error:'區域未封閉或通往畫布邊緣，已停止填色。請檢查輪廓。'};
-      edge=true;
+      const sides=(column===0?1:0) | (column===W-1?2:0) | (n<W?4:0) | (n>=map.length-W?8:0);
+      if (sides & ~edges) contacts.push(n);
+      edges |= sides;
     }
     if (column>0) visit(n-1);
     if (column<W-1) visit(n+1);
     if (n>=W) visit(n-W);
     if (n<map.length-W) visit(n+W);
   }
-  return {edge};
+  return {edges,contacts};
 }
 function fill(x,y) {
   const start=index(x,y), id=target(), next=regions.slice();
   const result=flood(next,start,id,$('closed').checked);
   if (result.error) return tip(result.error,true);
   const before=snapshot(regions);
-  const entry={kind:'fill',start,id,old:regions[start],edge:result.edge};
+  const entry={kind:'fill',start,id,old:regions[start],...result};
   const f=scene.at(-1);
   // Keep an interior seed relative to its outline if the shape is resized.
-  if (f && !result.edge && closedShape(f.kind) && !f.solid && inSolid(f,x,y)) {
+  if (f && !result.edges && closedShape(f.kind) && !f.solid && inSolid(f,x,y)) {
+    // Prefer the centre when it really belongs to this fill. A seed very
+    // close to a border can otherwise disappear under a thicker stroke.
+    const cx=f.x+(f.w ?? 0)/2, cy=f.y+(f.h ?? 0)/2;
+    const middle=index(cx,cy);
+    if (regions[middle]!==id && next[middle]===id) { x=cx; y=cy; }
     entry.u=(x-f.x)/(f.w ?? f.r);
     entry.v=(y-f.y)/(f.h ?? f.r);
   }
@@ -806,7 +814,7 @@ function inSolid(f,x,y) {
   const r=f.r || 0;
   const dx=Math.max(0,Math.abs(x-f.x-f.w/2)-(f.w/2-r));
   const dy=Math.max(0,Math.abs(y-f.y-f.h/2)-(f.h/2-r));
-  return dx*dx+dy*dy<=r*r+1e-12;
+  return r ? dx*dx+dy*dy<=r*r+1e-12 : dx<=1e-12 && dy<=1e-12;
 }
 function rasterize(map,f) {
   let hit=false;
@@ -854,7 +862,7 @@ function finishShape(s,x,y) {
 }
 
 // Stamp one physical disk at a time. Typed IDs keep paint edges distinct even with matching colours.
-function disk(x,y,r,id) {
+function disk(x,y,r,id,mask) {
   const u = x*scale, v = (8-y)*scale, radius = r*scale;
   let changed = false;
   for (let j=Math.max(0,Math.ceil(v-radius)); j<=Math.min(H-1,v+radius); j++) {
@@ -862,6 +870,7 @@ function disk(x,y,r,id) {
     const end = Math.min(W-1,Math.floor(u+span));
     for (let i=Math.max(0,Math.ceil(u-span)); i<=end; i++) {
       const n = j*W+i;
+      mask[n] = 1;
       if (regions[n]!==id) { regions[n] = id; changed = true; }
     }
   }
@@ -919,17 +928,34 @@ function previewMove(s,x,y) {
   tip(next.error || (s.changed ?
     '區域 '+letters[s.id]+'　Δx '+ +(dx/scale).toFixed(4)+'　Δy '+ +(dy/scale).toFixed(4)+' μm' : tips.move),!!next.error);
 }
-// Freehand edits retain just their changed spans. Replaying numeric edits
-// therefore preserves holes and later brush strokes without a bitmap per pen event.
-function changedRuns(previous) {
+// Store the entire pen footprint, including places already painted the same
+// colour. They may become visible when an underlying shape is resized.
+function strokeRuns(mask) {
   const runs=[];
-  for (let n=0; n<regions.length;) {
-    if (regions[n]===previous[n]) { n++; continue; }
+  for (let n=0; n<mask.length;) {
+    if (!mask[n]) { n++; continue; }
     const start=n++;
-    while (n<regions.length && regions[n]!==previous[n]) n++;
+    while (n<mask.length && mask[n]) n++;
     runs.push(start,n);
   }
   return Uint32Array.from(runs);
+}
+function refill(map,f,parent) {
+  let start=f.start;
+  if (f.u!==undefined) {
+    if (parent.solid && parent.id===f.id) return map;
+    const x=parent.x+f.u*(parent.w ?? parent.r), y=parent.y+f.v*(parent.h ?? parent.r);
+    if (!onCanvas(x,y)) return null;
+    start=index(x,y);
+  }
+  // When a divider passes the seed, the old contact points can still locate
+  // the correct side. Never silently flood across a newly opened gap.
+  for (const n of [start,...f.contacts]) {
+    if (map[n]!==f.old) continue;
+    const next=map.slice();
+    if (flood(next,n,f.id,!f.edges).edges===f.edges) return next;
+  }
+  return null;
 }
 function rebuild(entries) {
   let map=new Uint8Array(W*H);
@@ -941,17 +967,8 @@ function rebuild(entries) {
       if (moved.error) return {error:'修改後無法重現後續平移。'+moved.error};
       map=moved.regions;
     } else if (f.kind==='fill') {
-      let start=f.start;
-      if (f.u!==undefined) {
-        const parent=entries[i-1];
-        const x=parent.x+f.u*(parent.w ?? parent.r), y=parent.y+f.v*(parent.h ?? parent.r);
-        if (!onCanvas(x,y)) return {error:'修改後的填色位置超出畫布。'};
-        start=index(x,y);
-      }
-      if (map[start]===f.id) continue;
-      if (map[start]!==f.old || flood(map,start,f.id,!f.edge).error) {
-        return {error:'修改會使後續填色失去邊界或改填其他材料，已保留原圖。'};
-      }
+      map=refill(map,f,entries[i-1]);
+      if (!map) return {error:'修改會使後續填色失去邊界或改填其他材料，已保留原圖。'};
     } else if (!rasterize(map,f)) {
       return {error:'圖形未涵蓋取樣點，請檢查位置與尺寸。'};
     }
@@ -966,9 +983,46 @@ function positioned(f,direction) {
   for (const [axis,keys] of [['x',['x','x2','mx']],['y',['y','y2','my']]]) {
     const i=axis==='x'?0:1;
     const delta=direction*(offsets[f.id][i]-f.origin[i])/scale;
-    for (const key of keys) if (key in f) result[key]=pretty(f[key]+delta);
+    for (const key of keys) if (key in f) result[key]=f[key]+delta;
   }
   return result;
+}
+function displayedFigure(f) {
+  const result=positioned(f,1);
+  // A solid touching the wall can extend less than one sampling interval
+  // past it in continuous coordinates. Show a usable edge-aligned origin.
+  if (f.solid) {
+    const radius=f.kind==='circle'?f.r:0;
+    result.x=Math.max(radius,Math.min(12-(f.w ?? radius),result.x));
+    result.y=Math.max(radius,Math.min(8-(f.h ?? radius),result.y));
+  }
+  return result;
+}
+function fitsCanvas(f) {
+  if (f.kind==='circle') return f.x>=f.r && f.y>=f.r && f.x+f.r<=12 && f.y+f.r<=8;
+  if (closedShape(f.kind)) return onCanvas(f.x,f.y) && onCanvas(f.x+f.w,f.y+f.h);
+  return onCanvas(f.x,f.y) && onCanvas(f.x2,f.y2) && (f.kind!=='curve' || onCanvas(f.mx,f.my));
+}
+function replaceFigure(f) {
+  const entries=scene.slice(), i=selected<0 ? entries.length : selected;
+  if (f.origin!==offsets[f.id]) {
+    // Fold prior translations into world coordinates only if the existing
+    // material map is reproduced exactly (there may be brush/eraser cuts).
+    const world=scene.map(item => {
+      if (item.id!==f.id) return item;
+      if (item.kind==='move') return {...item,dx:0,dy:0};
+      if (shapes.includes(item.kind)) return {...positioned(item,1),origin:offsets[item.id]};
+      return item;
+    });
+    const check=rebuild(world);
+    if (check.regions?.every((id,n)=>id===regions[n])) {
+      world[i]={...f,origin:offsets[f.id]};
+      return {entries:world,i};
+    }
+  }
+  entries[i]=positioned(f,-1);
+  if (!fitsCanvas(entries[i])) return {error:'先前的平移會截斷圖形，已保留原圖。請先復原平移。'};
+  return {entries,i};
 }
 const fieldLists={
   rect:['x','y','w','h'], rounded:['x','y','w','h','r'], circle:['x','y','r'],
@@ -995,7 +1049,7 @@ function refreshFigures() {
 }
 function showFields() {
   const kind=$('geomType').value;
-  const f=scene[selected] ? positioned(scene[selected],1) :
+  const f=scene[selected] ? displayedFigure(scene[selected]) :
     {x:2,y:2,w:4,h:2,r:kind==='circle'?1:0.5,x2:6,y2:2,mx:4,my:4,thickness:0.1};
   $('geomMode').hidden=!closedShape(kind);
   const keys=[...fieldLists[kind]];
@@ -1005,7 +1059,7 @@ function showFields() {
   for (const key of keys) {
     const label=document.createElement('label'), input=document.createElement('input');
     label.textContent=key==='r' && kind==='rounded'?'圓角半徑':names[key] || origin+' '+key;
-    Object.assign(input,{id:'dim-'+key,name:key,type:'number',required:true,step:'any',value:f[key]});
+    Object.assign(input,{id:'dim-'+key,name:key,type:'number',required:true,step:'any',value:pretty(f[key])});
     label.append(input);
     $('fields').append(label);
   }
@@ -1013,7 +1067,14 @@ function showFields() {
   updateFigureHint();
 }
 function updateFigureHint(message='',warning=false) {
-  const id=scene[selected]?.id ?? target();
+  const f=scene[selected], id=f?.id ?? target();
+  if (!message && f) {
+    const span=f.kind==='circle' ? 2*f.r : Math.min(f.w ?? Infinity,f.h ?? Infinity);
+    if (span<1/scale || (!f.solid && f.thickness<1/scale)) {
+      message='區域 '+letters[id]+' 的尺寸小於取樣間距（約 16.7 nm），預覽可能失真。';
+      warning=true;
+    }
+  }
   $('geomStatus').textContent=message || '區域 '+regionName(id)+'　預覽取樣間距約 0.0167 μm';
   $('geomStatus').classList.toggle('warn',warning);
 }
@@ -1031,10 +1092,7 @@ function readFigure() {
   if (kind==='rounded' && (f.r<0 || f.r>Math.min(f.w,f.h)/2)) return {error:'圓角半徑須介於 0 和短邊的一半。'};
   if (kind==='circle' && f.r<=0) return {error:'半徑須大於 0。'};
   if (f.x===f.x2 && f.y===f.y2) return {error:'請指定不同的起點與終點。'};
-  const inside = kind==='circle' ? f.x>=f.r && f.y>=f.r && f.x+f.r<=12 && f.y+f.r<=8 :
-    closedShape(kind) ? onCanvas(f.x,f.y) && onCanvas(f.x+f.w,f.y+f.h) :
-    onCanvas(f.x,f.y) && onCanvas(f.x2,f.y2) && (kind!=='curve' || onCanvas(f.mx,f.my));
-  if (!inside) return {error:'請將圖形座標與尺寸設在 12 × 8 μm 畫布內。'};
+  if (!fitsCanvas(f)) return {error:'請將圖形座標與尺寸設在 12 × 8 μm 畫布內。'};
   return f;
 }
 $('measure').onclick=() => {
@@ -1070,19 +1128,19 @@ $('dimensions').onsubmit=e => {
   if (stroke || curve) cancelDrawing();
   const f=readFigure();
   if (f.error) return updateFigureHint(f.error,true);
-  const entries=scene.slice(), i=selected<0 ? entries.length : selected;
-  entries[i]=positioned(f,-1);
+  const {entries,i,error}=replaceFigure(f);
+  draft.clearRect(0,0,W,H);
+  if (error) return updateFigureHint(error,true);
   const result=rebuild(entries);
-  if (result.error) {
-    draft.clearRect(0,0,W,H);
-    return updateFigureHint(result.error,true);
-  }
+  if (result.error) return updateFigureHint(result.error,true);
   const before=snapshot(regions);
   scene=entries;
   regions=result.regions;
   selected=i;
   commit(before);
-  updateFigureHint('已套用至區域 '+letters[f.id]+'。預覽取樣間距約 0.0167 μm。');
+  if (!$('geomStatus').classList.contains('warn')) {
+    updateFigureHint('已套用至區域 '+letters[f.id]+'。預覽取樣間距約 0.0167 μm。');
+  }
 };
 
 function pointerPosition(e) {
@@ -1121,7 +1179,7 @@ function move(e) {
   const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)*scale));
   let changed = false;
   for (let k=1; k<=steps; k++) {
-    if (disk(stroke.x+k*dx/steps,stroke.y+k*dy/steps,stroke.width/2,stroke.id)) changed = true;
+    if (disk(stroke.x+k*dx/steps,stroke.y+k*dy/steps,stroke.width/2,stroke.id,stroke.mask)) changed = true;
   }
   stroke.x = x; stroke.y = y;
   if (changed) {
@@ -1155,7 +1213,10 @@ canvas.onpointerdown = e => {
   canvas.setPointerCapture(e.pointerId);
   const id = tool==='erase' ? 0 : target();
   stroke = {x,y,pointer:e.pointerId,id,width:+$('width').value};
-  if (tool==='paint' || tool==='erase') stroke.before = snapshot();
+  if (tool==='paint' || tool==='erase') {
+    stroke.before = snapshot();
+    stroke.mask = new Uint8Array(regions.length);
+  }
   move(e);
 };
 canvas.onpointermove = move;
@@ -1172,7 +1233,7 @@ canvas.onpointerup = e => {
       $('target').value = letters[finished.id];
       scene=scene.concat({kind:'move',id:finished.id,dx:finished.dx,dy:finished.dy});
     } else {
-      scene=scene.concat({kind:'ink',id:finished.id,runs:changedRuns(finished.before.regions)});
+      scene=scene.concat({kind:'ink',id:finished.id,runs:strokeRuns(finished.mask)});
     }
     commit(finished.before);
   }
