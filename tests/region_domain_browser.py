@@ -1,5 +1,6 @@
 """Offline browser checks for the 2D region-domain demonstration."""
 
+import base64
 import json
 import math
 import unittest
@@ -1108,6 +1109,276 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNotNone(self.sample(6, 4))
         self.assertIsNone(self.sample(1, 4))
         self.assertTrue(self.mesh()["curved"])
+
+    def open_frame(self):
+        toggle = self.page.locator("#domainToggle")
+        self.assertEqual(toggle.count(), 1, "缺少畫布範圍")
+        if toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
+
+    def new_frame(self, x0, x1, y0, y1):
+        self.open_frame()
+        for key, value in zip(["X0", "X1", "Y0", "Y1"], [x0, x1, y0, y1]):
+            self.page.locator("#extent"+key).fill(str(value))
+        self.click("建立空白畫布")
+
+    def test_section_gss_range_points_mesh_and_history(self):
+        self.open_frame()
+        self.click("圖 12.21")
+        self.click("建立空白畫布")
+        rect = self.canvas.bounding_box()
+        self.assertAlmostEqual(rect["width"]/rect["height"], 3, delta=0.002)
+        self.assertEqual(self.page.locator("#cy").get_attribute("min"), "-2")
+        self.draw_points("直線", (0, 4), (11.98, 4))
+        self.draw_points("油漆桶", (4, 6))
+        self.assertIsNotNone(self.sample(1, -0.5))
+        self.assertIsNone(self.sample(1, -1.5))
+        self.assign_edge((3,4), "potential", 0)
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertEqual((data["x"][0],data["x"][-1],data["y"][0],data["y"][-1]), (0,6,-2,0))
+        self.assertAlmostEqual(self.areas(data)[1], 6)
+        self.assertEqual(data["boundaries"][0]["points"], [[0,-1],[6,-1]])
+        self.assertEqual(data["y"][data["boundaries"][0]["grid"]["index"]], -1)
+        for _ in range(4):
+            self.click("復原")
+        self.assertIsNotNone(self.sample(4,4))
+        self.assertEqual(self.download_mesh()["y"][-1], 8)
+        self.click("重做")
+        self.assertIsNone(self.sample(4,4))
+
+    def test_section_custom_frame_negative_x_ink_cad_source_and_validation(self):
+        self.new_frame(-3, 1, 3, 9)
+        self.draw_points("矩形", (3, 2), (9, 6))
+        self.draw_points("油漆桶", (6, 4))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 6)
+        self.assertIsNotNone(self.sample(-1,6))
+        self.page.locator("#cx").fill("-1")
+        self.page.locator("#cy").fill("6")
+        self.assertEqual(self.sample(-1, 6), 1)
+        self.new_frame(5, 5, 0, 6)
+        self.assertEqual(self.sample(-1, 6), 1)
+        self.assertTrue(self.page.locator("#extentStatus.warn").is_visible())
+        self.click("清空畫布")
+        self.draw_points("畫筆", (6, 4))
+        self.assertIsNotNone(self.sample(-1,6))
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertTrue(data["sampled"])
+        self.assertEqual([data["x"][0], data["y"][-1]], [-3, 9])
+        self.assertAlmostEqual(sum(self.areas(data)), 24)
+
+    def test_section_erase_one_side_and_repair_ring(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (2,2), (8,6))
+        self.draw_points("油漆桶", (4,3))
+        self.assign_edge((4,6), "potential", 1)
+        self.assign_edge((2,4), "potential", 0)
+        self.assertEqual(self.page.locator('[data-tool="trim"]').count(), 1)
+        self.draw_points("擦除 CAD", (4,6))
+        self.assertIsNone(self.sample(4,3))
+        self.mesh_panel()
+        self.assertEqual([c["value"] for c in self.download_mesh()["boundaries"]], [0])
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 24)
+        self.assertEqual(len(self.download_mesh()["boundaries"]), 2)
+        self.click("重做")
+        self.draw_points("直線", (2,6), (8,6))
+        self.draw_points("油漆桶", (4,3))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 24)
+
+    def test_section_erase_only_cad_and_preserve_other_face(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (1,2), (5,2))
+        self.draw_points("矩形", (6,1), (9,4))
+        self.draw_points("油漆桶", (7,2))
+        self.assertEqual(self.page.locator('[data-tool="trim"]').count(), 1)
+        self.draw_points("擦除 CAD", (3,2), (0.01,4))
+        self.assertEqual(self.page.evaluate("paths.filter(e=>e.i>=0).length"), 4)
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 9)
+        self.click("復原")
+        self.assertEqual(self.page.evaluate("paths.filter(e=>e.i>=0).length"), 5)
+
+    def upload_section(self, drawing):
+        # PNG fixture produced locally. y increases downwards in the input.
+        data = self.page.evaluate("""()=>{
+            const canvas=document.createElement('canvas');
+            canvas.width=360; canvas.height=240;
+            const c=canvas.getContext('2d');
+            c.fillStyle='#eee'; c.fillRect(0,0,360,240);
+        """+drawing+"""
+            return canvas.toDataURL().split(',')[1];
+        }""")
+        self.assertEqual(self.page.locator("#photoToggle").count(), 1, "缺少剖面影像")
+        if self.page.locator("#photoToggle").get_attribute("aria-expanded") != "true":
+            self.click("剖面影像")
+        self.page.locator("#photoFile").set_input_files({
+            "name": "section.png", "mimeType": "image/png", "buffer": base64.b64decode(data)
+        })
+        self.page.wait_for_function("!document.getElementById('photoClear').disabled")
+
+    def test_section_photo_rectangle_vectorize_fill_trim_and_undo(self):
+        self.click("清空畫布")
+        self.upload_section("c.fillStyle='#333'; c.fillRect(60,60,240,120);")
+        self.assertTrue(self.page.locator("#photoLayer").is_visible())
+        self.assertEqual(self.page.evaluate("scene.length"), 0)
+        self.click("轉成 CAD")
+        self.assertTrue(4 <= self.page.evaluate("scene.length") <= 12)
+        self.assertTrue(self.page.evaluate("scene.every(f=>f.boundary && f.kind==='line')"))
+        self.assertIsNone(self.sample(6,4))
+        self.draw_points("油漆桶", (6,4))
+        self.assertIsNone(self.sample(1,1))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 32, delta=1.5)
+        self.click("移除底圖")
+        self.assertTrue(self.page.locator("#photoLayer").is_hidden())
+        self.draw_points("擦除 CAD", (6,6))
+        self.assertIsNone(self.sample(6,4))
+        self.click("復原")
+        self.assertIsNotNone(self.sample(6,4))
+        self.click("復原")
+        self.click("復原")
+        self.assertEqual(self.page.evaluate("scene.length"), 0)
+        self.click("重做")
+        self.assertTrue(self.page.evaluate("scene.length>=4"))
+
+    def test_section_photo_noisy_layers_world_coordinates_and_threshold(self):
+        self.new_frame(-1, 5, -2, 0)
+        self.upload_section("""
+            c.fillStyle='#555'; c.fillRect(0,0,360,60);
+            c.fillStyle='#999'; c.fillRect(0,60,360,90);
+            for(let i=0;i<6000;i++){
+                c.fillStyle=i%2?'#0002':'#fff2';
+                c.fillRect((i*103)%360,(i*67)%240,1,1);
+            }
+        """)
+        self.page.locator("#photoStretch").check()
+        self.page.locator("#sensitivity").fill("1")
+        self.assertTrue(self.page.locator("#traceApply").is_disabled())
+        self.page.locator("#sensitivity").fill("75")
+        self.click("轉成 CAD")
+        self.assertTrue(self.page.evaluate("scene.length>=2"))
+        self.draw_points("油漆桶", (6,5))
+        self.assertIsNotNone(self.sample(2,-1))
+        self.assertIsNone(self.sample(2,-0.25))
+        self.assertIsNone(self.sample(2,-1.5))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 4.5, delta=0.18)
+        self.mesh_panel()
+        self.assertFalse(self.download_mesh()["sampled"])
+
+    def test_section_photo_blank_and_corrupt_leave_drawing_intact(self):
+        self.upload_section("")
+        self.assertTrue(self.page.locator("#traceApply").is_disabled())
+        self.assertIn("未找到", self.page.locator("#photoStatus").inner_text())
+        self.page.locator("#photoFile").set_input_files({
+            "name":"bad.png", "mimeType":"image/png", "buffer":b"not PNG"
+        })
+        self.page.wait_for_function("document.getElementById('photoStatus').innerText.includes('無法讀取')")
+        self.assertIsNotNone(self.sample(4,4))
+        self.assertTrue(self.page.locator("#traceApply").is_disabled())
+
+    def test_section_erase_inner_edge_never_spreads_outer_material(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (1,1), (11,7), (4,3), (8,5))
+        self.draw_points("油漆桶", (3,4))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 52)
+        self.draw_points("擦除 CAD", (6,5))
+        self.assertIsNone(self.sample(6,4))
+        self.assertIn("撤回", self.page.locator("#tip").inner_text())
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 52)
+
+    def test_section_extreme_frame_snap_and_numeric_display(self):
+        self.new_frame(0,6000,-2000,0)
+        self.draw_points("直線", (0.02,4), (11.98,4))
+        self.draw_points("油漆桶", (6,6))
+        self.assertIsNone(self.sample(3000, -1500))
+        self.assertIsNotNone(self.sample(3000, -500))
+        self.new_frame(0,1e-6,0,1e-6)
+        self.assertEqual(float(self.page.locator("#cy").input_value()), 5e-7)
+
+    def test_section_soft_noisy_edge_detected_by_default(self):
+        self.click("清空畫布")
+        self.upload_section("""
+            c.fillStyle='#999'; c.fillRect(0,0,360,240);
+            c.filter='blur(5px)';
+            c.fillStyle='#666'; c.fillRect(-40,100,440,180);
+            const img=c.getImageData(0,0,360,240);
+            let seed=42;
+            for(let i=0;i<img.data.length;i+=4){
+                seed=seed*16807%2147483647;
+                const v=18*(seed/2147483647-0.5);
+                for(let j=i;j<i+3;j++) img.data[j]+=v;
+            }
+            c.putImageData(img,0,0);
+        """)
+        length = self.page.evaluate("candidates.reduce((s,f)=>s+Math.abs(f.x2-f.x),0)")
+        self.assertGreater(length, 9)
+        self.assertIn("section.png", self.page.locator("#photoPanel").inner_text())
+
+    def test_section_decimal_frame_corners(self):
+        self.new_frame(0, 0.3, 0, 0.3)
+        self.draw_points("矩形", (4, 2), (11.98, 7.98))
+        self.draw_points("油漆桶", (6, 4))
+        self.assertIsNone(self.sample(0.05, 0.15))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 0.045)
+
+    def test_section_photo_t_junction_splits_top_half(self):
+        self.click("清空畫布")
+        self.upload_section("""
+            c.fillStyle='#222';c.fillRect(0,80,360,160);
+            c.fillStyle='#999';c.fillRect(0,0,180,80);
+        """)
+        self.click("轉成 CAD")
+        self.draw_points("油漆桶", (3, 7))
+        self.assertIsNone(self.sample(9, 7))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 16, delta=0.5)
+
+    def test_section_offset_frame_upper_corner_stays_inside(self):
+        self.new_frame(100000, 100006, 900000, 900002)
+        self.draw_points("油漆桶", (6, 4))
+        self.assertIsNotNone(self.sample(100006, 900002))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 12)
+
+    def test_section_photo_ratio_preserves_top_and_no_duplicate_import(self):
+        self.new_frame(-1, 5, -2, 0)
+        self.upload_section("c.fillStyle='#333'; c.fillRect(60,60,240,120);")
+        self.assertEqual(self.page.locator("#photoRatio").count(), 1)
+        self.click("依影像比例填入高度")
+        self.assertEqual(self.page.locator("#extentY0").input_value(), "-4")
+        self.click("建立空白畫布")
+        self.click("轉成 CAD")
+        n = self.page.evaluate("scene.length")
+        self.page.locator("#tracePreview").check()
+        self.click("轉成 CAD")
+        self.assertEqual(self.page.evaluate("scene.length"), n)
+        self.draw_points("油漆桶", (6,4))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 8, delta=0.35)
+
+    def test_section_reduce_dense_mesh_from_import(self):
+        self.click("清空畫布")
+        self.upload_section("""
+            c.fillStyle='#333';
+            for(let i=0; i<12; i++) c.fillRect(8+i*28,20,13,200);
+        """)
+        self.click("轉成 CAD")
+        self.mesh_panel()
+        self.page.locator("#meshCount").fill("100")
+        self.assertTrue(self.page.locator("#meshSave").is_disabled())
+        self.assertEqual(self.page.locator("#reduceBands").count(), 1)
+        self.click("每區間改為 1 格起")
+        self.assertEqual(self.download_mesh()["minimum"], 1)
+
+    def test_section_entirely_negative_extents_have_no_zero_grid_line(self):
+        self.new_frame(-8, -2, -4, -1)
+        self.draw_points("矩形", (2,2), (10,6))
+        self.draw_points("油漆桶", (6,4))
+        self.mesh_panel()
+        for aware in [False, True]:
+            self.page.locator("#sourceAware").set_checked(aware)
+            mesh = self.download_mesh()
+            self.assertEqual([mesh["x"][-1], mesh["y"][-1]], [-2,-1])
+            self.assertAlmostEqual(sum(self.areas(mesh)), 18)
+            self.assertAlmostEqual(self.areas(mesh)[1], 6)
 
     def test_line_previews_then_commits_one_undoable_stroke(self):
         self.stroke_tool("直線")
