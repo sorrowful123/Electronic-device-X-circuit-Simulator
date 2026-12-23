@@ -1,5 +1,6 @@
 """Offline browser checks for the 2D region-domain demonstration."""
 
+import json
 import math
 import unittest
 from pathlib import Path
@@ -483,7 +484,7 @@ class RegionDomainTests(unittest.TestCase):
             self.assertIsNotNone(self.sample(x, 3))
         self.assertIsNone(self.sample(3.8, 2.2))
 
-    def test_precise_thin_layer_warns_about_sampling_and_never_silently_disappears(self):
+    def test_mesh_thin_layer_survives_between_two_sample_rows(self):
         self.click("清空畫布")
         self.dimensions()
         self.set_sizes(x=0, y=2, w=12, h=0.005)
@@ -494,10 +495,287 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNotNone(self.sample(4, 2))
         self.set_sizes(y=2.005)
         self.click("套用尺寸")
-        self.assertIn("未涵蓋取樣點", status.inner_text())
+        self.assertEqual(self.page.locator("#dim-y").input_value(), "2.005")
+        self.assertIn("網格", status.inner_text())
+        self.assertIsNone(self.sample(4, 2))
+        self.assertIsNotNone(self.sample(4, 2.0075))
+        self.assertIsNone(self.sample(4, 2.011))
+        self.assertTrue(self.page.locator("#clear").is_enabled())
+        self.click("復原")
         self.assertIsNotNone(self.sample(4, 2))
         self.click("復原")
         self.assertIsNone(self.sample(4, 2))
+        self.click("重做")
+        self.click("重做")
+        self.assertIsNotNone(self.sample(4, 2.0075))
+        self.click("清空畫布")
+        self.assertIsNone(self.sample(4, 2.0075))
+
+    def test_mesh_solid_coverage_does_not_round_to_a_nearby_sample(self):
+        self.click("清空畫布")
+        self.dimensions()
+        self.set_sizes(x=2.003, y=0, w=0.005, h=8)
+        self.click("建立圖形")
+        self.assertIsNotNone(self.sample(2.005, 3))
+        self.assertIsNone(self.sample(2, 3))
+        self.assertIsNone(self.sample(2.01, 3))
+        self.set_sizes(w=1e-18)
+        self.click("套用尺寸")
+        self.assertTrue(self.page.locator("#geomStatus.warn").is_visible())
+        self.assertIsNotNone(self.sample(2.005, 3))
+
+    def solid(self, letter, x, y, w, h):
+        self.dimensions()
+        self.page.locator("#target").select_option(letter)
+        self.page.locator("#objects").select_option(index=0)
+        self.page.locator("#geomType").select_option("rect")
+        self.set_sizes(x=x, y=y, w=w, h=h)
+        self.click("建立圖形")
+        self.assertEqual(self.page.locator("#applySize").inner_text(), "套用尺寸")
+
+    def mesh(self, spacing=1, count=2):
+        mesh = self.page.evaluate("""([h,m]) => typeof buildMesh === "function"
+            ? buildMesh(geometry,h,m) : null""", [spacing, count])
+        self.assertIsNotNone(mesh, "無法從實體座標產生二維網格")
+        return mesh
+
+    def areas(self, mesh):
+        areas = [0.0]*7
+        x, y = mesh["x"], mesh["y"]
+        self.assertEqual(len(mesh["cells"]), len(y)-1)
+        for j, row in enumerate(mesh["cells"]):
+            self.assertEqual(len(row), len(x)-1)
+            for i, owner in enumerate(row):
+                areas[owner] += (x[i+1]-x[i])*(y[j+1]-y[j])
+        return areas
+
+    def test_mesh_interfaces_stay_fixed_when_density_changes(self):
+        self.click("清空畫布")
+        self.solid("A", 0, 0, 12, 4.003)
+        self.solid("C", 0, 4.003, 12, 0.005)
+        self.solid("E", 4, 4.008, 4, 1)
+        for h, count in [(1, 2), (0.3, 5)]:
+            mesh = self.mesh(h, count)
+            for axis, length in [("x", 12), ("y", 8)]:
+                nodes = mesh[axis]
+                self.assertEqual((nodes[0], nodes[-1]), (0, length))
+                for a, b in zip(nodes, nodes[1:]):
+                    self.assertLess(a, b)
+                    self.assertLessEqual(b-a, h+1e-12)
+            y = mesh["y"]
+            lo, hi = y.index(4.003), y.index(4.008)
+            self.assertEqual(hi-lo, count)
+            for j in range(lo, hi):
+                self.assertEqual(set(mesh["cells"][j]), {3})
+                self.assertAlmostEqual(y[j+1]-y[j], 0.005/count, delta=1e-12)
+            for area, expected in zip(self.areas(mesh), [43.904,48.036,0,0.06,0,4,0]):
+                self.assertAlmostEqual(area, expected, delta=1e-10)
+
+    def test_mesh_vertical_layer_and_overpaint_preserve_same_material_ids(self):
+        self.click("清空畫布")
+        self.solid("A", 0, 0, 12, 8)
+        self.solid("B", 0.1, 0, 0.2, 8)
+        self.solid("C", 0.3, 0, 0.005, 8)
+        self.solid("B", 0.3, 2, 0.005, 4)
+        mesh = self.mesh()
+        self.assertEqual(mesh["x"][:7], [0, 0.05, 0.1, 0.2, 0.3, 0.3025, 0.305])
+        for area, expected in zip(self.areas(mesh), [0,94.36,1.62,0.02,0,0,0]):
+            self.assertAlmostEqual(area, expected)
+
+    def test_mesh_moving_a_cutout_cannot_expose_erased_material(self):
+        self.click("清空畫布")
+        self.solid("A", 0, 0, 4, 4)
+        self.solid("B", 1, 1, 2, 2)
+        self.start_move()
+        self.drag((2, 2), (7, 2))
+        self.assertIsNone(self.sample(2, 2))
+        self.assertIn("error", self.mesh())
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 12)
+
+    def test_mesh_translation_tracks_world_coordinates_on_undo(self):
+        self.create_block(x=2.28, w=3)
+        self.start_move()
+        self.drag((3, 3), (0.3, 3))
+        self.assertEqual(self.mesh()["x"][:4], [0, 1, 2, 3])
+        self.click("復原")
+        self.assertIn(2.28, self.mesh()["x"])
+        self.click("重做")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 6)
+
+    def test_mesh_limits_and_sampled_operations_do_not_return_partial_cells(self):
+        self.create_block()
+        for h, count in [(0.00001, 2), (0, 2), (1, 1.5), (1, 0)]:
+            self.assertIn("error", self.mesh(h, count))
+        self.click("橡皮擦")
+        self.page.mouse.click(*self.position(3, 3))
+        self.assertIn("error", self.mesh())
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 8)
+
+    def mesh_panel(self):
+        button = self.page.get_by_role("button", name="網格預覽", exact=True)
+        self.assertTrue(button.is_visible(), "缺少網格預覽")
+        button.click()
+
+    def download_mesh(self):
+        with self.page.expect_download() as event:
+            self.click("匯出網格")
+        return json.loads(event.value.path().read_text(encoding="utf-8"))
+
+    def test_mesh_ui_demo_focus_export_and_undo(self):
+        self.mesh_panel()
+        self.assertIn("曲", self.page.locator("#meshStatus").inner_text())
+        self.click("載入 5 nm 範例")
+        metrics = self.page.locator("#bandMetrics")
+        self.assertIn("5 nm", metrics.inner_text())
+        self.assertIn("5 格", metrics.inner_text())
+        self.assertIn("1 nm", metrics.inner_text())
+        self.assertTrue(self.page.locator("#meshGrid").is_visible())
+        detail = self.page.locator("#meshDetail")
+        self.assertEqual(detail.evaluate("""c => [...c.getContext("2d")
+            .getImageData(c.width*0.1,c.height*0.5,1,1).data]"""), [144,224,202,255])
+        data = self.download_mesh()
+        self.assertEqual(data["unit"], "μm")
+        self.assertEqual(data["regions"]["3"], {"id": "C", "material": "SiO₂"})
+        self.assertAlmostEqual(self.areas(data)[3], 0.06)
+        self.assertEqual(data["y"][9:15], [4.003,4.004,4.005,4.006,4.007,4.008])
+        self.assertEqual(data["cells"][0][0], 1)
+        self.assertEqual(data["cells"][-1][-1], 0)
+        self.assertEqual(data["cells"][14][12], 5)
+        self.click("復原")
+        self.assertIn("曲", self.page.locator("#meshStatus").inner_text())
+        self.assertIsNotNone(self.sample(4, 4))
+        self.click("重做")
+        self.assertIn("5 nm", metrics.inner_text())
+
+    def test_mesh_ui_density_changes_do_not_discard_geometry_or_show_stale_grid(self):
+        self.click("清空畫布")
+        self.solid("C", 0, 4.003, 12, 0.005)
+        self.mesh_panel()
+        h = self.page.locator("#meshStep")
+        count = self.page.locator("#meshCount")
+        h.fill("0.000001")
+        self.assertTrue(self.page.locator("#meshGrid").is_hidden())
+        self.assertTrue(self.page.locator("#meshSave").is_disabled())
+        self.assertIn("過密", self.page.locator("#meshStatus").inner_text())
+        h.fill("1")
+        count.fill("2")
+        self.assertIn("2.5 nm", self.page.locator("#bandMetrics").inner_text())
+        self.set_sizes(h=0.008)
+        self.click("套用尺寸")
+        self.assertIn("8 nm", self.page.locator("#bandMetrics").inner_text())
+        self.click("銅")
+        self.assertEqual(self.download_mesh()["regions"]["3"]["material"], "Cu")
+        self.click("復原")
+        self.click("復原")
+        self.assertIn("2.5 nm", self.page.locator("#bandMetrics").inner_text())
+        self.click("畫筆")
+        self.page.mouse.click(*self.position(1, 1))
+        self.assertIn("實心", self.page.locator("#meshStatus").inner_text())
+        self.assertTrue(self.page.locator("#meshSave").is_disabled())
+        self.click("復原")
+        self.assertTrue(self.page.locator("#meshSave").is_enabled())
+        self.click("清空畫布")
+        self.assertTrue(self.page.locator("#meshDetail").is_hidden())
+
+    def test_mesh_ui_vertical_focus_and_small_touch_layout(self):
+        self.click("清空畫布")
+        self.solid("C", 2.003, 0, 0.005, 8)
+        self.click("區域 C")
+        self.page.set_viewport_size({"width":320, "height":800})
+        self.mesh_panel()
+        band = self.page.locator("#meshBand")
+        self.assertIn("x", band.locator("option:checked").inner_text())
+        self.assertIn("5 nm", self.page.locator("#bandMetrics").inner_text())
+        band.select_option(index=0)
+        self.assertIn("2003 nm", self.page.locator("#bandMetrics").inner_text())
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        self.page.locator("#meshToggle").tap()
+        self.assertTrue(self.page.locator("#meshGrid").is_hidden())
+        self.assertIsNotNone(self.sample(2.005, 3))
+
+    def test_mesh_drag_keeps_plot_still_and_releases_preview_after_collision(self):
+        self.mesh_panel()
+        self.start_move()
+        x, y = self.position(4,4)
+        top = self.canvas.bounding_box()["y"]
+        mouse = self.page.mouse
+        mouse.move(x,y)
+        mouse.down()
+        mouse.move(*self.position(4,5))
+        self.assertAlmostEqual(self.canvas.bounding_box()["y"], top, delta=1)
+        self.assertTrue(self.page.locator("#meshSave").is_disabled())
+        mouse.up()
+        self.assertNotIn("error", self.mesh())
+        self.assertEqual(self.sample(4,5), math.exp(-1/8))
+        self.drag((4,5), (7,4))
+        self.assertTrue(self.page.locator("#meshGrid").is_visible())
+        self.assertTrue(self.page.locator("#meshSave").is_enabled())
+        self.assertNotIn("error", self.mesh())
+        self.click("復原")
+        self.assertIsNone(self.sample(4,6.5))
+
+    def test_mesh_detail_samples_true_cell_centres_in_both_orientations(self):
+        self.mesh_panel()
+        self.click("載入 5 nm 範例")
+        self.click("區域 C")
+        detail = self.page.locator("#meshDetail")
+        detail.tap(position={"x": 9, "y": 45})
+        self.assertIn("4.0055", self.page.locator("#coords").inner_text())
+        self.assertIn("SiO₂", self.page.locator("#owner").inner_text())
+        self.assertNotEqual(self.page.locator("#value").inner_text(), "未作用")
+        self.click("清空畫布")
+        self.solid("C", 2.003, 0, 0.005, 8)
+        self.page.set_viewport_size({"width":390, "height":800})
+        detail.tap(position={"x": 9, "y": 45})
+        self.assertIn("2.0055", self.page.locator("#coords").inner_text())
+        self.assertIn("SiO₂", self.page.locator("#owner").inner_text())
+
+    def test_mesh_wall_limits_include_unsampled_parts_of_the_same_region(self):
+        self.click("清空畫布")
+        self.solid("A", 2, 2, 1, 1)
+        self.solid("A", 10.003, 0, 0.005, 8)
+        self.start_move()
+        self.drag((2.5,2.5), (6.5,2.5))
+        mesh = self.mesh()
+        self.assertAlmostEqual(self.areas(mesh)[1], 1.04)
+        self.page.locator("#objects").select_option(index=1)
+        left = float(self.page.locator("#dim-x").input_value())
+        self.page.locator("#objects").select_option(index=2)
+        thin = float(self.page.locator("#dim-x").input_value())
+        self.assertGreater(left, 3.97)
+        self.assertAlmostEqual(thin-left, 8.003)
+        self.click("復原")
+        self.solid("B", 11, 0, 1, 8)
+        self.start_move()
+        self.drag((2.5,2.5), (6.5,2.5))
+        self.assertIn("重疊", self.page.locator("#tip").inner_text())
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 1.04)
+        self.assertIsNotNone(self.sample(2.5, 2.5))
+
+    def test_mesh_tiny_circle_uses_physical_radius_at_the_cell_centre(self):
+        self.click("清空畫布")
+        self.dimensions()
+        self.page.locator("#geomType").select_option("circle")
+        self.set_sizes(x=3, y=4, r=0.000001)
+        self.click("建立圖形")
+        self.assertIsNotNone(self.sample(3,4.000001))
+        self.assertIsNone(self.sample(3,4.0000012))
+        mesh = self.mesh(count=5)
+        i, j = mesh["x"].index(2.999999), mesh["y"].index(3.999999)
+        self.assertEqual(mesh["cells"][j][i], 0)
+        self.assertEqual(mesh["cells"][j+2][i+2], 1)
+
+    def test_mesh_follow_and_undo_keep_a_fractional_wall_displacement(self):
+        self.create_block(x=2.00345678, w=3)
+        self.follow_region()
+        self.start_move()
+        self.drag((3,3), (0.2,3))
+        self.assertAlmostEqual(self.page.evaluate("parameters.cx"), 1.99654322, delta=1e-11)
+        self.click("復原")
+        self.assertAlmostEqual(self.page.evaluate("parameters.cx"), 4, delta=1e-11)
+        self.assertEqual(self.page.locator("#dim-x").input_value(), "2.00345678")
 
     def test_line_previews_then_commits_one_undoable_stroke(self):
         self.click("直線")

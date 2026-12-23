@@ -51,8 +51,28 @@ h3,.label{font-size:14px;font-weight:650}
 .tool-options select{padding:5px 7px}
 #tip{margin:0;flex:1 1 240px;font-size:13px}
 #tip.warn{color:#ad4914}
-#measure{font-size:13px;color:var(--green);padding:5px 9px;gap:5px}
-#measure[aria-expanded=true]{background:var(--mint);border-color:#8fcac0}
+.board>.row{flex-wrap:wrap}
+#measure,#meshToggle{font-size:13px;color:var(--green);padding:5px 9px;gap:5px}
+.board button[aria-expanded=true]{background:var(--mint);border-color:#8fcac0}
+#meshPanel{margin-top:10px;padding:12px;border:1px solid #bfdcd9;background:#f4fbfa;border-radius:12px;font-size:13px}
+#meshPanel .row{flex-wrap:wrap}
+#meshPanel label{white-space:nowrap}
+#meshPanel input{width:63px;background:white;font-size:14px}
+#meshPanel button,#meshPanel select{padding:6px 8px}
+#meshPanel button{color:var(--green)}
+#meshStatus{color:var(--sub);font-size:12px;line-height:1.6;margin-top:9px}
+#meshStatus.warn{color:#a54110}
+#meshFocus{margin-top:10px;border-top:1px solid #d7e9e6;padding-top:10px}
+#meshBand{min-width:0;max-width:100%;color:var(--ink)}
+#bandMetrics{color:#00665f;overflow-wrap:anywhere}
+#meshDetail{height:90px;margin:9px 0 6px;touch-action:manipulation;box-shadow:0 0 0 1px #abc9c5}
+#meshFocus[aria-busy=true]{opacity:.45;pointer-events:none}
+#coords{white-space:normal;overflow-wrap:anywhere}
+#meshKeys{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;color:var(--sub);font-size:12px}
+#meshKeys span{display:flex;align-items:center;gap:5px}
+#meshKeys .chip{width:12px;height:12px;border-radius:3px}
+#meshGrid{position:absolute;inset:0;width:100%;height:100%;background:none;pointer-events:none;box-shadow:none}
+.plot:has(#meshGrid:not([hidden])) .grid{display:none}
 #dimensions{margin:8px 0 12px;background:#f4f8fa;border:1px solid var(--line);border-radius:12px;padding:12px}
 #dimensions .row{flex-wrap:wrap}
 #dimensions select,#applySize{font-size:13px;padding:6px 8px}
@@ -70,8 +90,13 @@ h3,.label{font-size:14px;font-weight:650}
   #objects{flex:1 0 100%}
   #geomType,#geomMode{flex:1}
   #fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  #measure{padding:5px 7px}
-  #measure .ico{display:none}
+  #measure,#meshToggle{padding:5px 7px}
+  #measure .ico,#meshToggle .ico{display:none}
+  #meshPanel{padding:9px}
+  #meshPanel .push{margin-left:0}
+  #meshPanel .row{gap:6px}
+  #meshPanel input{width:51px}
+  #meshPanel label{font-size:12px}
 }
 #preview{position:absolute;inset:0;pointer-events:none;background:none;box-shadow:none}
 .materials h2{font-size:16px}
@@ -193,6 +218,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
     <div class="row">
       <h2>材料畫布</h2>
       <button id="measure" aria-expanded="false" aria-controls="dimensions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 6v5m5-5v3m5-3v5"/></svg>圖形參數</button>
+      <button id="meshToggle" aria-expanded="false" aria-controls="meshPanel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>網格預覽</button>
       <label class="check push"><input type="checkbox" id="layer" checked>疊加源項</label>
     </div>
     <div class="tools">
@@ -244,9 +270,29 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <button type="submit" id="applySize">建立圖形</button>
       </div>
     </form>
+    <section id="meshPanel" aria-label="實心材料網格" hidden>
+      <div class="row">
+        <label>最大間距 <input type="number" id="meshStep" step="any" value="0.5"> μm</label>
+        <label>每區間至少 <input type="number" id="meshCount" min="1" step="1" value="5"> 格</label>
+        <button id="meshDemo" class="push" title="以矽、二氧化矽和鋁取代畫布，可按復原">載入 5 nm 範例</button>
+        <button id="meshSave" disabled title="下載座標和逐格區域編號（JSON）">匯出網格</button>
+      </div>
+      <p id="meshStatus" role="status"></p>
+      <div id="meshFocus" hidden>
+        <div class="row">
+          <label for="meshBand">放大區間</label>
+          <select id="meshBand"></select>
+          <strong id="bandMetrics" class="push"></strong>
+        </div>
+        <canvas id="meshDetail" width="1440" height="180" aria-label="所選區間的材料與網格，縱向拉伸顯示。點選格心取樣。"></canvas>
+        <div id="meshKeys"></div>
+        <small id="meshReading">點選上圖可在格心取樣。</small>
+      </div>
+    </section>
     <figure class="plot">
       <canvas id="field" width="721" height="481" tabindex="0" aria-label="材料與源項。點擊取樣，或使用方向鍵移動取樣點。" aria-describedby="tip"></canvas>
       <div class="grid"></div>
+      <canvas id="meshGrid" width="1440" height="960" aria-hidden="true" hidden></canvas>
       <canvas id="preview" width="721" height="481" aria-hidden="true"></canvas>
       <div class="ticks xt"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><i class="unit">x / μm</i></div>
       <div class="ticks yt"><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span><i class="unit">y / μm</i></div>
@@ -389,7 +435,7 @@ let regions = new Uint8Array(W*H);
 let offsets;
 // Immutable edit lists are shared by undo snapshots. Only numeric changes to
 // earlier figures require replay. Ordinary drawing still updates the live map.
-let scene, selected;
+let scene, selected, geometry;
 let scope, tool, probe, stroke, curve, following;
 const past = [], future = [];
 const clamp = (v, max) => Math.min(max,Math.max(0,v));
@@ -402,9 +448,16 @@ function valueAt(id,x,y) {
   const {cx,cy,amp,sigma} = parameters;
   return amp * Math.exp(-((x-cx)**2 + (y-cy)**2)/(2*sigma*sigma));
 }
+function ownerAt(x,y) {
+  // A thin solid may lie entirely between the painting canvas's samples.
+  if (geometry?.figures && !(stroke && (tool==='paint' || tool==='erase'))) {
+    return solidOwner(geometry.figures,x,y);
+  }
+  return regions[index(x,y)];
+}
 function sample(x,y) {
   if (!onCanvas(x,y)) return null;
-  return valueAt(regions[index(x,y)],x,y);
+  return valueAt(ownerAt(x,y),x,y);
 }
 function intensity(value) {
   if (value === null) return '未作用';
@@ -419,8 +472,9 @@ function place(item,x,y) {
 function locate(x,y) {
   probe = [x,y];
   place($('probe'),x,y);
-  $('coords').value = '('+x.toFixed(2)+', '+y.toFixed(2)+')';
-  $('owner').value = regionName(regions[index(x,y)]);
+  const coord=v=>v===+v.toFixed(2)?v.toFixed(2):String(meshCoord(v));
+  $('coords').value = '('+coord(x)+', '+coord(y)+')';
+  $('owner').value = regionName(ownerAt(x,y));
   $('value').value = intensity(sample(x,y));
 }
 for (const [x,y] of anchors) {
@@ -501,7 +555,7 @@ function render() {
     (parameters.gate ? ' ∩ { x ≥ '+parameters.xmin+' μm }' : '');
   anchors.forEach(([x,y],i) => {
     const cells = $('points').rows[i].cells, v = sample(x,y);
-    cells[1].textContent = regionName(regions[index(x,y)]);
+    cells[1].textContent = regionName(ownerAt(x,y));
     cells[2].textContent = intensity(v);
     cells[2].classList.toggle('inactive',v===null);
   });
@@ -510,10 +564,12 @@ function render() {
 function updateHistory() {
   $('undo').disabled = !curve && !past.length;
   $('redo').disabled = Boolean(curve) || !future.length;
-  $('clear').disabled = !regions.some(Boolean);
+  $('clear').disabled = !scene.length;
 }
 function geometryChanged() {
+  geometry=solidGeometry();
   updateMaterials();
+  refreshMesh();
   if (!stroke && !$('dimensions').hidden) refreshFigures();
   labelRegions();
   updateHistory();
@@ -569,11 +625,10 @@ for (const [id,symbol,label,min,max,step] of controls) {
 }
 bindNumber($('xmin'));
 // Keep the physical centre and cutoff even if the peak lies beyond the canvas.
-// A wall may be a fraction of a normal drag step away. Keep exact multiples
-// of 1/60 μm internally, including when undoing a move to the wall.
+// Solid geometry may stop between painting samples at a wall.
 function shiftSource(dx,dy) {
   for (const [id,delta,limit] of [['cx',dx,12],['cy',dy,8],['xmin',dx,12]]) {
-    const value = (Math.round(parameters[id]*scale*100000)+delta*100000)/(scale*100000);
+    const value = meshCoord(parameters[id]+delta/scale);
     parameters[id] = value;
     const field = $(id);
     const inputs = id==='xmin' ? [field] : [field,field.previousElementSibling];
@@ -809,19 +864,22 @@ const stencil = document.createElement('canvas');
 stencil.width=W; stencil.height=H;
 const ink = stencil.getContext('2d',{willReadFrequently:true});
 function inSolid(f,x,y) {
-  if (f.kind==='circle') return (x-f.x)**2+(y-f.y)**2<=f.r**2+1e-12;
+  if (f.kind==='circle') return (x-f.x)**2+(y-f.y)**2<=(f.r+1e-12)**2;
   // Signed distances to the core rectangle give a rounded corner of radius r.
   const r=f.r || 0;
   const dx=Math.max(0,Math.abs(x-f.x-f.w/2)-(f.w/2-r));
   const dy=Math.max(0,Math.abs(y-f.y-f.h/2)-(f.h/2-r));
-  return r ? dx*dx+dy*dy<=r*r+1e-12 : dx<=1e-12 && dy<=1e-12;
+  return r ? dx*dx+dy*dy<=(r+1e-12)**2 : dx<=1e-12 && dy<=1e-12;
 }
 function rasterize(map,f) {
   let hit=false;
   if (f.solid) {
     // The dimensions are the outer material limits, without a pen overhang.
-    for (let j=0; j<H; j++) {
-      for (let i=0; i<W; i++) {
+    const b=bounds(f);
+    const left=Math.max(0,Math.floor(b.x0*scale)), right=Math.min(W-1,Math.ceil(b.x1*scale));
+    const top=Math.max(0,Math.floor((8-b.y1)*scale)), bottom=Math.min(H-1,Math.ceil((8-b.y0)*scale));
+    for (let j=top; j<=bottom; j++) {
+      for (let i=left; i<=right; i++) {
         if (!inSolid(f,i/scale,(H-1-j)/scale)) continue;
         map[j*W+i]=f.id;
         hit=true;
@@ -894,15 +952,45 @@ function shiftedMap(source,id,dx,dy) {
   }
   return {regions:map};
 }
+// Rectangles, rounded rectangles and circles are all rectangles dilated by
+// a disk (possibly of radius zero). Compare the distances between their cores.
+function touchesOther(figures,id) {
+  const boxes=figures.map(bounds);
+  return boxes.some(a=>a.id===id && boxes.some(b=>{
+    if (b.id===id) return false;
+    const r=a.radius+b.radius;
+    const x=Math.max(a.x0-b.x1+r,b.x0-a.x1+r,0);
+    const y=Math.max(a.y0-b.y1+r,b.y0-a.y1+r,0);
+    return Math.hypot(x,y)<=r+1e-12;
+  }));
+}
 function translateRegion(s,dx,dy) {
-  const {id,before}=s;
-  const moved=shiftedMap(before.regions,id,dx,dy);
-  if (moved.error) return moved;
+  const {id,before,solids}=s;
   const next = before.offsets.slice(), [x,y] = next[id];
   next[id] = [x+dx,y+dy];
+  if (solids) {
+    const entries=solids.map(f=>f.id===id ?
+      {...f,x:meshCoord(f.x+dx/scale),y:meshCoord(f.y+dy/scale),origin:next[id]} : f);
+    if (touchesOther(entries,id)) return {error:'與其他區域重疊，請改選空位。'};
+    return {...before,scene:entries,regions:rebuild(entries).regions,offsets:next,assignments:before.assignments.slice()};
+  }
+  const moved=shiftedMap(before.regions,id,dx,dy);
+  if (moved.error) return moved;
   return {...before, regions:moved.regions, offsets:next, assignments:before.assignments.slice()};
 }
 function dragLimits(id) {
+  // Translate isolated solids directly so the same physical displacement
+  // applies to every part, even if a part has no painting samples.
+  if (scene.every(f=>f.solid) && !touchesOther(scene,id)) {
+    let left=12, right=12, up=8, down=8;
+    for (const f of scene) {
+      if (f.id!==id) continue;
+      const b=bounds(f);
+      left=Math.min(left,b.x0); right=Math.min(right,12-b.x1);
+      down=Math.min(down,b.y0); up=Math.min(up,8-b.y1);
+    }
+    return {left:left*scale,right:right*scale,up:up*scale,down:down*scale,solids:scene};
+  }
   let left=W, right=0, top=H, bottom=0;
   for (let n=0; n<regions.length; n++) {
     if (regions[n]!==id) continue;
@@ -969,7 +1057,7 @@ function rebuild(entries) {
     } else if (f.kind==='fill') {
       map=refill(map,f,entries[i-1]);
       if (!map) return {error:'修改會使後續填色失去邊界或改填其他材料，已保留原圖。'};
-    } else if (!rasterize(map,f)) {
+    } else if (!rasterize(map,f) && !f.solid) {
       return {error:'圖形未涵蓋取樣點，請檢查位置與尺寸。'};
     }
   }
@@ -998,6 +1086,221 @@ function displayedFigure(f) {
   }
   return result;
 }
+function solidOwner(figures,x,y) {
+  for (let k=figures.length-1; k>=0; k--) {
+    if (inSolid(figures[k],x,y)) return figures[k].id;
+  }
+  return 0;
+}
+function bounds(f) {
+  const r=f.kind==='circle'?f.r:0;
+  return {id:f.id,radius:f.r || 0,x0:f.x-r,x1:f.x+(f.w ?? r),y0:f.y-r,y1:f.y+(f.h ?? r)};
+}
+function solidGeometry() {
+  if (stroke && tool==='move') return {error:'放開後更新網格。'};
+  if (scene.some(f=>!f.solid && f.kind!=='move')) {
+    return {error:'畫筆、輪廓或油漆桶使用畫布取樣。請改用實心圖形建網，或復原這些筆跡。'};
+  }
+  // Only raster moves need a separate command. Translating the original
+  // figure could fill a hole that should stay blank after an overpaint.
+  if (scene.some(f=>f.kind==='move' && (f.dx || f.dy))) {
+    return {error:'平移時有區域相接或覆蓋，無法確定切口。請復原平移，改用座標調整。'};
+  }
+  return {figures:scene.filter(f=>f.solid).map(displayedFigure)};
+}
+
+// Keep interface coordinates independent of both pixel pitch and mesh density.
+// Rounding in μm avoids a spurious interval between 0.1+0.2 and 0.3.
+const meshCoord = v=>+v.toFixed(12);
+function meshIntervals(axis,end,boxes,h,minimum) {
+  const marks=new Set([0,end]);
+  for (const b of boxes) {
+    marks.add(meshCoord(clamp(b[axis+'0'],end)));
+    marks.add(meshCoord(clamp(b[axis+'1'],end)));
+  }
+  const points=[...marks].sort((a,b)=>a-b);
+  return points.slice(1).map((hi,i)=>{
+    const lo=points[i], length=hi-lo;
+    const count=Math.max(minimum,Math.ceil(meshCoord(length/h)));
+    return {axis,lo,hi,count};
+  });
+}
+function meshNodes(intervals) {
+  const nodes=[0];
+  for (const band of intervals) {
+    band.start=nodes.length-1;
+    const {lo,hi,count}=band;
+    for (let i=1; i<count; i++) nodes.push(meshCoord(lo+(hi-lo)*i/count));
+    nodes.push(hi);
+  }
+  return nodes;
+}
+function buildMesh(model,h,minimum) {
+  if (model.error) return {error:model.error};
+  const {figures}=model;
+  if (!figures.length) return {error:'請先建立實心圖形，或載入薄層範例。'};
+  if (!Number.isFinite(h) || h<=0 || !Number.isSafeInteger(minimum) || minimum<1) {
+    return {error:'最大間距須大於零，每區間格數須為正整數。'};
+  }
+  const boxes=figures.map(bounds);
+  const xs=meshIntervals('x',12,boxes,h,minimum), ys=meshIntervals('y',8,boxes,h,minimum);
+  const sum=bands=>bands.reduce((s,b)=>s+b.count,0);
+  const total=sum(xs)*sum(ys);
+  if (total>120000 || total*figures.length>12000000) {
+    return {error:'網格過密，請增大間距或減少每區間格數。預覽最多 120,000 格，圖形多時會再限縮。'};
+  }
+  const bands=xs.concat(ys);
+  if (bands.some(b=>(b.hi-b.lo)/b.count<1e-11)) {
+    return {error:'格線過近，請檢查相鄰界面座標或減少每區間格數。'};
+  }
+  const x=meshNodes(xs), y=meshNodes(ys);
+  // Row zero is at the bottom. Blank cells have ID 0, with no implied material.
+  const cells=[];
+  for (let j=0; j<y.length-1; j++) {
+    const row=[];
+    for (let i=0; i<x.length-1; i++) {
+      row.push(solidOwner(figures,(x[i]+x[i+1])/2,(y[j]+y[j+1])/2));
+    }
+    cells.push(row);
+  }
+  return {x,y,cells,bands,curved:figures.some(f=>f.r>0)};
+}
+
+let meshPreview;
+function refreshMesh() {
+  // Never collapse the focus panel while a pointer is captured. Otherwise
+  // the same clientY refers to a different physical point on release.
+  const pending=!!stroke && ['move','paint','erase'].includes(tool);
+  $('meshFocus').setAttribute('aria-busy',pending);
+  if (pending) {
+    $('meshGrid').hidden=$('meshSave').disabled=true;
+    return;
+  }
+  $('meshGrid').hidden=$('meshFocus').hidden=$('meshSave').disabled=true;
+  meshPreview=null;
+  if ($('meshPanel').hidden) return;
+  const mesh=buildMesh(geometry,$('meshStep').valueAsNumber,$('meshCount').valueAsNumber);
+  const status=$('meshStatus');
+  status.classList.toggle('warn',!!mesh.error);
+  if (mesh.error) {
+    status.textContent=mesh.error;
+    return;
+  }
+  const nx=mesh.x.length-1, ny=mesh.y.length-1;
+  status.textContent=nx+' × '+ny+' · '+(nx*ny).toLocaleString('en-US')+' 格　'+
+    (mesh.curved?'曲邊按格心判定，呈階梯近似。':'矩形邊界已對齊格線。')+'空白未指定材料。';
+  const menu=$('meshBand'), previous=menu.dataset.chosen;
+  const label=b=>b.axis+' · '+b.lo+' – '+b.hi+' μm';
+  menu.replaceChildren(...mesh.bands.map(b=>new Option(label(b))));
+  const narrowest=mesh.bands.reduce((a,b)=>b.hi-b.lo<a.hi-a.lo?b:a);
+  menu.value=mesh.bands.some(b=>label(b)===previous) ? previous : label(narrowest);
+  meshPreview=mesh;
+  $('meshGrid').hidden=$('meshFocus').hidden=$('meshSave').disabled=false;
+  drawMeshBand();
+}
+
+function drawMeshBand() {
+  const {x,y,cells,bands}=meshPreview;
+  const band=bands[$('meshBand').selectedIndex], {axis,lo,hi,start,count}=band;
+  const nm=v=>+((v*1000).toPrecision(8));
+  $('meshReading').textContent='點選上圖可在格心取樣。';
+  $('bandMetrics').textContent=nm(hi-lo)+' nm　·　'+count+' 格 × '+nm((hi-lo)/count)+' nm';
+  const grid=$('meshGrid'), g=grid.getContext('2d'), sx=grid.width/12, sy=grid.height/8;
+  g.clearRect(0,0,grid.width,grid.height);
+  g.fillStyle='#17445650';
+  for (const u of x) g.fillRect(u*sx,0,1.5,grid.height);
+  for (const v of y) g.fillRect(0,(8-v)*sy,grid.width,1.5);
+  const vertical=axis==='y';
+  g.strokeStyle='#00776c'; g.lineWidth=3;
+  if (vertical) g.strokeRect(0,(8-hi)*sy,grid.width,(hi-lo)*sy);
+  else g.strokeRect(lo*sx,0,(hi-lo)*sx,grid.height);
+
+  // Stretch only the selected interval. For an x interval, transpose the
+  // view so that even a vertical nanometre layer has room for its rows.
+  const strip=$('meshDetail'), c=strip.getContext('2d');
+  const across=vertical?x:y, unit=strip.width/across.at(-1), height=strip.height/count;
+  const seen=new Set();
+  c.clearRect(0,0,strip.width,strip.height);
+  for (let j=0; j<count; j++) {
+    const top=strip.height-(j+1)*height;
+    for (let i=0; i<across.length-1; i++) {
+      const id=vertical?cells[start+j][i]:cells[i][start+j];
+      seen.add(id);
+      c.fillStyle=cssColor(id?material(id).fill:blank);
+      c.fillRect(across[i]*unit,top,(across[i+1]-across[i])*unit,height);
+    }
+  }
+  c.fillStyle='#153e514d';
+  for (const v of across) c.fillRect(v*unit,0,1.5,strip.height);
+  for (let j=1; j<count; j++) c.fillRect(0,j*height,strip.width,1.5);
+  const keys=$('meshKeys');
+  keys.replaceChildren();
+  for (const id of seen) {
+    const item=document.createElement('span'), chip=document.createElement('i');
+    chip.className='chip';
+    tint(chip,id?material(id):{fill:blank,rim:[166,189,199]});
+    item.append(chip,regionName(id));
+    keys.append(item);
+  }
+  const axes=document.createElement('span');
+  axes.className='push';
+  axes.textContent=vertical?'x →　y ↑ 放大':'y →　x ↑ 放大';
+  keys.append(axes);
+}
+$('meshDetail').onclick=e=>{
+  if (stroke || !meshPreview) return;
+  const {x,y,bands}=meshPreview;
+  const {axis,start,count}=bands[$('meshBand').selectedIndex];
+  const box=$('meshDetail').getBoundingClientRect();
+  const u=clamp((e.clientX-box.left)/box.width,1), v=clamp((box.bottom-e.clientY)/box.height,1);
+  const across=axis==='y'?x:y;
+  const i=across.findIndex(value=>value>u*across.at(-1));
+  const col=i===-1?across.length-2:i-1, row=start+Math.min(count-1,Math.floor(v*count));
+  const [a,b]=axis==='y'?[col,row]:[row,col];
+  const cx=(x[a]+x[a+1])/2, cy=(y[b]+y[b+1])/2;
+  chooseTool('inspect');
+  locate(cx,cy);
+  $('meshReading').textContent='格心 '+$('coords').value+' μm　'+$('owner').value;
+};
+$('meshBand').onchange=()=>{
+  $('meshBand').dataset.chosen=$('meshBand').value;
+  drawMeshBand();
+};
+$('meshStep').oninput=$('meshCount').oninput=refreshMesh;
+$('meshToggle').onclick=()=>{
+  cancelDrawing();
+  const panel=$('meshPanel');
+  panel.hidden=!panel.hidden;
+  $('meshToggle').setAttribute('aria-expanded',!panel.hidden);
+  refreshMesh();
+};
+$('meshDemo').onclick=()=>{
+  chooseTool('inspect');
+  const before=snapshot();
+  assignments[1]=0; assignments[3]=1; assignments[5]=3;
+  // Neither face of this oxide lies on a painting sample.
+  const rect=(id,x,y,w,h)=>({kind:'rect',solid:true,id,x,y,w,h,thickness:0.1,origin:offsets[id]});
+  scene=[rect(1,0,0,12,4.003),rect(3,0,4.003,12,0.005),rect(5,4,4.008,4,1)];
+  selected=1;
+  regions=rebuild(scene).regions;
+  delete $('meshBand').dataset.chosen;
+  commit(before);
+  tip('已載入 5 nm 氧化層。可按「圖形參數」修改，按「復原」回到先前畫布。');
+};
+$('meshSave').onclick=()=>{
+  if (!meshPreview) return;
+  const {x,y,cells,curved}=meshPreview;
+  const regions={0:null};
+  for (let id=1; id<letters.length; id++) regions[id]={id:letters[id],material:material(id).label};
+  const data={unit:'μm',x,y,cells,regions,curved,order:'cells[y][x], bottom to top, left to right'};
+  const file=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const link=document.createElement('a');
+  link.download='device-mesh.json';
+  link.href=URL.createObjectURL(file);
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+
 function fitsCanvas(f) {
   if (f.kind==='circle') return f.x>=f.r && f.y>=f.r && f.x+f.r<=12 && f.y+f.r<=8;
   if (closedShape(f.kind)) return onCanvas(f.x,f.y) && onCanvas(f.x+f.w,f.y+f.h);
@@ -1059,7 +1362,7 @@ function showFields() {
   for (const key of keys) {
     const label=document.createElement('label'), input=document.createElement('input');
     label.textContent=key==='r' && kind==='rounded'?'圓角半徑':names[key] || origin+' '+key;
-    Object.assign(input,{id:'dim-'+key,name:key,type:'number',required:true,step:'any',value:pretty(f[key])});
+    Object.assign(input,{id:'dim-'+key,name:key,type:'number',required:true,step:'any',value:meshCoord(f[key])});
     label.append(input);
     $('fields').append(label);
   }
@@ -1071,7 +1374,8 @@ function updateFigureHint(message='',warning=false) {
   if (!message && f) {
     const span=f.kind==='circle' ? 2*f.r : Math.min(f.w ?? Infinity,f.h ?? Infinity);
     if (span<1/scale || (!f.solid && f.thickness<1/scale)) {
-      message='區域 '+letters[id]+' 的尺寸小於取樣間距（約 16.7 nm），預覽可能失真。';
+      message='區域 '+letters[id]+' 的尺寸小於 16.7 nm，畫布可能漏畫。'+
+        (geometry.figures?'尺寸已保留，請查看「網格預覽」。':'目前只能預覽取樣結果。');
       warning=true;
     }
   }
@@ -1091,6 +1395,7 @@ function readFigure() {
   if (f.w!==undefined && (f.w<=0 || f.h<=0)) return {error:'寬度和高度須大於 0。'};
   if (kind==='rounded' && (f.r<0 || f.r>Math.min(f.w,f.h)/2)) return {error:'圓角半徑須介於 0 和短邊的一半。'};
   if (kind==='circle' && f.r<=0) return {error:'半徑須大於 0。'};
+  if (solid && Math.min(f.w ?? 2*f.r,f.h ?? 2*f.r)<1e-9) return {error:'尺寸過小，無法可靠區分兩側界面。'};
   if (f.x===f.x2 && f.y===f.y2) return {error:'請指定不同的起點與終點。'};
   if (!fitsCanvas(f)) return {error:'請將圖形座標與尺寸設在 12 × 8 μm 畫布內。'};
   return f;
@@ -1183,6 +1488,7 @@ function move(e) {
   }
   stroke.x = x; stroke.y = y;
   if (changed) {
+    if (!stroke.changed) refreshMesh();
     stroke.changed = true;
     render();
   }
@@ -1199,7 +1505,7 @@ canvas.onpointerdown = e => {
     return;
   }
   if (tool==='move') {
-    const id = regions[index(x,y)];
+    const id = ownerAt(x,y);
     if (!id) {
       tip('請從有材料的位置開始拖曳。',true);
       return;
@@ -1231,12 +1537,12 @@ canvas.onpointerup = e => {
     // An aborted drag must not redirect the next stroke to a same-colour ID.
     if (tool==='move') {
       $('target').value = letters[finished.id];
-      scene=scene.concat({kind:'move',id:finished.id,dx:finished.dx,dy:finished.dy});
+      if (!finished.solids) scene=scene.concat({kind:'move',id:finished.id,dx:finished.dx,dy:finished.dy});
     } else {
       scene=scene.concat({kind:'ink',id:finished.id,runs:strokeRuns(finished.mask)});
     }
     commit(finished.before);
-  }
+  } else if (tool==='move') geometryChanged();
 };
 canvas.onlostpointercapture = canvas.onpointercancel = e => {
   if (e.pointerId===stroke?.pointer) cancelDrawing();
@@ -1249,6 +1555,9 @@ canvas.onkeydown = e => {
 };
 function reset() {
   stroke = null;
+  delete $('meshBand').dataset.chosen;
+  $('meshStep').value=0.5;
+  $('meshCount').value=5;
   past.length = future.length = 0;
   assignments = [null,0,0,1,2,3,4];
   offsets = letters.map(() => [0,0]);
