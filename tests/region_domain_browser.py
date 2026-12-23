@@ -185,7 +185,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_wall_irregular_margin_leaves_no_gap_or_source_drift(self):
         self.click("清空畫布")
-        self.click("矩形")
+        self.stroke_tool("矩形")
         self.drag((2.28, 2), (5, 6))
         self.follow_region()
         self.start_move()
@@ -343,7 +343,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_precise_dragged_shapes_keep_numeric_dimensions_across_tools(self):
         self.click("清空畫布")
-        self.click("圓角矩形")
+        self.stroke_tool("圓角矩形")
         self.drag((6, 5), (2, 2))
         self.dimensions()
         self.assertEqual(self.page.locator("#dim-x").input_value(), "2")
@@ -357,7 +357,7 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNone(self.sample(6, 4))
         self.click("油漆桶")
         self.page.mouse.click(*self.position(4, 3))
-        self.click("圓形")
+        self.stroke_tool("圓形")
         self.drag((9, 4), (10, 4))
         self.set_sizes(r=1.25)
         self.click("套用尺寸")
@@ -372,14 +372,14 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_precise_line_and_curve_edit_endpoints_and_through_point(self):
         self.click("清空畫布")
-        self.click("直線")
+        self.stroke_tool("直線")
         self.drag((1, 1), (8, 1.4))
         self.dimensions()
         self.set_sizes(y2=1, thickness=0.2)
         self.click("套用尺寸")
         self.assertIsNotNone(self.sample(8, 1))
         self.assertIsNone(self.sample(8, 1.4))
-        self.click("曲線")
+        self.stroke_tool("曲線")
         self.drag((2, 3), (6, 3))
         self.drag((4, 3), (4, 4))
         self.set_sizes(mx=4, my=5, x2=7)
@@ -444,7 +444,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_reedit_divider_keeps_original_filled_side(self):
         self.click("清空畫布")
-        self.click("直線")
+        self.stroke_tool("直線")
         self.drag((5, 0.05), (5, 7.95))
         self.page.locator("#target").select_option("C")
         self.click("油漆桶")
@@ -463,7 +463,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_reedit_outline_does_not_swallow_a_bucket_seed(self):
         self.click("清空畫布")
-        self.click("矩形")
+        self.stroke_tool("矩形")
         self.drag((2, 2), (6, 4))
         self.click("油漆桶")
         self.page.mouse.click(*self.position(2.1, 3))
@@ -777,8 +777,340 @@ class RegionDomainTests(unittest.TestCase):
         self.assertAlmostEqual(self.page.evaluate("parameters.cx"), 4, delta=1e-11)
         self.assertEqual(self.page.locator("#dim-x").input_value(), "2.00345678")
 
-    def test_line_previews_then_commits_one_undoable_stroke(self):
+    def stroke_tool(self, tool):
+        self.click(tool)
+        self.page.locator("#drawingStyle").select_option("ink")
+
+    def draw_points(self, tool, *points):
+        self.click(tool)
+        for point in points:
+            self.page.mouse.click(*self.position(*point))
+
+    def test_cad_clicks_have_no_material_thickness_and_cancel_cleanly(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (2, 3))
+        self.page.mouse.move(*self.position(7, 3))
+        self.assertTrue(self.page.locator("#width").is_hidden())
+        self.assertTrue(self.page.locator("#undo").is_enabled())
+        self.click("復原")
+        self.assertTrue(self.page.locator("#clear").is_disabled())
+        self.draw_points("直線", (2, 3), (7, 3))
+        self.assertTrue(self.page.locator("#clear").is_enabled())
+        self.assertIsNone(self.sample(4, 3))
+        self.dimensions()
+        self.assertEqual(self.page.locator("#dim-x2").input_value(), "7")
+        self.assertTrue(self.page.locator("#dim-thickness").is_hidden())
+        mesh = self.mesh()
+        self.assertEqual(self.areas(mesh)[1], 0)
+        self.assertIn(3, mesh["y"])
+        self.click("復原")
+        self.assertTrue(self.page.locator("#clear").is_disabled())
+        self.click("重做")
+        self.assertFalse(self.page.locator("#clear").is_disabled())
+
+    def test_cad_rectangle_fill_follows_edit_and_no_pen_overhang(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (6, 5), (2, 2))
+        self.assertTrue(self.page.locator("#clear").is_enabled())
+        self.assertIsNone(self.sample(4, 5))
+        self.draw_points("油漆桶", (4, 3))
+        self.assertIsNotNone(self.sample(2.00001, 3))
+        self.assertIsNone(self.sample(1.99999, 3))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 12)
+        self.dimensions()
+        self.set_sizes(x=6, y=4.003, w=5, h=0.005)
+        self.click("套用尺寸")
+        self.assertIsNotNone(self.sample(7, 4.005))
+        self.assertIsNone(self.sample(4, 3))
+        self.assertAlmostEqual(self.areas(self.mesh(0.25,5))[1], 0.025)
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 12)
+        self.click("復原")
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 0)
+        self.click("重做")
+        self.assertIsNotNone(self.sample(4, 3))
+
+    def test_cad_snap_closes_mixed_curve_and_line_loop(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (2, 2), (8, 2))
+        self.draw_points("曲線", (8.05, 2.02), (2.04, 2), (5, 5))
+        self.click("油漆桶")
+        self.page.locator("#closed").check()
+        self.page.mouse.click(*self.position(5, 4))
+        self.assertIsNotNone(self.sample(5, 4))
+        self.assertIsNone(self.sample(1, 1))
+        self.assertIsNone(self.sample(5, 5.01))
+        mesh = self.mesh(0.1, 2)
+        self.assertTrue(mesh["curved"])
+        self.assertAlmostEqual(self.areas(mesh)[1], 12, delta=0.12)
+        self.dimensions()
+        self.assertEqual(self.page.locator("#dim-x").input_value(), "8")
+        self.set_sizes(y2=3)
+        self.click("套用尺寸")
+        self.assertIn("填色", self.page.locator("#geomStatus").inner_text())
+        self.assertIsNotNone(self.sample(5, 4))
+
+    def test_cad_dividers_cross_and_fill_independent_materials_to_frame(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (3, 0.05), (3, 7.98))
+        self.draw_points("直線", (0.05, 5), (11.98, 5))
+        self.draw_points("油漆桶", (2, 2))
+        self.page.locator("#target").select_option("B")
+        self.draw_points("油漆桶", (5, 6))
+        self.assertIsNone(self.sample(4, 4))
+        self.assertIsNotNone(self.sample(1, 4))
+        self.assertIsNone(self.sample(1, 6))
+        self.click("區域 B")
+        self.assertIsNotNone(self.sample(4, 6))
+        mesh = self.mesh()
+        for got, want in zip(self.areas(mesh), [54,15,27,0,0,0,0]):
+            self.assertAlmostEqual(got, want)
+
+    def test_cad_nested_circles_and_exterior_keep_holes(self):
+        self.click("清空畫布")
+        self.draw_points("圓形", (6, 4), (9, 4), (6, 4), (7, 4))
+        self.draw_points("油漆桶", (8, 4))
+        self.assertIsNotNone(self.sample(8, 4))
+        self.assertIsNone(self.sample(6, 4))
+        self.assertIsNone(self.sample(1, 1))
+        self.assertAlmostEqual(self.areas(self.mesh(0.05,2))[1], 8*math.pi, delta=0.12)
+        self.page.locator("#target").select_option("C")
+        self.draw_points("油漆桶", (1, 1))
+        self.click("區域 C")
+        self.assertIsNotNone(self.sample(0,0))
+        self.assertIsNone(self.sample(6, 4))
+        self.click("復原")
+        self.assertIsNone(self.sample(0,0))
+
+    def edges_panel(self):
+        button = self.page.get_by_role("button", name="邊界條件", exact=True)
+        self.assertTrue(button.is_visible(), "缺少邊界條件")
+        if button.get_attribute("aria-expanded") != "true":
+            button.click()
+
+    def assign_edge(self, point, kind, value):
+        self.edges_panel()
+        self.page.mouse.click(*self.position(*point))
+        self.page.locator("#edgeKind").select_option(kind)
+        self.page.locator("#edgeValue").fill(str(value))
+        self.click("套用條件")
+
+    def test_cad_edges_select_one_side_and_export_aligned_grid_ranges(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (2, 1), (8, 6))
+        self.draw_points("油漆桶", (4, 3))
+        self.assign_edge((4, 6), "potential", 0)
+        self.assign_edge((2, 4), "surfaceCharge", -0.00015)
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertAlmostEqual(self.areas(data)[1], 30)
+        self.assertEqual(len(data["boundaries"]), 2)
+        top, left = data["boundaries"]
+        self.assertEqual((top["value"], top["unit"]), (0, "V"))
+        self.assertEqual((left["value"], left["unit"]), (-0.00015, "C/m²"))
+        for edge, axis, location, lo, hi in [(top, "y", 6, 2, 8), (left, "x", 2, 1, 6)]:
+            g = edge["grid"]
+            self.assertEqual(g["axis"], axis)
+            self.assertEqual(data[axis][g["index"]], location)
+            across = data["y" if axis == "x" else "x"]
+            self.assertEqual((across[g["first"]], across[g["last"]]), (lo, hi))
+        self.click("復原")
+        self.assertEqual(self.download_mesh()["boundaries"], [top])
+        self.click("重做")
+        self.dimensions()
+        self.set_sizes(w=7)
+        self.click("套用尺寸")
+        self.assertEqual(self.download_mesh()["boundaries"][0]["points"], [[9,6],[2,6]])
+        self.click("清空畫布")
+        self.draw_points("直線", (2, 3), (5, 3))
+        self.assertEqual(self.download_mesh()["boundaries"], [])
+
+    def test_cad_edges_diagonal_annotation_and_reject_blanks(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (1, 1), (5, 5))
+        self.assign_edge((3, 3), "potential", 1.2)
+        self.mesh_panel()
+        self.page.locator("#edgeValue").fill("")
+        self.click("套用條件")
+        self.assertTrue(self.page.locator("#edgeStatus.warn").is_visible())
+        data = self.download_mesh()
+        self.assertEqual(data["boundaries"][0]["value"], 1.2)
+        self.assertIsNone(data["boundaries"][0]["grid"])
+        self.assertEqual(data["boundaries"][0]["points"], [[1,1],[5,5]])
+        self.assertEqual(self.areas(data)[1], 0)
+        self.page.locator("#edgeKind").select_option("none")
+        self.click("套用條件")
+        self.assertEqual(self.download_mesh()["boundaries"], [])
+
+    def test_cad_edges_coincident_segments_do_not_get_conflicting_values(self):
+        self.click("清空畫布")
+        self.draw_points("直線", (2, 1), (7, 1))
+        self.draw_points("直線", (5, 1), (9, 1))
+        self.assign_edge((3,1), "potential", 0)
+        self.assign_edge((8,1), "potential", 1)
+        self.assertIn("重疊", self.page.locator("#edgeStatus").inner_text())
+        self.mesh_panel()
+        self.assertEqual(len(self.download_mesh()["boundaries"]), 1)
+
+    def test_cad_source_aware_grid_follows_narrow_gaussian_and_gate(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (1, 1), (9, 7))
+        self.draw_points("油漆桶", (4, 3))
+        self.mesh_panel()
+        initial = self.download_mesh()
+        self.page.locator("#sigma").fill("0.1")
+        self.page.locator("#cx").fill("3.7")
+        self.page.locator("#xGate").check()
+        self.page.locator("#xmin").fill("3.6")
+        mesh = self.download_mesh()
+        self.assertGreater(len(mesh["x"]), len(initial["x"]))
+        self.assertIn(3.6, mesh["x"])
+        self.assertIn(3.7, mesh["x"])
+        self.assertLessEqual(mesh["x"][mesh["x"].index(3.7)+1]-3.7, 0.025000001)
+        self.assertAlmostEqual(self.areas(mesh)[1], 48)
+        self.assertEqual(mesh["source"]["scope"], "A")
+        self.assertEqual(mesh["source"]["xmin"], 3.6)
+        self.assertEqual(mesh["source"]["sigma"], 0.1)
+        self.page.locator("#layer").uncheck()
+        self.assertEqual(self.download_mesh(), mesh)
+        self.page.locator("#sourceAware").uncheck()
+        self.assertEqual(self.download_mesh()["x"], initial["x"])
+
+    def test_cad_bucket_fills_a_subpixel_gap_from_mesh_detail(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (1, 2), (10, 4))
+        self.assertTrue(self.page.locator("#clear").is_enabled())
+        self.dimensions()
+        self.set_sizes(y=2.003, h=0.005)
+        self.click("套用尺寸")
+        self.mesh_panel()
+        self.click("油漆桶")
+        self.page.locator("#meshDetail").tap(position={"x": 200,"y": 45})
+        self.assertIsNotNone(self.sample(4, 2.005))
+        self.assertIsNone(self.sample(4, 2))
+        self.assertAlmostEqual(self.areas(self.download_mesh())[1], 0.045)
+
+    def test_cad_painted_bucket_mesh_preserves_sampled_area_and_ids(self):
+        self.click("清空畫布")
+        self.stroke_tool("矩形")
+        self.drag((2, 2), (5, 6))
+        self.page.locator("#target").select_option("B")
+        self.draw_points("油漆桶", (3, 4))
+        self.mesh_panel()
+        self.assertTrue(self.page.locator("#meshSave").is_enabled())
+        data = self.download_mesh()
+        self.assertTrue(data["sampled"])
+        self.assertIn("取樣", self.page.locator("#meshStatus").inner_text())
+        self.assertTrue(self.page.locator("#meshCount").is_hidden())
+        self.assertEqual(data["minimum"], 1)
+        counts = self.page.evaluate("[1,2].map(id=>regions.filter(n=>n===id).length)")
+        for i, expected in enumerate(counts, start=1):
+            self.assertGreater(expected, 0)
+            self.assertAlmostEqual(self.areas(data)[i], expected/3600, delta=1e-9)
+
+    def test_cad_mixed_pen_bucket_stays_inside_boundary_with_explicit_sampled_export(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (1, 2), (6, 5))
+        self.draw_points("畫筆", (10, 4))
+        self.page.locator("#target").select_option("C")
+        self.draw_points("油漆桶", (4, 3))
+        self.click("區域 C")
+        self.assertIsNotNone(self.sample(3, 3))
+        self.assertIsNone(self.sample(8, 4))
+        self.mesh_panel()
+        self.assertTrue(self.page.locator("#meshSave").is_disabled())
+        self.assertTrue(self.page.locator("#sampleGrid").is_visible())
+        self.page.locator("#sampleGrid").check()
+        self.assertTrue(self.download_mesh()["sampled"])
+        self.click("復原")
+        self.click("復原")
+        self.assertFalse(self.download_mesh()["sampled"])
+
+    def test_cad_numeric_new_line_is_a_zero_width_boundary(self):
+        self.click("清空畫布")
         self.click("直線")
+        self.dimensions()
+        self.assertTrue(self.page.locator("#dim-thickness").is_hidden())
+        self.set_sizes(x=1, y=3, x2=9, y2=3)
+        self.click("建立圖形")
+        self.assertIsNone(self.sample(5,3))
+        self.assertIn(3, self.mesh()["y"])
+
+    def test_cad_move_single_face_keeps_condition_geometry_and_fill_together(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (1, 1), (5, 4))
+        self.draw_points("油漆桶", (2, 3))
+        self.assign_edge((3,4), "potential", 0.7)
+        self.start_move()
+        self.drag((2,3), (6,5))
+        self.assertIsNone(self.sample(2,3))
+        self.assertIsNotNone(self.sample(6,5))
+        self.assertNotIn("error", self.mesh())
+        self.mesh_panel()
+        mesh = self.download_mesh()
+        self.assertEqual(mesh["boundaries"][0]["points"], [[9,6],[5,6]])
+        self.assertAlmostEqual(self.areas(mesh)[1], 12)
+        self.click("復原")
+        self.assertIsNotNone(self.sample(2,3))
+        self.assertEqual(self.download_mesh()["boundaries"][0]["points"], [[5,4],[1,4]])
+
+    def test_cad_diameter_snap_reuses_roundoff_close_junctions(self):
+        self.click("清空畫布")
+        self.draw_points("圓形", (6,4), (9,4))
+        self.draw_points("直線", (3.02,3.68), (8.98,4.32))
+        self.draw_points("油漆桶", (6,6))
+        self.assertIsNone(self.sample(6,2))
+        self.assertIsNotNone(self.sample(6,6))
+        self.assertNotIn("error", self.mesh())
+
+    def test_cad_condition_collision_rejects_move_to_wall(self):
+        self.create_block()
+        self.assign_edge((4,2), "potential", 0)
+        self.assign_edge((4,0.05), "potential", 1)
+        self.start_move()
+        self.drag((4,3), (4,0.2))
+        self.assertIn("重疊", self.page.locator("#tip").inner_text())
+        self.assertIsNotNone(self.sample(4,3))
+        self.assertIsNone(self.sample(4,1))
+
+    def test_cad_marked_straight_edge_on_rounded_solid_has_grid_range(self):
+        self.click("清空畫布")
+        self.dimensions()
+        self.page.locator("#geomType").select_option("rounded")
+        self.set_sizes(x=2,y=2,w=4,h=2,r=0.33)
+        self.click("建立圖形")
+        self.assign_edge((4,2), "potential", 0.3)
+        self.mesh_panel()
+        data = self.download_mesh()
+        self.assertIn(2.33, data["x"])
+        self.assertIn(5.67, data["x"])
+        self.assertIsNotNone(data["boundaries"][0]["grid"])
+
+    def test_cad_filled_rectangle_stops_at_wall_without_losing_face(self):
+        self.click("清空畫布")
+        self.draw_points("矩形", (2, 2), (6, 5))
+        self.draw_points("油漆桶", (3, 3))
+        self.start_move()
+        self.drag((3, 3), (0.2, 4))
+        self.assertIsNotNone(self.sample(0.1, 4))
+        self.assertIsNone(self.sample(5.5, 4))
+        self.assertAlmostEqual(self.areas(self.mesh())[1], 12)
+
+    def test_cad_rounded_corner_touch_and_bucket(self):
+        self.open_page(viewport={"width": 375, "height": 812})
+        self.click("清空畫布")
+        self.click("圓角矩形")
+        for xy in [(2, 1), (10, 7)]:
+            self.page.touchscreen.tap(*self.position(*xy))
+        self.click("油漆桶")
+        self.page.locator("#closed").check()
+        self.page.touchscreen.tap(*self.position(6, 4))
+        self.assertIsNotNone(self.sample(6, 4))
+        self.assertIsNone(self.sample(1, 4))
+        self.assertTrue(self.mesh()["curved"])
+
+    def test_line_previews_then_commits_one_undoable_stroke(self):
+        self.stroke_tool("直線")
         mouse = self.page.mouse
         mouse.move(*self.position(1, 1))
         mouse.down()
@@ -795,7 +1127,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_curve_bends_after_setting_endpoints_and_can_be_cancelled(self):
         self.click("清空畫布")
-        self.click("曲線")
+        self.stroke_tool("曲線")
         self.drag((2, 2), (10, 2))
         self.page.keyboard.press("Escape")
         self.assertIsNone(self.sample(6, 2))
@@ -812,7 +1144,7 @@ class RegionDomainTests(unittest.TestCase):
         for tool in ("矩形", "圓角矩形"):
             with self.subTest(tool=tool):
                 self.click("清空畫布")
-                self.click(tool)
+                self.stroke_tool(tool)
                 self.drag((10, 7), (2, 1))
                 self.assertIsNotNone(self.sample(6, 7))
                 self.assertEqual(self.sample(2, 1) is None, tool == "圓角矩形")
@@ -829,7 +1161,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_circle_fill_respects_nested_hole_and_independent_source(self):
         self.click("清空畫布")
-        self.click("圓形")
+        self.stroke_tool("圓形")
         self.drag((6, 4), (6, 7))
         self.drag((6, 4), (7, 4))
         self.assertIsNotNone(self.sample(9, 4))
@@ -846,7 +1178,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_wall_bucket_does_not_wrap_across_rows_and_closes_nearby_line_ends(self):
         self.click("清空畫布")
-        self.click("直線")
+        self.stroke_tool("直線")
         self.drag((5, 0.08), (5, 7.92))
         self.page.locator("#target").select_option("C")
         self.click("區域 C")
@@ -875,7 +1207,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_open_outline_refuses_fill_without_losing_redo(self):
         self.click("清空畫布")
-        self.click("直線")
+        self.stroke_tool("直線")
         points = [(2, 2), (10, 2), (6, 6), (2, 2)]
         for start, end in zip(points, points[1:]):
             self.drag(start, end)
@@ -927,7 +1259,7 @@ class RegionDomainTests(unittest.TestCase):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.click("清空畫布")
         self.page.locator("#target").select_option("C")
-        self.click("矩形")
+        self.stroke_tool("矩形")
         self.touch_drag((3, 2), (9, 6))
         self.click("區域 C")
         self.assertIsNotNone(self.sample(6, 2))
@@ -943,7 +1275,7 @@ class RegionDomainTests(unittest.TestCase):
         self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                        device_scale_factor=2)
         self.click("清空畫布")
-        self.click("矩形")
+        self.stroke_tool("矩形")
         self.drag((0.1, 2), (11.9, 6))
         self.click("油漆桶")
         self.page.touchscreen.tap(*self.position(5, 4))
@@ -962,7 +1294,7 @@ class RegionDomainTests(unittest.TestCase):
     def test_small_circle_interior_is_visible_when_filling_on_a_phone(self):
         self.page.set_viewport_size({"width": 320, "height": 760})
         self.click("清空畫布")
-        self.click("圓形")
+        self.stroke_tool("圓形")
         self.drag((3, 4), (3.2, 4))
         self.click("油漆桶")
         x, y = self.position(3, 4)
@@ -992,9 +1324,9 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNotNone(self.sample(1.08, 1))
 
     def test_undo_of_curve_preview_does_not_undo_previous_geometry(self):
-        self.click("直線")
+        self.stroke_tool("直線")
         self.drag((1, 1), (11, 1))
-        self.click("曲線")
+        self.stroke_tool("曲線")
         self.drag((2, 7), (10, 7))
         self.click("復原")
         self.assertIsNotNone(self.sample(6, 1))
@@ -1004,7 +1336,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_thin_round_outline_fills_without_affecting_the_corners(self):
         self.click("清空畫布")
-        self.click("圓角矩形")
+        self.stroke_tool("圓角矩形")
         self.page.locator("#width").select_option("0.05")
         self.page.locator("#radius").select_option("2.00")
         self.drag((2, 1), (10, 7))

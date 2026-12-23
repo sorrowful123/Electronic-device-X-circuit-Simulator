@@ -99,6 +99,21 @@ h3,.label{font-size:14px;font-weight:650}
   #meshPanel label{font-size:12px}
 }
 #preview{position:absolute;inset:0;pointer-events:none;background:none;box-shadow:none}
+#cadLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:none;box-shadow:none}
+#drawingStyle{color:var(--green)}
+#snapNodes{accent-color:var(--green)}
+#edgeToggle{padding:5px 9px;font-size:13px;color:var(--green)}
+#edgePanel{margin-top:8px;padding:11px;border-radius:12px;background:#f5f7fc;border:1px solid #d0d9ea}
+#edgePanel .row{flex-wrap:wrap}
+#edgePanel select,#edgePanel button{font-size:13px;padding:6px 7px;max-width:100%}
+#edgeMenu{flex:auto}
+#edgeValue{width:102px}
+#edgeApply{color:white;background:var(--green);border-color:var(--green)}
+#edgeStatus{color:var(--sub);font-size:12px;margin-top:8px}
+#edgeStatus.warn{color:#ad4914}
+#sourceRule{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#sourceRule small{font-size:12px}
+#meshPanel #sourceAware,#meshPanel #sampleGrid{width:16px}
 .materials h2{font-size:16px}
 .materials{padding:16px 20px}
 #palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:11px}
@@ -218,6 +233,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
     <div class="row">
       <h2>材料畫布</h2>
       <button id="measure" aria-expanded="false" aria-controls="dimensions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 6v5m5-5v3m5-3v5"/></svg>圖形參數</button>
+      <button id="edgeToggle" aria-expanded="false" aria-controls="edgePanel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M4 16h4v4H4zM16 4h4v4h-4z"/></svg>邊界條件</button>
       <button id="meshToggle" aria-expanded="false" aria-controls="meshPanel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>網格預覽</button>
       <label class="check push"><input type="checkbox" id="layer" checked>疊加源項</label>
     </div>
@@ -241,6 +257,8 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <button data-tool="erase" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="m3 13 10-10q1-1 2 0l6 6q1 1 0 2l-9 9H8l-5-5q-1-1 0-2zM8 8l8 8m-6 4h11"/></svg>橡皮擦</button>
     </div>
     <div class="tool-options">
+      <select id="drawingStyle" aria-label="作圖方式" hidden><option value="cad">CAD 點選</option><option value="ink">拖曳描線</option></select>
+      <label id="nodeControl" class="check" hidden><input id="snapNodes" type="checkbox" checked>端點吸附</label>
       <label id="closedControl" class="check" hidden><input id="closed" type="checkbox">只填封閉區</label>
       <label id="snapControl" class="check" hidden><input id="snapEdge" type="checkbox" checked>靠邊吸附</label>
       <label id="widthControl">線寬 <select id="width" aria-label="線寬">
@@ -252,6 +270,19 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       <button id="cancel" hidden>取消曲線</button>
       <p id="tip" class="muted" role="status"></p>
     </div>
+    <form id="edgePanel" hidden novalidate>
+      <div class="row">
+        <select id="edgeMenu" aria-label="選取邊界"></select>
+        <select id="edgeKind" aria-label="條件種類">
+          <option value="none">未指定</option>
+          <option value="potential">等電位 · 指定電位</option>
+          <option value="surfaceCharge">面電荷密度</option>
+        </select>
+        <label id="edgeField"><input id="edgeValue" aria-label="條件數值" type="number" step="any" required> <span id="edgeUnit"></span></label>
+        <button id="edgeApply" type="submit">套用條件</button>
+      </div>
+      <p id="edgeStatus" role="status"></p>
+    </form>
     <form id="dimensions" hidden novalidate>
       <div class="row">
         <select id="objects" aria-label="編輯圖形"></select>
@@ -260,7 +291,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
           <option value="circle">圓形</option><option value="line">直線</option><option value="curve">曲線</option>
         </select>
         <select id="geomMode" aria-label="繪製方式">
-          <option value="solid">實心</option><option value="outline">輪廓</option>
+          <option value="solid">實心</option><option value="boundary">CAD 邊界</option><option value="outline">描線</option>
         </select>
         <small>單位 μm</small>
       </div>
@@ -270,12 +301,17 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <button type="submit" id="applySize">建立圖形</button>
       </div>
     </form>
-    <section id="meshPanel" aria-label="實心材料網格" hidden>
+    <section id="meshPanel" aria-label="材料網格" hidden>
       <div class="row">
         <label>最大間距 <input type="number" id="meshStep" step="any" value="0.5"> μm</label>
         <label>每區間至少 <input type="number" id="meshCount" min="1" step="1" value="5"> 格</label>
         <button id="meshDemo" class="push" title="以矽、二氧化矽和鋁取代畫布，可按復原">載入 5 nm 範例</button>
         <button id="meshSave" disabled title="下載座標和逐格區域編號（JSON）">匯出網格</button>
+      </div>
+      <div id="sourceRule">
+        <label class="check"><input type="checkbox" id="sourceAware" checked>依源項加密</label>
+        <label class="check" id="sampleOption" hidden><input type="checkbox" id="sampleGrid">按畫布取樣建網</label>
+        <small>保留 x 下限，高斯中心兩側 2σ 內間距最多為 σ/4。</small>
       </div>
       <p id="meshStatus" role="status"></p>
       <div id="meshFocus" hidden>
@@ -293,6 +329,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
       <canvas id="field" width="721" height="481" tabindex="0" aria-label="材料與源項。點擊取樣，或使用方向鍵移動取樣點。" aria-describedby="tip"></canvas>
       <div class="grid"></div>
       <canvas id="meshGrid" width="1440" height="960" aria-hidden="true" hidden></canvas>
+      <canvas id="cadLines" width="1440" height="960" aria-hidden="true"></canvas>
       <canvas id="preview" width="721" height="481" aria-hidden="true"></canvas>
       <div class="ticks xt"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><i class="unit">x / μm</i></div>
       <div class="ticks yt"><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span><i class="unit">y / μm</i></div>
@@ -355,9 +392,188 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
     </section>
   </aside>
 </main>
-<footer><span>只預覽材料與源項，外框未指定物理邊界條件。重新整理會重設。</span><span>畫布 12 × 8 μm　·　可復原最近 24 步</span></footer>
+<footer><span>幾何、源項與邊界條件預覽，尚未執行求解。重新整理會重設。</span><span>畫布 12 × 8 μm　·　可復原最近 24 步</span></footer>
 <script>
 'use strict';
+// CAD keeps coordinates in μm. A display stroke never enters a material map.
+// Lines stay straight. Arc and quadratic chords deviate by at most 0.25 nm.
+const Cad=(()=>{
+  const tol=0.00025, eps=1e-10, clean=v=>+v.toFixed(12);
+  const xy=(x,y)=>[clean(x),clean(y)];
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const sample=(n,point)=>Array.from({length:n+1},(_,i)=>point(i/n));
+  function edges(scene) {
+    const out=[];
+    function add(f,i) {
+      const {kind,x,y,w,h,x2,y2,r=0}=f;
+      const addEdge=(name,points,curved=false)=>{
+        if (points.length===2 && distance(...points)<eps) return;
+        out.push({key:i+'/'+name,i,name,points,curved});
+      };
+      const line=(name,x,y,u,v)=>addEdge(name,[xy(x,y),xy(u,v)]);
+      function arc(name,a,b,quarter,n=1) {
+        if (!r) return;
+        const step=Math.min(Math.PI/4,Math.sqrt(8*tol/r));
+        addEdge(name,sample(n*Math.ceil(Math.PI/2/step),t=>{
+          const angle=(quarter+n*t)*Math.PI/2;
+          return xy(a+r*Math.cos(angle),b+r*Math.sin(angle));
+        }),true);
+      }
+      if (kind==='line') line('直線',x,y,x2,y2);
+      else if (kind==='curve') {
+        const dx=f.mx-(x+x2)/2, dy=f.my-(y+y2)/2;
+        const n=2*Math.max(1,Math.ceil(Math.sqrt(Math.hypot(dx,dy)/tol)/2));
+        addEdge('曲線',sample(n,t=>xy(x+(x2-x)*t+4*t*(1-t)*dx,y+(y2-y)*t+4*t*(1-t)*dy)),true);
+      } else if (kind==='circle') arc('圓周',x,y,0,4);
+      else {
+        line('下邊',x+r,y,x+w-r,y);
+        arc('右下角',x+w-r,y+r,-1);
+        line('右邊',x+w,y+r,x+w,y+h-r);
+        arc('右上角',x+w-r,y+h-r,0);
+        line('上邊',x+w-r,y+h,x+r,y+h);
+        arc('左上角',x+r,y+h-r,1);
+        line('左邊',x,y+h-r,x,y+r);
+        arc('左下角',x+r,y+r,2);
+      }
+    }
+    add({kind:'rect',x:0,y:0,w:12,h:8},-1);
+    scene.forEach((f,i)=>{if (f.solid || f.boundary) add(f,i);});
+    return out;
+  }
+  function project(p,a,b) {
+    const x=b[0]-a[0], y=b[1]-a[1];
+    const t=((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y);
+    const s=Math.max(0,Math.min(1,t));
+    return {point:xy(a[0]+s*x,a[1]+s*y),t};
+  }
+  function nearest(edges,p,limit,ends=false) {
+    let best=null;
+    function consider(edge,q) {
+      const d=distance(p,q);
+      if (d<=limit) { best={edge,point:q}; limit=d; }
+    }
+    for (const edge of edges) {
+      const pts=edge.points;
+      if (ends) {
+        for (const q of [pts[0],pts.at(-1)]) consider(edge,q);
+      } else {
+        for (let k=1;k<pts.length;k++) consider(edge,project(p,pts[k-1],pts[k]).point);
+      }
+    }
+    return best;
+  }
+  // Split at crossings and T junctions, including shared or overlapping edges.
+  function intersect(s,t) {
+    const {a,b}=s, {a:c,b:d}=t;
+    const dx=b[0]-a[0], dy=b[1]-a[1], u=d[0]-c[0], v=d[1]-c[1];
+    const det=dx*v-dy*u;
+    if (Math.abs(det)<=1e-13*Math.hypot(dx,dy)*Math.hypot(u,v)) {
+      for (const [seg,q] of [[s,c],[s,d],[t,a],[t,b]]) {
+        const hit=project(q,seg.a,seg.b);
+        if (hit.t>0 && hit.t<1 && distance(hit.point,q)<eps) seg.cuts.push({q,t:hit.t});
+      }
+      return;
+    }
+    const i=((c[0]-a[0])*v-(c[1]-a[1])*u)/det;
+    const j=((c[0]-a[0])*dy-(c[1]-a[1])*dx)/det;
+    if (i< -eps || i>1+eps || j< -eps || j>1+eps) return;
+    const intersection=xy(a[0]+i*dx,a[1]+i*dy);
+    const q=[a,b,c,d].find(p=>distance(p,intersection)<eps) ?? intersection;
+    s.cuts.push({q,t:i});
+    t.cuts.push({q,t:j});
+  }
+  // The positive walks bound faces. The smallest containing walk wins, so
+  // nested disjoint rings leave holes. Cache horizontal cuts for raster rows.
+  function ring(walk,area) {
+    const key=[...new Set(walk.map(e=>e.key))].sort().join('|');
+    let lastY, cuts;
+    function contains(x,y) {
+      if (lastY!==y) {
+        cuts=[];
+        for (const e of walk) {
+          const [a,b]=e.from.p, [c,d]=e.to.p;
+          if ((b>y)!==(d>y)) cuts.push(a+(y-b)*(c-a)/(d-b));
+        }
+        lastY=y;
+      }
+      let odd=false;
+      for (const cut of cuts) if (cut>x) odd=!odd;
+      return odd;
+    }
+    return {area,key,contains,frame:walk.some(e=>e.frame)};
+  }
+  function partition(paths) {
+    const segments=[];
+    for (const edge of paths) {
+      for (let k=1;k<edge.points.length;k++) {
+        const a=edge.points[k-1], b=edge.points[k];
+        if (distance(a,b)<eps) continue;
+        segments.push({edge,a,b,cuts:[{t:0,q:a},{t:1,q:b}],
+          left:Math.min(a[0],b[0]),right:Math.max(a[0],b[0]),
+          low:Math.min(a[1],b[1]),high:Math.max(a[1],b[1])});
+      }
+    }
+    segments.sort((a,b)=>a.left-b.left);
+    for (let i=0;i<segments.length;i++) {
+      const s=segments[i];
+      for (let j=i+1;j<segments.length && segments[j].left<=s.right+eps;j++) {
+        const t=segments[j];
+        if (s.low<=t.high+eps && s.high>=t.low-eps) intersect(s,t);
+      }
+    }
+    const nodes=new Map(), halves=[];
+    function vertex(p) {
+      const k=p.map(v=>Math.round(v/eps)).join(',');
+      if (!nodes.has(k)) nodes.set(k,{p,out:[]});
+      return nodes.get(k);
+    }
+    function half(from,to,edge,sign) {
+      const angle=Math.atan2(to.p[1]-from.p[1],to.p[0]-from.p[0]);
+      const e={from,to,angle,frame:edge.i===-1,owner:edge.i,key:sign+edge.key};
+      from.out.push(e); halves.push(e);
+      return e;
+    }
+    for (const s of segments) {
+      s.cuts.sort((a,b)=>a.t-b.t);
+      for (let k=1;k<s.cuts.length;k++) {
+        const a=vertex(s.cuts[k-1].q), b=vertex(s.cuts[k].q);
+        if (a===b) continue;
+        const existing=a.out.find(e=>e.to===b);
+        if (existing) {
+          // A wall still touches the frame, but a filled shape sliding onto
+          // it must retain the same oriented sides for later edits.
+          if (existing.owner===-1 && s.edge.i>=0) {
+            existing.owner=existing.twin.owner=s.edge.i;
+            existing.key='+'+s.edge.key;
+            existing.twin.key='-'+s.edge.key;
+          }
+          continue;
+        }
+        const e=half(a,b,s.edge,'+'), twin=half(b,a,s.edge,'-');
+        e.twin=twin; twin.twin=e;
+      }
+    }
+    for (const {out} of nodes.values()) out.sort((a,b)=>a.angle-b.angle);
+    const faces=[];
+    for (const start of halves) {
+      if (start.used) continue;
+      const walk=[];
+      let e=start,area=0;
+      const [x,y]=e.from.p;
+      do {
+        walk.push(e); e.used=true;
+        const [a,b]=e.from.p,[c,d]=e.to.p, out=e.to.out;
+        area+=((a-x)*(d-y)-(b-y)*(c-x))/2;
+        e=out[(out.indexOf(e.twin)+out.length-1)%out.length];
+      } while(e!==start);
+      if (area>0) faces.push(ring(walk,area));
+    }
+    faces.sort((a,b)=>a.area-b.area);
+    const at=(x,y)=>faces.find(f=>f.contains(x===12?x-1e-11:x,y===8?y-1e-11:y));
+    return {at,faces,junctions:[...nodes.values()].filter(n=>n.out.length>2).map(n=>n.p)};
+  }
+  return {edges,nearest,partition};
+})();
 const $ = id => document.getElementById(id);
 const canvas = $('field'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height, scale = (W-1)/12;
@@ -436,7 +652,8 @@ let offsets;
 // Immutable edit lists are shared by undo snapshots. Only numeric changes to
 // earlier figures require replay. Ordinary drawing still updates the live map.
 let scene, selected, geometry;
-let scope, tool, probe, stroke, curve, following;
+let scope, tool, probe, stroke, curve, following, pendingPoint;
+let paths=[], conditions=new Map();
 const past = [], future = [];
 const clamp = (v, max) => Math.min(max,Math.max(0,v));
 const onCanvas = (x,y) => x>=0 && x<=12 && y>=0 && y<=8;
@@ -562,11 +779,14 @@ function render() {
   locate(...probe);
 }
 function updateHistory() {
-  $('undo').disabled = !curve && !past.length;
-  $('redo').disabled = Boolean(curve) || !future.length;
-  $('clear').disabled = !scene.length;
+  $('undo').disabled = !curve && !pendingPoint && !past.length;
+  $('redo').disabled = Boolean(curve || pendingPoint) || !future.length;
+  $('clear').disabled = !scene.length && !conditions.size;
 }
 function geometryChanged() {
+  paths=Cad.edges(scene);
+  if (tool==='edge') refreshEdgeMenu();
+  drawEdges();
   geometry=solidGeometry();
   updateMaterials();
   refreshMesh();
@@ -595,6 +815,7 @@ function chooseScope(value) {
     b.setAttribute('aria-pressed',b.dataset.scope===value);
   }
   render();
+  refreshMesh();
 }
 for (const b of document.querySelectorAll('[data-scope]')) {
   b.onclick = () => chooseScope(b.dataset.scope);
@@ -608,6 +829,7 @@ function bindNumber(field,range) {
     parameters[field.id] = field.valueAsNumber;
     if (range) range.value = field.value;
     render();
+    refreshMesh();
   };
   field.onblur = () => { field.value = parameters[field.id]; };
   if (range) range.oninput = () => { field.value = range.value; field.oninput(); };
@@ -644,10 +866,127 @@ $('xGate').onchange = () => {
   parameters.gate = $('xGate').checked;
   $('xmin').disabled = !parameters.gate;
   render();
+  refreshMesh();
 };
 
 const draft = $('preview').getContext('2d',{willReadFrequently:true});
 const shapes = ['line','curve','rect','rounded','circle'];
+const cadMode=()=>$('drawingStyle').value==='cad';
+const cadTool=()=>cadMode() && shapes.includes(tool);
+const cadTips={
+  line:'依序點起點、終點。',curve:'依序點起點、終點、曲線途經點。',
+  rect:'依序點兩個對角。',rounded:'選圓角半徑，再點兩個對角。',circle:'先點圓心，再點圓周。'
+};
+function toolTip() {
+  if (cadTool()) return cadTips[tool]+' 邊界不佔厚度。';
+  if (tool==='bucket' && geometry?.figures) return '點選要指定材料的面，外框也可作為封閉邊。';
+  return tips[tool];
+}
+function drawEdges() {
+  const c=$('cadLines').getContext('2d');
+  c.clearRect(0,0,1440,960);
+  c.lineJoin='round';
+  for (const e of paths) {
+    const condition=conditions.get(e.key), active=tool==='edge' && e.key===$('edgeMenu').value;
+    if (!scene[e.i]?.boundary && !condition && !active) continue;
+    c.strokeStyle=condition?.kind==='surfaceCharge'?'#c04b14':condition?'#7a36be':active?'#008977':'#134854';
+    c.lineWidth=active?9:condition?6:3.5;
+    c.beginPath();
+    for (const [x,y] of e.points) c.lineTo(120*x,120*(8-y));
+    c.stroke();
+    if (active) {
+      c.strokeStyle='#fff'; c.lineWidth=2.5; c.setLineDash([9,7]);
+      c.stroke(); c.setLineDash([]);
+    }
+  }
+}
+// Boundary data belong to a geometric edge, never to the width of its display stroke.
+const edgeUnits={potential:'V',surfaceCharge:'C/m²'};
+const aligned=e=>!e.curved && (e.points[0][0]===e.points[1][0] || e.points[0][1]===e.points[1][1]);
+function boundaryRecords(mesh) {
+  const records=[];
+  for (const [key,condition] of conditions) {
+    const edge=paths.find(e=>e.key===key);
+    const {points}=edge;
+    let grid=null;
+    if (aligned(edge)) {
+      const [[x,y],[u,v]]=points, vertical=x===u;
+      const axis=vertical?'x':'y', across=vertical?mesh.y:mesh.x;
+      const index=mesh[axis].indexOf(vertical?x:y);
+      const a=across.indexOf(vertical?y:x), b=across.indexOf(vertical?v:u);
+      if (Math.min(index,a,b)>=0) grid={axis,index,first:Math.min(a,b),last:Math.max(a,b)};
+    }
+    records.push({key,...condition,points,grid});
+  }
+  return records;
+}
+function overlapEdges(a,b) {
+  if (a.curved || b.curved) {
+    return a.points.length===b.points.length && [b.points,b.points.slice().reverse()].some(pts=>
+      a.points.every(([x,y],i)=>x===pts[i][0] && y===pts[i][1]));
+  }
+  const [[x,y],[u,v]]=a.points;
+  const len=Math.hypot(u-x,v-y), dx=(u-x)/len, dy=(v-y)/len;
+  if (b.points.some(([p,q])=>Math.abs((p-x)*dy-(q-y)*dx)>1e-10)) return false;
+  const t=b.points.map(([p,q])=>(p-x)*dx+(q-y)*dy);
+  return Math.min(len,Math.max(...t))-Math.max(0,Math.min(...t))>1e-10;
+}
+function validateConditions(edges,values) {
+  const seen=[];
+  for (const key of values.keys()) {
+    const edge=edges.find(e=>e.key===key);
+    if (!edge) return '修改會移除已設定的邊界，請先解除條件。';
+    if (seen.some(e=>overlapEdges(e,edge))) return '指定的邊界與既有條件重疊，請先解除重疊邊的條件。';
+    seen.push(edge);
+  }
+}
+function edgeMessage(text,warning=false) {
+  $('edgeStatus').textContent=text;
+  $('edgeStatus').classList.toggle('warn',warning);
+}
+function refreshEdgeMenu() {
+  const menu=$('edgeMenu'), previous=menu.value;
+  menu.replaceChildren(...paths.map(e=>{
+    const prefix=e.i<0?'畫布':(e.i+1)+' · '+(scene[e.i].boundary?'CAD':letters[scene[e.i].id]);
+    const c=conditions.get(e.key);
+    return new Option(prefix+' · '+e.name+(c?'　'+c.value+' '+c.unit:''),e.key);
+  }));
+  menu.value=paths.find(e=>e.key===previous)?.key ?? paths.at(-1).key;
+  showEdge();
+}
+function edgeFields() {
+  const unit=edgeUnits[$('edgeKind').value];
+  $('edgeField').hidden=!unit;
+  $('edgeUnit').textContent=unit || '';
+}
+function showEdge() {
+  const key=$('edgeMenu').value, c=conditions.get(key), edge=paths.find(e=>e.key===key);
+  $('edgeKind').value=c?.kind ?? 'none';
+  $('edgeValue').value=c?.value ?? 0;
+  edgeFields();
+  drawEdges();
+  const ends=edge.points, point=p=>'('+p.join(', ')+')';
+  const loc=point(ends[0])+' → '+point(ends.at(-1))+' μm';
+  edgeMessage(loc+'　'+(aligned(edge)?'對齊格線':'保留幾何，尚未對應格面')+' · 已指定 '+conditions.size+' 段');
+}
+$('edgeToggle').onclick=()=>chooseTool(tool==='edge'?'inspect':'edge');
+$('edgeMenu').onchange=showEdge;
+$('edgeKind').onchange=edgeFields;
+$('edgePanel').onsubmit=e=>{
+  e.preventDefault();
+  const key=$('edgeMenu').value, kind=$('edgeKind').value, value=$('edgeValue').valueAsNumber;
+  if (kind!=='none' && !Number.isFinite(value)) return edgeMessage('請輸入有限數值。',true);
+  const next=new Map(conditions);
+  if (kind==='none') next.delete(key);
+  else next.set(key,{kind,value,unit:edgeUnits[kind]});
+  const error=validateConditions(paths,next);
+  if (error) return edgeMessage(error,true);
+  const before=snapshot();
+  conditions=next;
+  commit(before);
+  edgeMessage('已更新條件，共 '+conditions.size+' 段。匯出網格時會一併保存。');
+};
+
 const widthsByTool = {};
 function syncWidth() {
   const width = widthsByTool[tool] ?? (shapes.includes(tool) ? '0.10' : '1.00');
@@ -659,6 +998,7 @@ $('width').onchange = () => {
   syncWidth();
 };
 const tips = {
+  edge:'點選線段、圖形的一邊或畫布外框。紫色為指定電位，橘色為面電荷。',
   inspect:'點畫布取樣。取消「疊加源項」可查看材料原色。',
   move:'拖曳整區，碰到外框可沿邊滑動。Esc 取消。',
   paint:'按住拖曳畫入所選區域，經過其他區域會重新著色。',
@@ -670,7 +1010,11 @@ const tips = {
   circle:'從圓心往外拖曳決定半徑，再用油漆桶填滿。',
   bucket:'填滿相連區域，可填到畫布邊緣。'
 };
-$('closed').onchange = () => tip($('closed').checked ? '連到外框時停止填色。' : tips.bucket);
+$('closed').onchange = () => tip($('closed').checked ? '連到外框時停止填色。' : toolTip());
+$('drawingStyle').onchange=()=>{
+  chooseTool(tool);
+  if (selected<0 && !$('dimensions').hidden) refreshFigures();
+};
 function tip(text, warning=false) {
   $('tip').textContent = text;
   $('tip').classList.toggle('warn',warning);
@@ -679,6 +1023,7 @@ function clearDraft() {
   draft.clearRect(0,0,W,H);
   $('cancel').hidden = true;
   curve = null;
+  pendingPoint=null;
   updateHistory();
 }
 function cancelDrawing() {
@@ -688,23 +1033,29 @@ function cancelDrawing() {
   if (before) {
     applySnapshot(before);
   }
-  tip(tips[tool]);
+  tip(toolTip());
 }
 function chooseTool(next) {
   cancelDrawing();
   tool = next;
+  $('edgePanel').hidden=tool!=='edge';
+  $('edgeToggle').setAttribute('aria-expanded',tool==='edge');
+  if (tool==='edge') refreshEdgeMenu();
+  drawEdges();
   for (const b of document.querySelectorAll('[data-tool]')) {
     b.setAttribute('aria-pressed',b.dataset.tool===next);
   }
   $('nib').hidden = true;
   canvas.classList.toggle('moving',tool==='move');
   $('closedControl').hidden = tool!=='bucket';
+  $('drawingStyle').hidden=!shapes.includes(tool);
+  $('nodeControl').hidden=!cadTool();
   $('snapControl').hidden = !['line','curve','rect','rounded','paint'].includes(tool);
-  $('probe').hidden = tool==='bucket' || tool==='move';
-  $('widthControl').hidden = tool==='inspect' || tool==='bucket' || tool==='move';
+  $('probe').hidden = ['bucket','move','edge'].includes(tool) || cadTool();
+  $('widthControl').hidden = cadTool() || ['inspect','bucket','move','edge'].includes(tool);
   syncWidth();
   $('radiusControl').hidden = tool!=='rounded';
-  tip(tips[next]);
+  tip(toolTip());
   if (tool==='bucket') $('closed').onchange();
 }
 for (const b of document.querySelectorAll('[data-tool]')) {
@@ -721,17 +1072,18 @@ $('clear').onclick = () => {
   const before = snapshot();
   regions.fill(0);
   scene = [];
+  conditions=new Map();
   selected = -1;
   commit(before);
 };
 document.addEventListener('keydown', e => {
-  if (e.key==='Escape' && (curve || stroke)) cancelDrawing();
+  if (e.key==='Escape' && (curve || stroke || pendingPoint)) cancelDrawing();
 });
 
 // One snapshot per completed gesture. Source settings and sampling are independent.
 function snapshot(map=regions.slice()) {
   // Each move replaces the array and the moved pair. History can share the rest.
-  return {regions:map, assignments:assignments.slice(), offsets, scene, selected};
+  return {regions:map, assignments:assignments.slice(), offsets, scene, selected,conditions};
 }
 function applySnapshot(state) {
   // Follow the currently referenced ID, independent of the drawing target.
@@ -740,7 +1092,7 @@ function applySnapshot(state) {
     const [x,y] = offsets[scope], [nextX,nextY] = state.offsets[scope];
     shiftSource(nextX-x,nextY-y);
   }
-  ({regions,assignments,offsets,scene,selected} = state);
+  ({regions,assignments,offsets,scene,selected,conditions} = state);
   geometryChanged();
 }
 function commit(before) {
@@ -750,12 +1102,12 @@ function commit(before) {
   geometryChanged();
 }
 function restore(from,to) {
-  if (stroke || curve) {
+  if (stroke || curve || pendingPoint) {
     cancelDrawing();
     return;
   }
   if (!from.length) return;
-  tip(tips[tool]);
+  tip(toolTip());
   to.push(snapshot());
   applySnapshot(from.pop());
 }
@@ -764,14 +1116,16 @@ $('redo').onclick = () => restore(future,past);
 
 // Four-connected fill compares region IDs. A closed-only pass can reject
 // a leaking component on a private map without consuming an undo entry.
-function flood(map,start,id,closed) {
+function flood(map,start,id,closed,partition) {
   const old=map[start];
   if (old===id) return {error:'這裡已屬於區域 '+letters[id]+'，請點選輪廓內部。'};
   const queue = new Int32Array(map.length);
   let head=0, tail=0, edges=0;
   const contacts=[];
+  const faceAt=n=>partition.at((n%W)/scale,(H-1-Math.floor(n/W))/scale);
+  const face=partition && faceAt(start);
   function visit(n) {
-    if (map[n]!==old) return;
+    if (map[n]!==old || (partition && faceAt(n)!==face)) return;
     map[n]=id;
     queue[tail++]=n;
   }
@@ -792,14 +1146,16 @@ function flood(map,start,id,closed) {
   return {edges,contacts};
 }
 function fill(x,y) {
+  if (geometry.figures) return fillFace(x,y);
   const start=index(x,y), id=target(), next=regions.slice();
-  const result=flood(next,start,id,$('closed').checked);
+  const partition=scene.some(f=>f.boundary)?Cad.partition(paths):null;
+  const result=flood(next,start,id,$('closed').checked,partition);
   if (result.error) return tip(result.error,true);
   const before=snapshot(regions);
   const entry={kind:'fill',start,id,old:regions[start],...result};
   const f=scene.at(-1);
   // Keep an interior seed relative to its outline if the shape is resized.
-  if (f && !result.edges && closedShape(f.kind) && !f.solid && inSolid(f,x,y)) {
+  if (f && !result.edges && closedShape(f.kind) && !f.solid && !f.boundary && inSolid(f,x,y)) {
     // Prefer the centre when it really belongs to this fill. A seed very
     // close to a border can otherwise disappear under a thicker stroke.
     const cx=f.x+(f.w ?? 0)/2, cy=f.y+(f.h ?? 0)/2;
@@ -838,7 +1194,7 @@ function drawPath(context,f,color) {
   context.clearRect(0,0,W,H);
   context.save();
   context.setTransform(scale,0,0,-scale,0.5,H-0.5);
-  context.lineWidth=f.thickness;
+  context.lineWidth=f.boundary?1.5/scale:f.thickness;
   context.strokeStyle=context.fillStyle=color;
   context.lineJoin=f.kind==='rect' ? 'miter' : 'round';
   context.lineCap='round';
@@ -864,6 +1220,7 @@ const stencil = document.createElement('canvas');
 stencil.width=W; stencil.height=H;
 const ink = stencil.getContext('2d',{willReadFrequently:true});
 function inSolid(f,x,y) {
+  if (f.kind==='face') return f.contains(x,y);
   if (f.kind==='circle') return (x-f.x)**2+(y-f.y)**2<=(f.r+1e-12)**2;
   // Signed distances to the core rectangle give a rounded corner of radius r.
   const r=f.r || 0;
@@ -873,6 +1230,14 @@ function inSolid(f,x,y) {
 }
 function rasterize(map,f) {
   let hit=false;
+  if (f.boundary) return true;
+  if (f.kind==='face') {
+    for (let j=0;j<H;j++) {
+      const y=(H-1-j)/scale;
+      for (let i=0;i<W;i++) if (f.contains(i/scale,y)) map[j*W+i]=f.id;
+    }
+    return true;
+  }
   if (f.solid) {
     // The dimensions are the outer material limits, without a pen overhang.
     const b=bounds(f);
@@ -969,28 +1334,52 @@ function translateRegion(s,dx,dy) {
   const next = before.offsets.slice(), [x,y] = next[id];
   next[id] = [x+dx,y+dy];
   if (solids) {
-    const entries=solids.map(f=>f.id===id ?
-      {...f,x:meshCoord(f.x+dx/scale),y:meshCoord(f.y+dy/scale),origin:next[id]} : f);
-    if (touchesOther(entries,id)) return {error:'與其他區域重疊，請改選空位。'};
-    return {...before,scene:entries,regions:rebuild(entries).regions,offsets:next,assignments:before.assignments.slice()};
+    const entries=before.scene.map((f,i)=>solids[i]?.id===id ?
+      {...f,x:meshCoord(f.x+dx/scale),y:meshCoord(f.y+dy/scale),origin:next[f.id]} : f);
+    const placed=entries.flatMap((f,i)=>solids[i]?[{...f,id:solids[i].id}]:[]);
+    if (touchesOther(placed,id)) return {error:'與其他區域重疊，請改選空位。'};
+    const error=validateConditions(Cad.edges(entries),conditions);
+    if (error) return {error};
+    const result=rebuild(entries);
+    if (result.error) return result;
+    return {...before,scene:entries,regions:result.regions,offsets:next,assignments:before.assignments.slice()};
   }
   const moved=shiftedMap(before.regions,id,dx,dy);
   if (moved.error) return moved;
   return {...before, regions:moved.regions, offsets:next, assignments:before.assignments.slice()};
 }
+// An isolated closed shape and its filled interior form a rigid object.
+// Shared walls and holes require moving vertices, not translating pixels.
+function movableFigures() {
+  const solids=[];
+  for (const [i,f] of scene.entries()) {
+    if (f.solid) solids[i]=f;
+    else if (f.boundary && closedShape(f.kind)) solids[i]={...f,id:0};
+    else if (f.kind==='face') {
+      const indices=new Set(f.key.split('|').map(k=>+k.slice(1).split('/')[0]));
+      if (indices.size!==1) return null;
+      const shape=solids[[...indices][0]];
+      if (!shape?.boundary) return null;
+      shape.id=f.id;
+    } else return null;
+  }
+  return solids;
+}
 function dragLimits(id) {
   // Translate isolated solids directly so the same physical displacement
   // applies to every part, even if a part has no painting samples.
-  if (scene.every(f=>f.solid) && !touchesOther(scene,id)) {
+  const solids=movableFigures();
+  if (solids && !touchesOther(solids.filter(Boolean),id)) {
     let left=12, right=12, up=8, down=8;
-    for (const f of scene) {
-      if (f.id!==id) continue;
+    for (const f of solids) {
+      if (f?.id!==id) continue;
       const b=bounds(f);
       left=Math.min(left,b.x0); right=Math.min(right,12-b.x1);
       down=Math.min(down,b.y0); up=Math.min(up,8-b.y1);
     }
-    return {left:left*scale,right:right*scale,up:up*scale,down:down*scale,solids:scene};
+    return {left:left*scale,right:right*scale,up:up*scale,down:down*scale,solids};
   }
+  if (scene.some(f=>f.boundary || f.kind==='face') || conditions.size) return null;
   let left=W, right=0, top=H, bottom=0;
   for (let n=0; n<regions.length; n++) {
     if (regions[n]!==id) continue;
@@ -1028,7 +1417,7 @@ function strokeRuns(mask) {
   }
   return Uint32Array.from(runs);
 }
-function refill(map,f,parent) {
+function refill(map,f,parent,partition) {
   let start=f.start;
   if (f.u!==undefined) {
     if (parent.solid && parent.id===f.id) return map;
@@ -1041,21 +1430,44 @@ function refill(map,f,parent) {
   for (const n of [start,...f.contacts]) {
     if (map[n]!==f.old) continue;
     const next=map.slice();
-    if (flood(next,n,f.id,!f.edges).edges===f.edges) return next;
+    if (flood(next,n,f.id,!f.edges,partition).edges===f.edges) return next;
   }
   return null;
+}
+// A fill refers to a face of the arrangement at that point in the history.
+// Recompute its walks on a dimension edit. Never chase a seed across a wall.
+function faceRecord(partition,face,id) {
+  return {kind:'face',id,key:face.key,contains:(x,y)=>partition.at(x,y)===face};
+}
+function fillFace(x,y) {
+  const id=target();
+  const partition=Cad.partition(paths), face=partition.at(x,y);
+  if (!face || ($('closed').checked && face.frame)) return tip('區域未封閉或通往畫布邊緣，已停止填色。',true);
+  if (ownerAt(x,y)===id) return tip('這個面已屬於區域 '+letters[id]+'。',true);
+  const entry=faceRecord(partition,face,id), before=snapshot();
+  scene=scene.concat(entry);
+  rasterize(regions,entry);
+  commit(before);
+  tip('已將選取的面指定為 '+regionName(id)+'，可在網格預覽檢查。');
 }
 function rebuild(entries) {
   let map=new Uint8Array(W*H);
   for (const [i,f] of entries.entries()) {
-    if (f.kind==='ink') {
+    if (f.kind==='face') {
+      const partition=Cad.partition(Cad.edges(entries.slice(0,i)));
+      const matches=partition.faces.filter(face=>face.key===f.key);
+      if (matches.length!==1) return {error:'修改會使填色區域開口或分割，已保留原圖。請先復原填色。'};
+      entries[i]=faceRecord(partition,matches[0],f.id);
+      rasterize(map,entries[i]);
+    } else if (f.kind==='ink') {
       for (let j=0; j<f.runs.length; j+=2) map.fill(f.id,f.runs[j],f.runs[j+1]);
     } else if (f.kind==='move') {
       const moved=shiftedMap(map,f.id,f.dx,f.dy);
       if (moved.error) return {error:'修改後無法重現後續平移。'+moved.error};
       map=moved.regions;
     } else if (f.kind==='fill') {
-      map=refill(map,f,entries[i-1]);
+      const previous=entries.slice(0,i);
+      map=refill(map,f,entries[i-1],previous.some(item=>item.boundary)?Cad.partition(Cad.edges(previous)):null);
       if (!map) return {error:'修改會使後續填色失去邊界或改填其他材料，已保留原圖。'};
     } else if (!rasterize(map,f) && !f.solid) {
       return {error:'圖形未涵蓋取樣點，請檢查位置與尺寸。'};
@@ -1098,30 +1510,60 @@ function bounds(f) {
 }
 function solidGeometry() {
   if (stroke && tool==='move') return {error:'放開後更新網格。'};
-  if (scene.some(f=>!f.solid && f.kind!=='move')) {
-    return {error:'畫筆、輪廓或油漆桶使用畫布取樣。請改用實心圖形建網，或復原這些筆跡。'};
+  if (scene.some(f=>!f.solid && !f.boundary && !['move','face'].includes(f.kind))) {
+    return {error:'此圖混用筆跡與幾何。可復原筆跡以保留實心圖形尺寸，或勾選取樣建網，薄層可能消失。'};
   }
   // Only raster moves need a separate command. Translating the original
   // figure could fill a hole that should stay blank after an overpaint.
   if (scene.some(f=>f.kind==='move' && (f.dx || f.dy))) {
     return {error:'平移時有區域相接或覆蓋，無法確定切口。請復原平移，改用座標調整。'};
   }
-  return {figures:scene.filter(f=>f.solid).map(displayedFigure)};
+  const figures=scene.filter(f=>f.solid || f.kind==='face');
+  const walls=paths.filter(e=>scene[e.i]?.boundary || conditions.has(e.key));
+  return {figures,walls,paths};
+}
+
+// For raster-only artwork use the nearest sample's control area. Any
+// transition in ID creates an interface midway between the two samples.
+function sampledGeometry() {
+  const x=new Set(), y=new Set();
+  for (let n=0;n<regions.length;n++) {
+    if (n%W && regions[n]!==regions[n-1]) x.add((n%W-0.5)/scale);
+    if (n>=W && regions[n]!==regions[n-W]) y.add((H-0.5-Math.floor(n/W))/scale);
+  }
+  return {figures:[],walls:paths.filter(e=>scene[e.i]?.boundary || conditions.has(e.key)),
+    paths,sampled:{x,y,map:regions}};
 }
 
 // Keep interface coordinates independent of both pixel pitch and mesh density.
 // Rounding in μm avoids a spurious interval between 0.1+0.2 and 0.3.
 const meshCoord = v=>+v.toFixed(12);
-function meshIntervals(axis,end,boxes,h,minimum) {
+function sourceSettings() {
+  const {cx,cy,amp,sigma,xmin,gate}=parameters;
+  return {kind:'gaussian',scope:letters[scope] || 'all',cx,cy,amp,sigma,xmin:gate?xmin:null};
+}
+function meshIntervals(axis,end,boxes,h,minimum,source) {
   const marks=new Set([0,end]);
   for (const b of boxes) {
     marks.add(meshCoord(clamp(b[axis+'0'],end)));
     marks.add(meshCoord(clamp(b[axis+'1'],end)));
   }
+  // Restrict the spacing around the peak. Keep the geometry and all its
+  // interfaces unchanged even when source sliders or density rules change.
+  const center=axis==='x'?source?.cx:source?.cy;
+  const lower=Math.max(0,axis==='x'?(source?.xmin ?? 0):0);
+  if (lower<end) marks.add(meshCoord(lower));
+  const refine=source && source.amp>0 && source.sigma/4<h;
+  const loPeak=refine?Math.max(lower,center-2*source.sigma):end;
+  const hiPeak=refine?Math.min(end,center+2*source.sigma):0;
+  if (loPeak<hiPeak) {
+    for (const x of [loPeak,center,hiPeak]) if (x>=loPeak && x<=hiPeak) marks.add(meshCoord(x));
+  }
   const points=[...marks].sort((a,b)=>a-b);
   return points.slice(1).map((hi,i)=>{
     const lo=points[i], length=hi-lo;
-    const count=Math.max(minimum,Math.ceil(meshCoord(length/h)));
+    const step=lo<hiPeak-1e-12 && hi>loPeak+1e-12 ? source.sigma/4 : h;
+    const count=Math.max(minimum,Math.ceil(meshCoord(length/step)));
     return {axis,lo,hi,count};
   });
 }
@@ -1135,19 +1577,31 @@ function meshNodes(intervals) {
   }
   return nodes;
 }
-function buildMesh(model,h,minimum) {
+function buildMesh(model,h,minimum,source=null) {
   if (model.error) return {error:model.error};
-  const {figures}=model;
-  if (!figures.length) return {error:'請先建立實心圖形，或載入薄層範例。'};
+  const {figures,walls=[],sampled}=model;
+  if (!sampled && !figures.length && !walls.length) return {error:'請先建立實心圖形或 CAD 邊界，或載入薄層範例。'};
   if (!Number.isFinite(h) || h<=0 || !Number.isSafeInteger(minimum) || minimum<1) {
     return {error:'最大間距須大於零，每區間格數須為正整數。'};
   }
-  const boxes=figures.map(bounds);
-  const xs=meshIntervals('x',12,boxes,h,minimum), ys=meshIntervals('y',8,boxes,h,minimum);
+  const boxes=figures.filter(f=>f.solid).map(bounds);
+  if (sampled) {
+    for (const x of sampled.x) boxes.push({x0:x,x1:x,y0:0,y1:8});
+    for (const y of sampled.y) boxes.push({x0:0,x1:12,y0:y,y1:y});
+  }
+  for (const edge of walls) {
+    const u=edge.points.map(p=>p[0]), v=edge.points.map(p=>p[1]);
+    boxes.push({x0:Math.min(...u),x1:Math.max(...u),y0:Math.min(...v),y1:Math.max(...v)});
+  }
+  if (walls.length) {
+    for (const [x,y] of Cad.partition(model.paths).junctions) boxes.push({x0:x,x1:x,y0:y,y1:y});
+  }
+  const xs=meshIntervals('x',12,boxes,h,minimum,source), ys=meshIntervals('y',8,boxes,h,minimum,source);
   const sum=bands=>bands.reduce((s,b)=>s+b.count,0);
   const total=sum(xs)*sum(ys);
-  if (total>120000 || total*figures.length>12000000) {
-    return {error:'網格過密，請增大間距或減少每區間格數。預覽最多 120,000 格，圖形多時會再限縮。'};
+  const limit=sampled?400000:120000;
+  if (total>limit || total*figures.length>12000000) {
+    return {error:'網格過密，請增大間距或減少每區間格數。預覽最多 '+limit.toLocaleString('en-US')+' 格，圖形多時會再限縮。'};
   }
   const bands=xs.concat(ys);
   if (bands.some(b=>(b.hi-b.lo)/b.count<1e-11)) {
@@ -1159,11 +1613,13 @@ function buildMesh(model,h,minimum) {
   for (let j=0; j<y.length-1; j++) {
     const row=[];
     for (let i=0; i<x.length-1; i++) {
-      row.push(solidOwner(figures,(x[i]+x[i+1])/2,(y[j]+y[j+1])/2));
+      const cx=(x[i]+x[i+1])/2, cy=(y[j]+y[j+1])/2;
+      row.push(sampled?sampled.map[index(cx,cy)]:solidOwner(figures,cx,cy));
     }
     cells.push(row);
   }
-  return {x,y,cells,bands,curved:figures.some(f=>f.r>0)};
+  return {x,y,cells,bands,sampled:!!sampled,curved:figures.some(f=>f.r>0) || walls.some(e=>e.curved ||
+    (e.points[0][0]!==e.points[1][0] && e.points[0][1]!==e.points[1][1]))};
 }
 
 let meshPreview;
@@ -1179,16 +1635,25 @@ function refreshMesh() {
   $('meshGrid').hidden=$('meshFocus').hidden=$('meshSave').disabled=true;
   meshPreview=null;
   if ($('meshPanel').hidden) return;
-  const mesh=buildMesh(geometry,$('meshStep').valueAsNumber,$('meshCount').valueAsNumber);
+  const mixed=geometry.error && scene.some(f=>f.solid || f.boundary || f.kind==='face');
+  $('sampleOption').hidden=!mixed;
+  if (!mixed) $('sampleGrid').checked=false;
+  const sampled=geometry.error && (!mixed || $('sampleGrid').checked);
+  const model=sampled ? sampledGeometry() : geometry;
+  const active=!scope || sampled || model.figures?.some(f=>f.id===scope);
+  const mesh=buildMesh(model,$('meshStep').valueAsNumber,sampled?1:$('meshCount').valueAsNumber,
+    $('sourceAware').checked && active ? sourceSettings() : null);
+  $('meshCount').closest('label').hidden=!!sampled;
   const status=$('meshStatus');
-  status.classList.toggle('warn',!!mesh.error);
+  status.classList.toggle('warn',!!mesh.error || !!sampled);
   if (mesh.error) {
     status.textContent=mesh.error;
     return;
   }
   const nx=mesh.x.length-1, ny=mesh.y.length-1;
   status.textContent=nx+' × '+ny+' · '+(nx*ny).toLocaleString('en-US')+' 格　'+
-    (mesh.curved?'曲邊按格心判定，呈階梯近似。':'矩形邊界已對齊格線。')+'空白未指定材料。';
+    (sampled?'依 16.7 nm 畫布取樣，每區間至少 1 格，薄層可能消失。':
+     mesh.curved?'曲邊和斜邊按格心判定，呈階梯近似。':'水平與垂直邊界已對齊格線。')+'空白未指定材料。';
   const menu=$('meshBand'), previous=menu.dataset.chosen;
   const label=b=>b.axis+' · '+b.lo+' – '+b.hi+' μm';
   menu.replaceChildren(...mesh.bands.map(b=>new Option(label(b))));
@@ -1258,6 +1723,11 @@ $('meshDetail').onclick=e=>{
   const col=i===-1?across.length-2:i-1, row=start+Math.min(count-1,Math.floor(v*count));
   const [a,b]=axis==='y'?[col,row]:[row,col];
   const cx=(x[a]+x[a+1])/2, cy=(y[b]+y[b+1])/2;
+  if (tool==='bucket') {
+    fill(cx,cy);
+    locate(cx,cy);
+    return;
+  }
   chooseTool('inspect');
   locate(cx,cy);
   $('meshReading').textContent='格心 '+$('coords').value+' μm　'+$('owner').value;
@@ -1267,6 +1737,8 @@ $('meshBand').onchange=()=>{
   drawMeshBand();
 };
 $('meshStep').oninput=$('meshCount').oninput=refreshMesh;
+$('sourceAware').onchange=refreshMesh;
+$('sampleGrid').onchange=refreshMesh;
 $('meshToggle').onclick=()=>{
   cancelDrawing();
   const panel=$('meshPanel');
@@ -1281,6 +1753,7 @@ $('meshDemo').onclick=()=>{
   // Neither face of this oxide lies on a painting sample.
   const rect=(id,x,y,w,h)=>({kind:'rect',solid:true,id,x,y,w,h,thickness:0.1,origin:offsets[id]});
   scene=[rect(1,0,0,12,4.003),rect(3,0,4.003,12,0.005),rect(5,4,4.008,4,1)];
+  conditions=new Map();
   selected=1;
   regions=rebuild(scene).regions;
   delete $('meshBand').dataset.chosen;
@@ -1292,7 +1765,9 @@ $('meshSave').onclick=()=>{
   const {x,y,cells,curved}=meshPreview;
   const regions={0:null};
   for (let id=1; id<letters.length; id++) regions[id]={id:letters[id],material:material(id).label};
-  const data={unit:'μm',x,y,cells,regions,curved,order:'cells[y][x], bottom to top, left to right'};
+  const data={unit:'μm',x,y,cells,regions,curved,order:'cells[y][x], bottom to top, left to right',
+    boundaries:boundaryRecords(meshPreview),source:sourceSettings(),spacing:+$('meshStep').value,
+    minimum:meshPreview.sampled?1:+$('meshCount').value,sampled:meshPreview.sampled,sourceAware:$('sourceAware').checked};
   const file=new Blob([JSON.stringify(data)],{type:'application/json'});
   const link=document.createElement('a');
   link.download='device-mesh.json';
@@ -1339,14 +1814,14 @@ function refreshFigures() {
   scene.forEach((f,i) => {
     if (!shapes.includes(f.kind)) return;
     const name=document.querySelector('[data-tool="'+f.kind+'"]').textContent.trim();
-    menu.add(new Option(++number+' · '+letters[f.id]+' · '+name,i));
+    menu.add(new Option(++number+' · '+(f.boundary?'邊界':letters[f.id])+' · '+name,i));
   });
   if (!shapes.includes(scene[selected]?.kind)) selected=-1;
   menu.value=selected;
   const f=scene[selected];
   $('geomType').disabled=!!f;
   $('geomType').value=f?.kind ?? (shapes.includes(tool)?tool:'rect');
-  $('geomMode').value=f && !f.solid ? 'outline' : 'solid';
+  $('geomMode').value=f ? (f.boundary?'boundary':f.solid?'solid':'outline') : cadTool()?'boundary':'solid';
   $('applySize').textContent=f?'套用尺寸':'建立圖形';
   showFields();
 }
@@ -1356,7 +1831,9 @@ function showFields() {
     {x:2,y:2,w:4,h:2,r:kind==='circle'?1:0.5,x2:6,y2:2,mx:4,my:4,thickness:0.1};
   $('geomMode').hidden=!closedShape(kind);
   const keys=[...fieldLists[kind]];
-  if (!closedShape(kind) || $('geomMode').value==='outline') keys.push('thickness');
+  const boundary=scene[selected] ? f.boundary : cadMode();
+  if (closedShape(kind)?$('geomMode').value==='outline':!boundary) keys.push('thickness');
+  $('geomMode').disabled=!!f?.boundary;
   const origin=kind==='circle'?'圓心':closedShape(kind)?'左下':'起點';
   $('fields').replaceChildren();
   for (const key of keys) {
@@ -1373,7 +1850,8 @@ function updateFigureHint(message='',warning=false) {
   const f=scene[selected], id=f?.id ?? target();
   if (!message && f) {
     const span=f.kind==='circle' ? 2*f.r : Math.min(f.w ?? Infinity,f.h ?? Infinity);
-    if (span<1/scale || (!f.solid && f.thickness<1/scale)) {
+    if (f.boundary) message='CAD 邊界不佔厚度，使用油漆桶指定面內材料。';
+    else if (span<1/scale || (!f.solid && f.thickness<1/scale)) {
       message='區域 '+letters[id]+' 的尺寸小於 16.7 nm，畫布可能漏畫。'+
         (geometry.figures?'尺寸已保留，請查看「網格預覽」。':'目前只能預覽取樣結果。');
       warning=true;
@@ -1383,21 +1861,23 @@ function updateFigureHint(message='',warning=false) {
   $('geomStatus').classList.toggle('warn',warning);
 }
 function readFigure() {
-  const kind=$('geomType').value, id=scene[selected]?.id ?? target();
+  const kind=$('geomType').value;
+  const boundary=closedShape(kind)?$('geomMode').value==='boundary':!$('dim-thickness');
+  const id=boundary?0:scene[selected]?.id ?? target();
   const solid=closedShape(kind) && $('geomMode').value==='solid';
-  const f={kind,id,solid,thickness:0.1,origin:scene[selected]?.origin ?? offsets[id]};
+  const f={kind,id,solid,boundary,origin:scene[selected]?.origin ?? offsets[id]};
   for (const field of $('fields').children) {
     const input=field.lastElementChild;
     if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) return {error:'請填完所有尺寸欄位。'};
     f[input.name]=input.valueAsNumber;
   }
-  if (!solid && !(f.thickness>0 && f.thickness<=12)) return {error:'線寬須大於 0 且不超過 12 μm。'};
+  if (!solid && !boundary && !(f.thickness>0 && f.thickness<=12)) return {error:'線寬須大於 0 且不超過 12 μm。'};
   if (f.w!==undefined && (f.w<=0 || f.h<=0)) return {error:'寬度和高度須大於 0。'};
   if (kind==='rounded' && (f.r<0 || f.r>Math.min(f.w,f.h)/2)) return {error:'圓角半徑須介於 0 和短邊的一半。'};
   if (kind==='circle' && f.r<=0) return {error:'半徑須大於 0。'};
   if (solid && Math.min(f.w ?? 2*f.r,f.h ?? 2*f.r)<1e-9) return {error:'尺寸過小，無法可靠區分兩側界面。'};
   if (f.x===f.x2 && f.y===f.y2) return {error:'請指定不同的起點與終點。'};
-  if (!fitsCanvas(f)) return {error:'請將圖形座標與尺寸設在 12 × 8 μm 畫布內。'};
+  if (!fitsCanvas(f) || (boundary && !edgeFits(f))) return {error:'請將圖形座標與尺寸設在 12 × 8 μm 畫布內。'};
   return f;
 }
 $('measure').onclick=() => {
@@ -1420,7 +1900,7 @@ $('geomMode').onchange=() => {
   previewDimensions();
 };
 function previewDimensions() {
-  if (stroke || curve) cancelDrawing();
+  if (stroke || curve || pendingPoint) cancelDrawing();
   const f=readFigure();
   draft.clearRect(0,0,W,H);
   if (f.error) return updateFigureHint(f.error,true);
@@ -1430,12 +1910,14 @@ function previewDimensions() {
 $('fields').oninput=previewDimensions;
 $('dimensions').onsubmit=e => {
   e.preventDefault();
-  if (stroke || curve) cancelDrawing();
+  if (stroke || curve || pendingPoint) cancelDrawing();
   const f=readFigure();
   if (f.error) return updateFigureHint(f.error,true);
   const {entries,i,error}=replaceFigure(f);
   draft.clearRect(0,0,W,H);
   if (error) return updateFigureHint(error,true);
+  const conflict=validateConditions(Cad.edges(entries),conditions);
+  if (conflict) return updateFigureHint(conflict,true);
   const result=rebuild(entries);
   if (result.error) return updateFigureHint(result.error,true);
   const before=snapshot(regions);
@@ -1444,10 +1926,66 @@ $('dimensions').onsubmit=e => {
   selected=i;
   commit(before);
   if (!$('geomStatus').classList.contains('warn')) {
-    updateFigureHint('已套用至區域 '+letters[f.id]+'。預覽取樣間距約 0.0167 μm。');
+    updateFigureHint(f.boundary?'已更新 CAD 邊界。':'已套用至區域 '+letters[f.id]+'。預覽取樣間距約 0.0167 μm。');
   }
 };
 
+function cadPosition(x,y) {
+  if (!$('snapNodes').checked || curve) return [x,y];
+  const edges=paths.filter(e=>e.i!==-1);
+  const hit=Cad.nearest(edges,[x,y],0.1,true) || Cad.nearest(edges,[x,y],0.1);
+  return hit?.point ?? [x,y];
+}
+function cadPreview(x,y) {
+  draft.clearRect(0,0,W,H);
+  if (!onCanvas(x,y)) return;
+  const [u,v]=cadPosition(x,y);
+  if (pendingPoint || curve) {
+    const f=makeFigure(pendingPoint || curve,u,v);
+    f.boundary=true;
+    drawPath(draft,f,'#00776c');
+  }
+  for (const [a,b] of [[u,v],...(pendingPoint?[[pendingPoint.x,pendingPoint.y]]:[])]) {
+    draft.beginPath();
+    draft.arc(a*scale+.5,(8-b)*scale+.5,5,0,Math.PI*2);
+    draft.fillStyle='white'; draft.fill();
+    draft.lineWidth=2.5; draft.strokeStyle='#008573'; draft.stroke();
+  }
+}
+function cadClick(x,y) {
+  const [u,v]=cadPosition(x,y);
+  locate(u,v);
+  if (!pendingPoint && !curve) {
+    pendingPoint={x:u,y:v,id:0};
+    updateHistory();
+    tip((tool==='circle'?'點圓周決定半徑':closedShape(tool)?'點另一個對角':'點終點')+'，Esc 取消。');
+    cadPreview(x,y);
+    return;
+  }
+  if (pendingPoint && ((u===pendingPoint.x && v===pendingPoint.y) ||
+      (['rect','rounded'].includes(tool) && (u===pendingPoint.x || v===pendingPoint.y)))) {
+    return tip('請選擇不同的位置。Esc 取消。',true);
+  }
+  if (tool==='curve' && !curve) {
+    curve={...pendingPoint,endX:u,endY:v};
+    pendingPoint=null;
+    tip('點曲線途經的位置，Esc 取消。');
+    return;
+  }
+  const f=makeFigure(pendingPoint || curve,u,v);
+  f.boundary=true;
+  delete f.thickness;
+  if (!fitsCanvas(f) || !edgeFits(f)) return tip('請將整條邊界留在畫布內。Esc 取消。',true);
+  const before=snapshot();
+  clearDraft();
+  selected=scene.length;
+  scene=scene.concat(f);
+  commit(before);
+  tip(cadTips[tool]+' 油漆桶可指定材料。');
+}
+function edgeFits(f) {
+  return f.kind!=='curve' || Cad.edges([f]).at(-1).points.every(([x,y])=>onCanvas(x,y));
+}
 function pointerPosition(e) {
   const rect = canvas.getBoundingClientRect();
   // Snap input to the displayed hundredth of a μm before comparing an inclusive bound.
@@ -1463,6 +2001,7 @@ function pointerPosition(e) {
 function move(e) {
   if (stroke && e.pointerId!==stroke.pointer) return;
   const [x,y] = pointerPosition(e);
+  if (cadTool()) return cadPreview(x,y);
   if ((tool==='paint' || tool==='erase') && e.pointerType!=='touch') {
     place($('nib'),x,y);
     $('nib').hidden = !onCanvas(x,y);
@@ -1499,6 +2038,15 @@ canvas.onpointerdown = e => {
   // Touch hit testing may extend past the element. Reject outside starts
   // before converting x,y to a linear index, which could wrap to another row.
   if (!onCanvas(x,y)) return;
+  if (tool==='edge') {
+    const hit=Cad.nearest(paths,[x,y],Math.min(0.25,9*12/canvas.clientWidth));
+    if (hit) {
+      $('edgeMenu').value=hit.edge.key;
+      showEdge();
+    } else tip('請點選靠近邊界的位置，也可以從清單選取。',true);
+    return;
+  }
+  if (cadTool()) return cadClick(x,y);
   if (tool==='bucket') {
     locate(x,y);
     fill(x,y);
@@ -1510,8 +2058,10 @@ canvas.onpointerdown = e => {
       tip('請從有材料的位置開始拖曳。',true);
       return;
     }
+    const limits=dragLimits(id);
+    if (!limits) return tip('這個面可能共用邊界，請用「圖形參數」調整位置。',true);
     canvas.setPointerCapture(e.pointerId);
-    stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0,...dragLimits(id)};
+    stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0,...limits};
     tip(tips.move);
     locate(x,y);
     return;
@@ -1526,7 +2076,10 @@ canvas.onpointerdown = e => {
   move(e);
 };
 canvas.onpointermove = move;
-canvas.onpointerleave = () => { $('nib').hidden = true; };
+canvas.onpointerleave = () => {
+  $('nib').hidden = true;
+  if (cadTool()) draft.clearRect(0,0,W,H);
+};
 canvas.onpointerup = e => {
   if (e.pointerId!==stroke?.pointer) return;
   move(e);
@@ -1555,6 +2108,9 @@ canvas.onkeydown = e => {
 };
 function reset() {
   stroke = null;
+  conditions=new Map();
+  $('sourceAware').checked=true;
+  $('sampleGrid').checked=false;
   delete $('meshBand').dataset.chosen;
   $('meshStep').value=0.5;
   $('meshCount').value=5;
@@ -1571,6 +2127,8 @@ function reset() {
   for (const key of Object.keys(widthsByTool)) delete widthsByTool[key];
   $('radius').value = '0.50';
   $('closed').checked = false;
+  $('drawingStyle').value='cad';
+  $('snapNodes').checked=true;
   $('snapEdge').checked = true;
   $('layer').checked = true;
   parameters.gate = $('xGate').checked = false;
