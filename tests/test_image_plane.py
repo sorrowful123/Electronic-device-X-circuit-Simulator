@@ -14,6 +14,52 @@ from examples import image_plane as bench
 
 
 class ImagePlaneTests(unittest.TestCase):
+    def test_circle_cli_pairs_by_spacing(self):
+        result = subprocess.run([sys.executable, "-B", "-m", "examples.image_plane", "--circle"],
+                                capture_output=True, text=True, check=True)
+        rows = [line.split() for line in result.stdout.splitlines()[1:]]
+        self.assertEqual(len(rows), 8)
+        for k, n in enumerate(bench.RESOLUTIONS):
+            stair, cut = rows[2*k:2*k+2]
+            self.assertEqual([float(stair[0]), float(cut[0])], [1000/n]*2)
+            self.assertEqual([stair[1], cut[1]], ["階梯", "交點"])
+            self.assertLess(float(cut[4]), float(stair[4])/5)
+        self.assertAlmostEqual(float(rows[-1][2]), 197.480821, delta=1e-6)
+        self.assertAlmostEqual(float(rows[-1][3]), -1.942591, delta=1e-6)
+
+    def test_intersection_is_used_in_both_equation_and_electrode_flux(self):
+        case = bench.compare(4, circle=True)
+        f = case.intersection
+        # h=.25 μm, radius=3 steps. At (3,1) relative to the centre, the
+        # horizontal distance to the circle is (3-sqrt(8))h. The down edge
+        # ends exactly on the circle, so it contributes one full-step weight.
+        i, j = 16+3, 5+1
+        u = f.phi
+        g = 3+math.sqrt(8)
+        self.assertAlmostEqual((g+3)*u[j,i], g+1+u[j,i+1]+u[j+1,i], delta=1e-12)
+        # A rectangular Gaussian contour in the dielectric encloses only the wire.
+        q = sum((u[1,12:21]-u[0,12:21]) + (u[9,12:21]-u[10,12:21])
+                + (u[1:10,12]-u[1:10,11]) + (u[1:10,20]-u[1:10,21]))
+        self.assertAlmostEqual(f.charge, 3.9*epsilon_0*q, delta=1e-21)
+        self.assertGreater(abs(f.charge-case.wire.charge), 1e-12)
+        self.assertLess(f.residual, 1e-22)
+        self.assertLess(f.balance, 1e-21)
+
+    def test_paired_grid_preserves_controls_and_reduces_exterior_error(self):
+        old = bench.compare(8)
+        new = bench.compare(8, circle=True)
+        cut = new.intersection
+        np.testing.assert_array_equal(old.wire.phi, new.wire.phi)
+        np.testing.assert_array_equal(old.line.phi, new.line.phi)
+        np.testing.assert_array_equal(cut.phi[[0,-1]], old.wire.phi[[0,-1]])
+        np.testing.assert_array_equal(cut.phi[:,[0,-1]], old.wire.phi[:,[0,-1]])
+        self.assertLess(cut.error, old.wire.error/5)
+        self.assertLess(abs(cut.charge/bench.C_INF-1), 0.02)
+        self.assertLess(abs(cut.field/bench.E_INF-1), 0.02)
+        np.testing.assert_allclose(cut.phi, cut.phi[:,::-1], rtol=0, atol=1e-12)
+        with self.assertRaises(ValueError):
+            bench.compare(8, radii=5, circle=True)
+
     def test_circle_and_ground_are_equipotentials(self):
         theta = np.arange(80) * (math.pi / 40)
         phi = bench.potential(0.75*np.cos(theta), 1.25+0.75*np.sin(theta))

@@ -55,6 +55,85 @@ class LabTests(unittest.TestCase):
                         self.assertLess(actual["balance"], 1e-19)
                         self.assertLess(actual["residual"], 1e-21)
 
+    def test_circle_matches_full_domain_and_exports_both_methods(self):
+        self.done()
+        self.click("清空紀錄")
+        self.click("線電荷")
+        self.assertEqual(self.page.locator("#modes button").count(), 3)
+        self.click("圓周比較")
+        self.click("跑完整組")
+        self.done()
+        self.assertIn("8 次求解", self.read("#status"))
+        self.assertEqual(self.page.locator("tbody tr").count(), 4)
+        self.assertEqual(self.page.locator("#chart polyline").count(), 2)
+        with self.page.expect_download() as download:
+            self.click("匯出 CSV")
+        with download.value.path().open(encoding="utf-8-sig") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 8)
+        for k, n in enumerate(ref.RESOLUTIONS):
+            with self.subTest(n=n):
+                stair, cut = rows[2*k:2*k+2]
+                self.assertEqual([stair["circle_method"], cut["circle_method"]],
+                                 ["staircase", "intersection"])
+                self.assertEqual(stair["id"], cut["id"])
+                self.assertEqual(cut["frame"], "analytic")
+                self.assertEqual(cut["frame_shift_pct"], "")
+                self.assertEqual(float(cut["mesh_nm"]), 1000/n)
+                expected = ref.compare(n, circle=True)
+                wanted = expected.intersection
+                phi = self.page.evaluate("k => [...records[k].intersection.phi]", k)
+                half = wanted.phi[:, len(expected.x)//2:]
+                np.testing.assert_allclose(phi, half.ravel(), rtol=0, atol=1e-9)
+                self.assertAlmostEqual(float(stair["peak_V"]), expected.wire.error, delta=1e-9)
+                self.assertAlmostEqual(float(cut["peak_V"]), wanted.error, delta=1e-9)
+                self.assertAlmostEqual(float(cut["charge_pC_m"]), wanted.charge*1e12, delta=1e-6)
+                self.assertAlmostEqual(float(cut["Ey_V_um"]), wanted.field, delta=1e-8)
+                self.assertLess(float(cut["imbalance_C_m"]), 1e-19)
+                self.assertLess(float(cut["residual_C_m"]), 1e-21)
+        self.click("電位誤差")
+        self.assertIn("0.250", self.read("#peak"))
+        scale = self.read("#high")
+        self.click("階梯近似")
+        self.assertEqual(scale, self.read("#high"))
+        self.assertIn("48.832", self.read("#peak"))
+        self.click("圓周交點")
+        self.assertIn("197.481", self.read("#cap"))
+        self.click("加密網格")
+        self.click("求解")
+        self.done()
+        self.assertTrue(self.page.locator("#compare").is_hidden())
+        self.assertIn("48.832", self.read("#peak"))
+        self.page.set_viewport_size({"width": 360, "height": 820})
+        self.page.locator("tbody button").last.click()
+        self.assertIn("固定電位", self.read("#pairNote"))
+        self.assertIn("6.348", self.read("#peak"))
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_grid_marks_the_electrode_endpoint_used_for_flux(self):
+        self.done()
+        self.click("圓周比較")
+        self.click("250 nm")
+        self.click("求解")
+        self.done()
+        self.page.get_by_label("顯示網格").check()
+
+        def orange_at_endpoints():
+            # Along y=1.5 μm, staircase stops at x=0.5, circle at x=√8/4.
+            return self.page.evaluate("""() => {
+                const canvas=$('plot'), ctx=canvas.getContext('2d');
+                return [.5,Math.sqrt(8)/4].map(x=>{
+                    const [r,g,b]=ctx.getImageData(canvas.width/2+x*canvas.height/3,canvas.height/2,1,1).data;
+                    return r>150 && g<130 && b<70;
+                });
+            }""")
+
+        self.assertEqual(orange_at_endpoints(), [False, True])
+        self.click("階梯近似")
+        self.assertEqual(orange_at_endpoints(), [True, False])
+        self.page.get_by_label("顯示網格").uncheck()
+        self.assertEqual(orange_at_endpoints(), [False, False])
+
     def test_custom_settings_preserve_voltage_and_dielectric_scaling(self):
         a, b = self.page.evaluate("""async () => {
             const options={model:'wire',n:12,r:13,ground:true};

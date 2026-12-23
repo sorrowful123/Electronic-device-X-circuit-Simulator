@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.constants import epsilon_0
+from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 from device import Mesh1D
@@ -50,6 +51,7 @@ class Comparison:
     wire: Result
     ground_line: Result | None = None
     ground_wire: Result | None = None
+    intersection: Result | None = None
 
 
 def _peak(values):
@@ -73,8 +75,31 @@ def _axis(n, radii):
     return np.concatenate((np.arange(CORE*n+1)/n, tail))
 
 
-def compare(n, radii=None):
+def _circle_matrix(matrix, xx, yy, wire, n):
+    """Shorten dielectric links to the circular Dirichlet boundary on a uniform grid."""
+    # x and y are in μm. On each crossing, find the exterior endpoint and
+    # project the circle onto the edge axis. A hit at the other vertex gives d=h.
+    ids = np.arange(wire.size).reshape(wire.shape)
+    changes = []
+    for axis, along, across in ((0, yy-H, xx), (1, xx, yy-H)):
+        first = ids[np.nonzero(np.diff(wire, axis=axis))]
+        second = first + (wire.shape[1] if axis == 0 else 1)
+        outside = np.where(wire.ravel()[first], second, first)
+        d = np.abs(along.ravel()[outside]) - np.sqrt(R**2 - across.ravel()[outside]**2)
+        # Retain dual width h. Add the same increment to the free equation
+        # and to the reaction at the fixed potential, with opposite flux.
+        delta = EPSILON * (1/(n*d) - 1)
+        rows = np.concatenate((first, second, first, second))
+        cols = np.concatenate((first, second, second, first))
+        values = np.concatenate((delta, delta, -delta, -delta))
+        changes.append(coo_matrix((values, (rows, cols)), shape=matrix.shape))
+    return matrix + changes[0] + changes[1]
+
+
+def compare(n, radii=None, *, circle=False):
     """Solve the line and cylinder on the same grid with n cells per μm."""
+    if circle and radii is not None:
+        raise ValueError("圓周對照只適用固定畫布與均勻格距")
     y = _axis(n, radii)
     x = np.concatenate((-y[:0:-1], y))
     matrix = box_matrix(Mesh1D(x*1e-6), Mesh1D(y*1e-6), np.full(len(y)-1, EPSILON))
@@ -89,7 +114,7 @@ def compare(n, radii=None):
     center = len(x)//2
     probe = int(PROBE*n)
 
-    def solve(cylinder, grounded=False):
+    def solve(cylinder, grounded=False, stiffness=matrix):
         phi = np.zeros_like(xx)
         rhs = np.zeros_like(xx)
         if not grounded:
@@ -102,9 +127,9 @@ def compare(n, radii=None):
             rhs[int(A*n), center] = C_INF*VOLTAGE
             free = ~frame
         indices = free.ravel()
-        load = rhs.ravel() - matrix @ phi.ravel()
-        phi[free] = spsolve(matrix[indices][:, indices], load[indices])
-        reaction = (matrix @ phi.ravel()).reshape(phi.shape) - rhs
+        load = rhs.ravel() - stiffness @ phi.ravel()
+        phi[free] = spsolve(stiffness[indices][:, indices], load[indices])
+        reaction = (stiffness @ phi.ravel()).reshape(phi.shape) - rhs
         charge = float(reaction[wire].sum() if cylinder else rhs.sum())
         balance = abs(charge + float(reaction[frame].sum()))
         residual = _peak(reaction[free])
@@ -114,6 +139,8 @@ def compare(n, radii=None):
         return Result(phi, float(field), charge, _peak(phi[exterior]-exact), residual, balance)
 
     case = Comparison(x, y, solve(False), solve(True))
+    if circle:
+        case.intersection = solve(True, stiffness=_circle_matrix(matrix, xx, yy, wire, n))
     if radii is not None:
         case.ground_line = solve(False, grounded=True)
         case.ground_wire = solve(True, grounded=True)
@@ -180,11 +207,22 @@ def report(rows):
 
 def main():
     parser = argparse.ArgumentParser(description="線電荷、圓柱與接地平板的有限畫布驗證")
-    parser.add_argument("--report", type=Path, help="儲存離線互動報告（.html）")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--report", type=Path, help="儲存離線互動報告（.html）")
+    output.add_argument("--circle", action="store_true", help="在相同網格比較圓柱階梯近似與圓周交點")
     args = parser.parse_args()
     if args.report and args.report.suffix.lower() != ".html":
         parser.error("請指定 .html 報告檔")
     try:
+        if args.circle:
+            print("h(nm) 方法 C′(pF/m) Ey(V/μm) 最大電位誤差(mV) 電容偏差(%) 電場偏差(%)")
+            for n in RESOLUTIONS:
+                case = compare(n, circle=True)
+                for name, f in (("階梯", case.wire), ("交點", case.intersection)):
+                    cap = f.charge/VOLTAGE
+                    print(f"{1000/n:g} {name} {cap*1e12:.6f} {f.field:.7f} {f.error*1000:.6f} "
+                          f"{100*(cap/C_INF-1):+.6f} {100*(f.field/E_INF-1):+.6f}")
+            return
         rows = [summarize(compare(n)) for n in RESOLUTIONS]
         rows.extend(summarize(compare(RESOLUTIONS[-1], r)) for r in RADII)
         print(table(rows))
