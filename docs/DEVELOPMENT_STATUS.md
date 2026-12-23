@@ -17,6 +17,14 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 單檔靜電實驗室
+
+2026-12-23　從 `work@adeeb6b` 接手。`443b421` 新增[離線 HTML](../prototypes/Device-Lab-image-lab.html)和[瀏覽器測試](../tests/image_lab_browser.py)。瀏覽器使用[對稱半域與迭代求解](decisions/scientific/SDR-0005-rectangular-poisson.md#瀏覽器半域對照)，不載入預先求解的資料。原有 Python 基準與 CAD 均保持原樣。見[操作說明](../README.md#在瀏覽器親手做實驗)、[實際畫面](figures/image-lab.png)與[操作流程的取捨](decisions/technical/TDR-0005-gui.md#單檔靜電實驗室)。
+
+- 在根目錄執行 `python3 -B -W error -m unittest -v tests.image_lab_browser`，使用離線 Chromium、Playwright、NumPy 和 SciPy。逐一核對[原始 28 次求解](#鏡像法的兩組對照)。半域全體頂點電位與圓外最大電位誤差各在 10⁻⁹ V 內，間隙場差在 10⁻⁸ V/μm 內，電荷差在 10⁻⁶ pC/m 內。10R 圓柱的解析邊界和接地結果分別為 193.20493 與 198.92230 pF/m。
+- 另驗 13R、電壓與介電常數縮放、源點奇異提示、讀取格點、手動與整組求解、停止、回看、CSV、輸入保護與窄畫面。原先 50 nm 格距時，(0.45, 1.85) μm 在圓周上卻算得 0.982736 V，改用整數格數判圓並補測，恢復 1 V。獨立審查後補驗取消第一筆與更正輸入時的提示狀態。
+- 本輪執行上述 7 項、`python3 -B -W error -m unittest discover` 120 項及 `python3 -B -m unittest tests.function_editor_browser` 5 項，共 132 項通過，零失敗、錯誤或跳過。另驗 `python3 -B -m tests.gui_browser` 和 `python3 -B -m tests.image_plane_browser /workspace/Device-Lab-image-plane.html`。未重跑未修改的 CAD 瀏覽器套件，未驗實體手機或其他瀏覽器。
+
 ## 鏡像法的兩組對照
 
 2026-12-23　從 `work@9955a32` 接手。`eda1a39` 在[平板](../examples/parallel_plate.py)和[鏡像法](../examples/image_plane.py)兩個 CPU 算例間共用[矩形 Box 組裝](../examples/_box.py)。`73e1747` 補強報告。新算例自行建網，限定[均勻介質與平移對稱剖面](decisions/scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布)。未變更 CAD 匯入契約、正式 GUI、M2 或 M3。

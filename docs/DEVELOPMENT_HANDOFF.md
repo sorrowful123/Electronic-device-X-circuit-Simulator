@@ -1,10 +1,16 @@
 # 最新交接
 
-**2026-12-23 · 開發線 `work` · 鏡像法與有限畫布驗證**
+**2026-12-23 · 開發線 `work` · 單檔靜電實驗室**
+
+從 `work@adeeb6b` 接手。`443b421` 實作離線求解與操作，`8a66c86` 修正圓周判定及操作狀態。查 [AGENTS.md](../AGENTS.md) 核對本機和遠端，保留 `main`。無已知阻塞或待併入變更。
+
+- **直接試用**　用瀏覽器開啟[單檔 HTML](../prototypes/Device-Lab-image-lab.html)，首次會算圓柱 10R。按 20R 再按「求解」，或按「重現 28 次求解」。[操作說明](../README.md#在瀏覽器親手做實驗)和[畫面](figures/image-lab.png)。CSV 依每次求解匯出，重整會清除分頁紀錄。
+- **驗證**　[132 項測試與操作驗收](DEVELOPMENT_STATUS.md#單檔靜電實驗室)。以 `python3 -B -W error -m unittest -v tests.image_lab_browser` 重跑離線 Chromium 和 Python 對照。原始 28 組電位差均在 10⁻⁹ V 內。瀏覽器採[半域迭代法](decisions/scientific/SDR-0005-rectangular-poisson.md#瀏覽器半域對照)，兩者共同的圓周階梯誤差仍在。
+- **限制與下一步**　只支援這兩個固定幾何的對稱問題，與 CAD 和正式求解器分開。若接著改進曲面，建議先維持現有階梯解作對照，量測真實圓周交點對電荷守恆和電場的影響。演算法尚未選定。
+
+## 先前的鏡像法與有限畫布驗證
 
 從 `work@9955a32` 接手，算例與測試 `eda1a39`，獨立審查後報告修正 `73e1747`。依 [AGENTS.md](../AGENTS.md) 查本機與遠端。預設開發線為 `work`，保留 `main`。本次無已知阻塞或待併入的程式修改，產生的 HTML 可重建。正式 GUI、CAD、M2、M3、四元樹及 GPU 範圍不變。
-
-## 本次成果與下一步
 
 - **試用**　在倉庫根目錄執行 `python3 -B -W error -m examples.image_plane --report image-plane.html`。開啟報告，先比較 10R 和 20R 的電容，再切換線電荷與加密網格。見[說明](../README.md#用鏡像法檢查畫布大小)與[實際畫面](figures/image-plane.png)。
 - **範圍**　負責人確認[固定畫布加密、固定近場格距擴大畫布](decisions/scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布)。[獨立 CPU 算例](../examples/image_plane.py)自行建網，與雙層平板共用 Box 組裝。沒有通用曲面電極、開放邊界或三維點電荷功能。
