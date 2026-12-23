@@ -17,6 +17,25 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 固定網格的圓周比較
+
+2026-12-23　從 `work@4855665` 接手。`664bd6a` 在 [Python 算例](../examples/image_plane.py)和[單檔實驗室](../prototypes/Device-Lab-image-lab.html)加入[圓周交點對照](decisions/scientific/SDR-0005-rectangular-poisson.md#圓周交點對照)。同一對解共用所有頂點、自由度和外框，僅修正跨圓周格邊的電極距離。[二維加密的三種依據](decisions/technical/TDR-0003-mesh.md#二維加密的三種依據)列為研究方向。正式網格、CAD、四元樹與 GPU 均未變動。
+
+執行 `python3 -B -W error -m examples.image_plane --circle`，或依[操作步驟](../README.md#在瀏覽器親手做實驗)另跑「圓周比較」。[畫面](figures/circle-comparison.png)中橘點標出套用電極電位的位置。8 × 4 μm，三側解析電位，底邊接地，V₀ = 1 V、εᵣ = 3.9。基準 C′ = 197.491657 pF/m，Eᵧ(0, 0.25 μm) = −1.94184368 V/μm。每欄為**階梯 → 交點**，百分比以（數值解 − 解析值）／解析值計算。
+
+| 格距 (nm) | 圓外最大電位誤差 (mV) | 每米電容偏差 (%) | 間隙場偏差 (%) |
+| ---: | ---: | ---: | ---: |
+| 250 | 154.4724 → 6.3476 | −8.8464 → −0.2793 | +2.9949 → +2.9949 |
+| 125 | 114.1011 → 2.2323 | −6.0273 → −0.0718 | −3.9054 → +0.7326 |
+| 62.5 | 81.1241 → 0.7604 | −4.6624 → −0.0201 | −5.3794 → +0.1679 |
+| 31.25 | 48.8315 → 0.2503 | −2.2703 → −0.0055 | −3.5890 → +0.0385 |
+
+62.5 nm 時，交點解的最大電位誤差約為階梯解的 1/107。250 nm 時，中心差分取用兩個固定電位，兩解的間隙場同為 −2 V/μm。這組圓心與格線對齊，尚未測偏移圓心或一般曲面。
+
+- `python3 -B -W error -m unittest discover` 通過 123 項。含[局部方程、矩形高斯面、基準保持及命令列](../tests/test_image_plane.py)。四對圓柱解最大電荷不平衡 6.10 × 10⁻²³ C/m，最大自由列殘差 3.11 × 10⁻²⁵ C/m 以內。獨立審查另解直線與圓的二次式重算通量，與反應電荷最大差小於 1.77 × 10⁻²³ C/m。審查後 `bec2dfd` 移除不使用的線電荷求解，計數確認 `--circle` 只呼叫 8 次 `spsolve`。
+- `python3 -B -W error -m unittest -v tests.image_lab_browser` 通過 10 項。[離線 Chromium](../tests/image_lab_browser.py)核對原 28 次求解和 4 個交點解。對 Python 全域基準，逐格電位與圓外最大電位誤差的差值各在 10⁻⁹ V 內，間隙場在 10⁻⁸ V/μm 內，電荷在 10⁻⁶ pC/m 內。另查橘點位置、第二次求解中止時保留前一筆、成對匯出、切換與回看、共用色階、360 px 寬度。另在 5 V、εᵣ = 20 試遍 8 種格距，通過電荷收支與殘差檢查。
+- 上述 133 項零失敗、錯誤或跳過。另以 `python3 -B -W error -m examples.image_plane --report image-plane.html` 與 `python3 -B -m tests.image_plane_browser image-plane.html` 重建並驗證舊報告的 28 次求解、圖表及四種視窗寬度。審查修正前後重建的報告逐位元組一致。未重跑未修改的 CAD 與函數編輯器瀏覽器套件，未驗實體手機或其他瀏覽器。
+
 ## 單檔靜電實驗室
 
 2026-12-23　從 `work@adeeb6b` 接手。`443b421` 新增[離線 HTML](../prototypes/Device-Lab-image-lab.html)和[瀏覽器測試](../tests/image_lab_browser.py)。瀏覽器使用[對稱半域與迭代求解](decisions/scientific/SDR-0005-rectangular-poisson.md#瀏覽器半域對照)，不載入預先求解的資料。原有 Python 基準與 CAD 均保持原樣。見[操作說明](../README.md#在瀏覽器親手做實驗)、[實際畫面](figures/image-lab.png)與[操作流程的取捨](decisions/technical/TDR-0005-gui.md#單檔靜電實驗室)。

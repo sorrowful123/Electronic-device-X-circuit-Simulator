@@ -131,19 +131,21 @@ python3 -B -m examples.parallel_plate device-mesh.json --report my-plate.html
 
 ### 在瀏覽器親手做實驗
 
-下載[單檔靜電實驗室](prototypes/Device-Lab-image-lab.html)，用瀏覽器直接開啟即可離線求解，不需安裝 Python。右上方有「操作說明」與「重現 28 次求解」。第一次開啟自動計算圓柱 10R，試著做以下兩組比較。
+下載[單檔靜電實驗室](prototypes/Device-Lab-image-lab.html)，用瀏覽器直接開啟即可離線求解，不需安裝 Python。第一次開啟自動計算圓柱 10R。右上方的「重現 28 次求解」會重跑前兩組，第三組可另外操作。
 
 1. **外框離多遠才夠？** 先點「解析邊界」和「外框接地」，比較每米電容。按 20R 再按「求解」，向下看趨勢圖。也可以拖曳半寬試 13R。選「全畫布」並勾「顯示網格」看外框的位置和近場格距。
 2. **網格間距減半會怎樣？** 選「線電荷」、「加密網格」及「跑完整組」，觀察圓外最大電位誤差。換成「圓柱」再跑一次。按「電位誤差」查看偏差集中的位置，移動游標或點圖查看最近格點的解析值與數值解。圓內不列入比較。
+3. **不增加格點，邊界能畫得更準嗎？** 選「圓周比較」及「跑完整組」，從紀錄點回 250 nm，勾「顯示網格」。切換「階梯近似」和「圓周交點」，看套用電極電位的橘點從哪裡移到哪裡。再點回 62.5 nm，選「電位誤差」，兩圖共用色階。預設條件下，間隙電場的絕對相對誤差從 5.38% 降到 0.168%。見[操作畫面](docs/figures/circle-comparison.png)及[四組數據](docs/DEVELOPMENT_STATUS.md#固定網格的圓周比較)。
 
-按「求解」才會套用設定，改動前的結果可從下方紀錄點選回看。展開「電壓與介質」可調 V₀ 和 εᵣ。每筆放大畫布的紀錄含兩個解，CSV 會分成兩列。紀錄只保留在分頁內，最多 60 筆，重整前可匯出。[操作畫面](docs/figures/image-lab.png)與[驗證結果](docs/DEVELOPMENT_STATUS.md#單檔靜電實驗室)。
+按「求解」才會套用設定，改動前的結果可從下方紀錄點選回看。展開「電壓與介質」可調 V₀ 和 εᵣ。放大畫布和圓周比較每筆含兩個解，CSV 會分成同一編號的兩列。前者看 `frame`，後者看 `circle_method`（階梯 `staircase`、交點 `intersection`）。紀錄只保留在分頁內，最多 60 筆，重整前可匯出。[操作畫面](docs/figures/image-lab.png)與[驗證結果](docs/DEVELOPMENT_STATUS.md#單檔靜電實驗室)。
 
 ### 用 Python 重跑基準
 
-在倉庫根目錄執行下列指令，需要 NumPy 和 SciPy。開啟產生的 `image-plane.html` 即可離線查看[互動報告](docs/figures/image-plane.png)。省略 `--report image-plane.html` 可只印出數值。
+在倉庫根目錄執行下列指令，需要 NumPy 和 SciPy。第一行產生前兩組的[離線互動報告](docs/figures/image-plane.png)，省略 `--report image-plane.html` 可只印出數值。第二行在終端機列出第三組的四對結果。
 
 ```sh
 python3 -B -W error -m examples.image_plane --report image-plane.html
+python3 -B -W error -m examples.image_plane --circle
 ```
 
 在接地平板上方放一根 1 V 的圓柱，半徑 R = 0.75 μm，圓心高度 1.25 μm。切換為線電荷，可比較兩個具有相同圓外解析解的問題。白點是間隙正中央，虛線是理想圓周。數值解都由 Python 計算，滑桿切換已算好的資料。
