@@ -107,7 +107,7 @@ class RegionDomainTests(unittest.TestCase):
         self.drag((4, 4), (4, 5))
         self.click("復原")
         original = self.canvas.evaluate("c => c.toDataURL()")
-        for end, reason in [((6, 4), "重疊"), ((1, 4), "超出"), ((4.02, 4), "")]:
+        for end, reason in [((6, 4), "重疊"), ((4.02, 4), "")]:
             self.drag((4, 4), end)
             self.assertIn(reason, self.page.locator("#tip").inner_text())
             self.assertTrue(self.canvas.evaluate("(c, img) => c.toDataURL() === img", original))
@@ -125,7 +125,7 @@ class RegionDomainTests(unittest.TestCase):
 
     def test_move_fixed_aborted_drag_keeps_next_stroke_in_original_region(self):
         for action, end in [("escape", (9, 5)), ("overlap", (7, 4)),
-                            ("outside", (11, 4)), ("tap", (9, 4))]:
+                            ("tap", (9, 4))]:
             with self.subTest(action=action):
                 self.click("重設範例")
                 self.start_move()
@@ -141,6 +141,60 @@ class RegionDomainTests(unittest.TestCase):
                 self.assertIsNotNone(self.sample(1, 1))
                 self.click("區域 B")
                 self.assertIsNone(self.sample(1, 1))
+
+    def test_wall_slides_and_follows_actual_translation_even_outside(self):
+        self.follow_region()
+        self.start_move()
+        mouse = self.page.mouse
+        mouse.move(*self.position(4, 4))
+        mouse.down()
+        mouse.move(*self.position(0.5, 4))
+        self.assertEqual(self.sample(2, 4), 1)
+        self.assertIsNotNone(self.sample(0, 4))
+        mouse.move(*self.position(-0.2, 5))
+        self.assertEqual(self.sample(2, 5), 1)
+        mouse.move(*self.position(0.1, 7.9))
+        mouse.up()
+        self.assertEqual(self.sample(2, 6), 1)
+        self.assertIsNotNone(self.sample(2, 8))
+        self.assertIsNone(self.sample(4, 4))
+        self.click("復原")
+        self.assertEqual(self.sample(4, 4), 1)
+        self.click("重做")
+        self.assertEqual(self.sample(2, 6), 1)
+        self.drag((2, 6), (0.1, 7.5))  # Already at both walls, no history entry.
+        self.click("復原")
+        self.assertEqual(self.sample(4, 4), 1)
+
+    def test_wall_touch_right_bottom_and_escape(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.click("區域 B")
+        self.start_move()
+        self.touch_drag((9, 4), (11.8, 0.4))
+        self.assertIsNotNone(self.sample(12, 2))
+        self.assertIsNotNone(self.sample(10, 0))
+        self.assertIsNone(self.sample(9, 5))
+        self.page.mouse.move(*self.position(10, 2))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.position(11.8, 7.9))
+        self.assertIsNotNone(self.sample(12, 6))
+        self.page.keyboard.press("Escape")
+        self.page.mouse.up()
+        self.assertIsNotNone(self.sample(12, 2))
+
+    def test_wall_irregular_margin_leaves_no_gap_or_source_drift(self):
+        self.click("清空畫布")
+        self.click("矩形")
+        self.drag((2.28, 2), (5, 6))
+        self.follow_region()
+        self.start_move()
+        self.drag((5, 4), (1, 4))
+        self.assertIsNotNone(self.sample(0, 4))
+        self.assertIsNone(self.sample(5, 4))
+        self.assertAlmostEqual(float(self.page.locator("#cx").input_value()), 4 - 134/60, places=5)
+        self.click("復原")
+        self.assertEqual(self.page.locator("#cx").input_value(), "4")
+        self.assertIsNotNone(self.sample(5, 4))
 
     def test_move_fixed_touch_snaps_and_undoes_once(self):
         self.page.set_viewport_size({"width": 320, "height": 760})
@@ -316,6 +370,35 @@ class RegionDomainTests(unittest.TestCase):
         self.assertIsNone(self.sample(1, 4))
         self.assertIsNone(self.sample(7, 4))
 
+    def test_wall_bucket_does_not_wrap_across_rows_and_closes_nearby_line_ends(self):
+        self.click("清空畫布")
+        self.click("直線")
+        self.drag((5, 0.08), (5, 7.92))
+        self.page.locator("#target").select_option("C")
+        self.click("區域 C")
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(2, 4))
+        for p in [(0, 0), (0, 8), (4, 8), (4, 0), (2, 4)]:
+            self.assertIsNotNone(self.sample(*p))
+        for p in [(12, 0), (12, 8), (5, 4), (8, 4)]:
+            self.assertIsNone(self.sample(*p))
+        self.click("復原")
+        self.assertIsNone(self.sample(2, 4))
+        self.click("重做")
+        self.assertIsNotNone(self.sample(2, 4))
+
+    def test_wall_bucket_can_fill_background_to_all_four_corners(self):
+        self.page.locator("#target").select_option("C")
+        self.click("區域 C")
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(1, 4))
+        for p in [(0, 0), (0, 8), (12, 8), (12, 0)]:
+            self.assertIsNotNone(self.sample(*p))
+        self.assertIsNone(self.sample(4, 4))
+        self.assertIsNone(self.sample(9, 4))
+        self.click("復原")
+        self.assertIsNone(self.sample(0, 0))
+
     def test_open_outline_refuses_fill_without_losing_redo(self):
         self.click("清空畫布")
         self.click("直線")
@@ -324,6 +407,7 @@ class RegionDomainTests(unittest.TestCase):
             self.drag(start, end)
         self.click("復原")
         self.click("油漆桶")
+        self.page.get_by_role("checkbox", name="只填封閉區").check()
         self.page.mouse.click(*self.position(6, 3))
         self.assertIsNone(self.sample(6, 3))
         self.assertIsNone(self.sample(1, 1))

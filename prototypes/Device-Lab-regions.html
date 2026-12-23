@@ -192,6 +192,8 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
         <button data-tool="erase" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="m3 13 10-10q1-1 2 0l6 6q1 1 0 2l-9 9H8l-5-5q-1-1 0-2zM8 8l8 8m-6 4h11"/></svg>橡皮擦</button>
     </div>
     <div class="tool-options">
+      <label id="closedControl" class="check" hidden><input id="closed" type="checkbox">只填封閉區</label>
+      <label id="snapControl" class="check" hidden><input id="snapEdge" type="checkbox" checked>靠邊吸附</label>
       <label id="widthControl">線寬 <select id="width" aria-label="線寬">
         <option>0.05</option><option selected>0.10</option><option>0.20</option><option>0.50</option><option>1.00</option>
       </select> μm</label>
@@ -266,7 +268,7 @@ footer{justify-content:space-between;margin:14px auto 20px;flex-wrap:wrap}
     </section>
   </aside>
 </main>
-<footer><span>只預覽材料與源項，尚未執行物理求解。重新整理會重設。</span><span>畫布 12 × 8 μm　·　可復原最近 24 步</span></footer>
+<footer><span>只預覽材料與源項，外框未指定物理邊界條件。重新整理會重設。</span><span>畫布 12 × 8 μm　·　可復原最近 24 步</span></footer>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -522,17 +524,19 @@ for (const [id,symbol,label,min,max,step] of controls) {
 }
 bindNumber($('xmin'));
 // Keep the physical centre and cutoff even if the peak lies beyond the canvas.
-// Integer tenths avoid drift at an inclusive x boundary across undo/redo.
+// A wall may be a fraction of a normal drag step away. Keep exact multiples
+// of 1/60 μm internally, including when undoing a move to the wall.
 function shiftSource(dx,dy) {
   for (const [id,delta,limit] of [['cx',dx,12],['cy',dy,8],['xmin',dx,12]]) {
-    const value = (Math.round(parameters[id]*10)+delta)/10;
+    const value = (Math.round(parameters[id]*scale*100000)+delta*100000)/(scale*100000);
     parameters[id] = value;
     const field = $(id);
     const inputs = id==='xmin' ? [field] : [field,field.previousElementSibling];
     for (const input of inputs) {
       input.min = Math.min(0,value);
       input.max = Math.max(limit,value);
-      input.value = value;
+      input.step = Number.isInteger(value*10) ? '0.1' : 'any';
+      input.value = +value.toFixed(6);
     }
   }
 }
@@ -556,7 +560,7 @@ $('width').onchange = () => {
 };
 const tips = {
   inspect:'點畫布取樣。取消「疊加源項」可查看材料原色。',
-  move:'拖曳材料移動整區，每步 0.1 μm。Esc 取消。',
+  move:'拖曳整區，碰到外框可沿邊滑動。Esc 取消。',
   paint:'按住拖曳畫入所選區域，經過其他區域會重新著色。',
   erase:'拖曳擦除材料，孔洞會排除引用這塊材料的源項。',
   line:'拖曳決定兩端，放開畫直線。',
@@ -564,8 +568,9 @@ const tips = {
   rect:'從一角拖到對角，再用油漆桶填滿內部。',
   rounded:'拖曳畫圓角矩形，圓角半徑最多為短邊的一半。',
   circle:'從圓心往外拖曳決定半徑，再用油漆桶填滿。',
-  bucket:'點選封閉區域的內部。連到畫布邊緣時會停止填色。'
+  bucket:'填滿相連區域，可填到畫布邊緣。'
 };
+$('closed').onchange = () => tip($('closed').checked ? '連到外框時停止填色。' : tips.bucket);
 function tip(text, warning=false) {
   $('tip').textContent = text;
   $('tip').classList.toggle('warn',warning);
@@ -593,11 +598,14 @@ function chooseTool(next) {
   }
   $('nib').hidden = true;
   canvas.classList.toggle('moving',tool==='move');
+  $('closedControl').hidden = tool!=='bucket';
+  $('snapControl').hidden = !['line','curve','rect','rounded','paint'].includes(tool);
   $('probe').hidden = tool==='bucket' || tool==='move';
   $('widthControl').hidden = tool==='inspect' || tool==='bucket' || tool==='move';
   syncWidth();
   $('radiusControl').hidden = tool!=='rounded';
   tip(tips[next]);
+  if (tool==='bucket') $('closed').onchange();
 }
 for (const b of document.querySelectorAll('[data-tool]')) {
   b.onclick = () => chooseTool(b.dataset.tool);
@@ -659,7 +667,7 @@ function fill(x,y) {
     tip('這裡已屬於區域 '+letters[id]+'，請點選輪廓內部。');
     return;
   }
-  const next = regions.slice();
+  const closed = $('closed').checked, next = regions.slice();
   const queue = new Int32Array(next.length);
   let head = 0, tail = 0;
   function visit(n) {
@@ -670,11 +678,14 @@ function fill(x,y) {
   visit(start);
   while (head<tail) {
     const n = queue[head++], column = n%W;
-    if (column===0 || column===W-1 || n<W || n>=next.length-W) {
+    if (closed && (column===0 || column===W-1 || n<W || n>=next.length-W)) {
       tip('區域未封閉或通往畫布邊緣，已停止填色。請檢查輪廓。',true);
       return;
     }
-    visit(n-1); visit(n+1); visit(n-W); visit(n+W);
+    if (column>0) visit(n-1);
+    if (column<W-1) visit(n+1);
+    if (n>=W) visit(n-W);
+    if (n<next.length-W) visit(n+W);
   }
   const before = snapshot(regions);
   regions = next;
@@ -759,7 +770,7 @@ function disk(x,y,r,id) {
 // of region IDs. Positive physical y is upward, opposite to the row index.
 function translateRegion(s,dx,dy) {
   const {id,before} = s, source = before.regions;
-  const col = dx*scale/10, row = -dy*scale/10;
+  const col = dx, row = -dy;
   const map = source.slice();
   for (let n=0; n<source.length; n++) {
     if (source[n]===id) map[n] = 0;
@@ -776,24 +787,43 @@ function translateRegion(s,dx,dy) {
   next[id] = [x+dx,y+dy];
   return {regions:map, assignments:before.assignments.slice(), offsets:next};
 }
+function dragLimits(id) {
+  let left=W, right=0, top=H, bottom=0;
+  for (let n=0; n<regions.length; n++) {
+    if (regions[n]!==id) continue;
+    const i=n%W, j=Math.floor(n/W);
+    left=Math.min(left,i); right=Math.max(right,i);
+    top=Math.min(top,j); bottom=Math.max(bottom,j);
+  }
+  return {left,right:W-1-right,up:top,down:H-1-bottom};
+}
+function dragAxis(distance,negative,positive) {
+  const limit = distance<0 ? negative : positive;
+  const steps = Math.abs(Math.round(distance*100));
+  const cells = steps*scale>=limit*100 ? limit : Math.min(limit,Math.round(steps/10)*scale/10);
+  return Math.sign(distance)*cells;
+}
 function previewMove(s,x,y) {
-  // Convert hundredth-μm pointer coordinates to symmetric 0.1 μm steps.
-  const steps = delta => Math.sign(delta)*Math.round(Math.abs(Math.round(delta*100))/10);
-  const dx = steps(x-s.x), dy = steps(y-s.y);
+  const dx = dragAxis(x-s.x,s.left,s.right), dy = dragAxis(y-s.y,s.down,s.up);
   if (dx===s.dx && dy===s.dy) return;
   s.dx = dx; s.dy = dy;
   const next = (dx || dy) ? translateRegion(s,dx,dy) : s.before;
   s.changed = !next.error && next!==s.before;
   applySnapshot(next.error ? s.before : next);
   tip(next.error || (s.changed ?
-    '區域 '+letters[s.id]+'　Δx '+dx/10+'　Δy '+dy/10+' μm' : tips.move),!!next.error);
+    '區域 '+letters[s.id]+'　Δx '+ +(dx/scale).toFixed(4)+'　Δy '+ +(dy/scale).toFixed(4)+' μm' : tips.move),!!next.error);
 }
 function pointerPosition(e) {
   const rect = canvas.getBoundingClientRect();
   // Snap input to the displayed hundredth of a μm before comparing an inclusive bound.
   // A browser pixel at x = 5 may otherwise be delivered as x = 4.9999998.
-  return [Math.round((e.clientX-rect.left)*1200/rect.width)/100,
-          Math.round((rect.bottom-e.clientY)*800/rect.height)/100];
+  const x = Math.round((e.clientX-rect.left)*1200/rect.width)/100;
+  const y = Math.round((rect.bottom-e.clientY)*800/rect.height)/100;
+  if (onCanvas(x,y) && !$('snapControl').hidden && $('snapEdge').checked) {
+    const snap = (v,end) => v<=0.1 ? 0 : v>=end-0.1 ? end : v;
+    return [snap(x,12),snap(y,8)];
+  }
+  return [x,y];
 }
 function move(e) {
   if (stroke && e.pointerId!==stroke.pointer) return;
@@ -845,7 +875,7 @@ canvas.onpointerdown = e => {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0};
+    stroke = {x,y,pointer:e.pointerId,id,before:snapshot(),dx:0,dy:0,...dragLimits(id)};
     tip(tips.move);
     locate(x,y);
     return;
@@ -891,6 +921,8 @@ function reset() {
   $('target').value = 'A';
   for (const key of Object.keys(widthsByTool)) delete widthsByTool[key];
   $('radius').value = '0.50';
+  $('closed').checked = false;
+  $('snapEdge').checked = true;
   $('layer').checked = true;
   parameters.gate = $('xGate').checked = false;
   $('xmin').disabled = true;
