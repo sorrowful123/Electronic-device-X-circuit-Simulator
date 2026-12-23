@@ -13,9 +13,19 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維區域引用](#手繪區域作為函數定義域)可分別試用 | 函數源項接入 M2、二維任意公式及解析邊界、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維繪圖工具](#二維繪圖工具)可分別試用 | 函數源項接入 M2、二維任意公式及解析邊界、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 二維繪圖工具
+
+2026-12-23　從 `work@0f8eff2` 接手，在 `c2f7b94` 擴充[二維單檔原型](../prototypes/Device-Lab-regions.html)和[瀏覽器測試](../tests/region_domain_browser.py)。A–F 各區可指定材料並獨立引用。新增直線、曲線、矩形、圓角矩形、圓形、油漆桶、可調線寬、清空及對應的復原與重做。材料和繪製語義見 [TDR-0005](decisions/technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。
+
+獨立審查後以兩個失敗測試重現問題，在 `bba3aed` 修正。瀏覽器可能把畫布外的點按送給畫布，現在先檢查起點座標，避免油漆桶誤填另一側或清除重做紀錄。區域標籤依可用空間顯示，使用油漆桶時隱藏取樣標記，讓小圓內部保持可見。
+
+執行 `python3 -B -m unittest -v tests.region_domain_browser` 共 22 項通過。涵蓋圖形預覽與取消、反向拖曳、內孔、缺口防漏、色票及復原、曲線預覽復原、線寬獨立調整、320 與 390 px 觸控模擬。重跑[一維驗證四條指令](#一維函數編輯器原型)，正式版 103 項、v4 的 5 項、GUI 操作及收斂範例皆通過。無失敗、錯誤或跳過。未驗實體手機。
+
+額外在 Chromium 核對 9 種工具 × 8 種視窗寬度（320 至 1360 px）無水平溢出。以 0.05 μm 線寬及 25 組拖曳終點畫圓，填滿後圓心均屬於指定區域，外側取樣保持空白。[示意截圖](figures/region-tools.png)由滑鼠操作繪製，僅為幾何示例。畫布沿用 721 × 481 的取樣點，尚無解析幾何、儲存或物理求解。
 
 ## 手繪區域作為函數定義域
 
