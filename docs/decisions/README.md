@@ -6,7 +6,7 @@
 
 | 紀錄 | 已確認的方向 | 未定或延後 |
 | --- | --- | --- |
-| [TDR-0001](technical/TDR-0001-architecture.md) | Mixed-Mode 與三個獨立分支、PyTorch 的角色 | 耦合介面與電路建模法 |
+| [TDR-0001](technical/TDR-0001-architecture.md) | Mixed-Mode 與三個獨立分支、PyTorch 的角色。[先建端點介面](technical/TDR-0001-architecture.md#優先建立端點模型介面)，DC 必備 I、G，Q、C 成對選填。保留全耦合與二層迭代 | 介面細節、電路建模法及耦合實作 |
 | [TDR-0002](technical/TDR-0002-math.md) | 物理方程 AD、M0 設定與比較契約、M2 方案 C（數值組裝核心與 DenseAD、SparseAD 轉換層） | 兩種 AD 的實際效能比較、跨求解器索引、非線性求解與尺度化 |
 | [TDR-0003](technical/TDR-0003-mesh.md) | M1 先做一維 Mesh、Field、DOF。先定義材料範圍，啟動求解才建網。保留[手動參數、規則式與自適應](technical/TDR-0003-mesh.md#一維網格的三種操作模式)。初始密度依源項及二維邊界分布並可調。試驗密度指數、每區下限、「目標段數＋最大段數」和[源項混合布點](technical/TDR-0003-mesh.md#源項的基本解析度與物理加密)。各網格可選不同細分方法。MVP 矩形四元樹可由 CPU 管理，CPU 與 GPU 均實跑 Poisson | [實心圖形與二維網格預覽試驗](technical/TDR-0003-mesh.md#實心圖形與二維網格預覽)、[幾何填色與源項加密](technical/TDR-0003-mesh.md#幾何填色與源項加密)、[二維加密的三種依據](technical/TDR-0003-mesh.md#二維加密的三種依據)、[多條布點規則的協調](technical/TDR-0003-mesh.md#多條布點規則如何協調)、密度參數、分區與一維 GPU 加速、細分準則與跨格三角形的四元樹映射 |
 | [TDR-0004](technical/TDR-0004-handoff.md) | 可替換技能與跨對話交接 | 外掛品牌及版本不綁定 |

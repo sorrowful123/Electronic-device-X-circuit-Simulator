@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-23。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-24。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -16,6 +16,14 @@
 | GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 端點模型介面的前置核對
+
+2026-12-24 · `device-solver@e180df0`　[優先順序及第一版能力](decisions/technical/TDR-0001-architecture.md#優先建立端點模型介面)已確認。[設計草案](superpowers/specs/2026-12-24-terminal-model-design.md)尚待審閱。現有組裝器以 `python3 -B -W error -m unittest tests.test_assembly tests.test_assembly_ad -v` 重跑 12 項，全部通過。尚未測到端點 API 或電路求解。
+
+另在記憶體手動送入一個非對稱的四端區塊，供兩個分支核對列欄。依 (G,D,S,B) 順序取 V = (1,0.2,0,0) V。令 Iᴅ = 2 mS × (Vɢ − Vₛ) + 0.5 mS × (Vᴅ − Vₛ)，Iₛ = −Iᴅ，閘極與基體電流為零。這是線性受控源算例，未模擬 MOSFET。
+
+以 `Assembly(4).add_block` 的列欄各取 0 至 3，汲極列填 (2,0.5,−2.5,0) mS，源極列反號，其餘為零。組裝後 I = (0,2.1,−2.1,0) mA，總和 0 A。各端電位一起增加 1 V 時電流不變。逐欄以 ±10⁻⁶ V 做中心差分，與組裝矩陣最大差 4.64 × 10⁻¹⁴ S 以內，轉置後約 2 × 10⁻³ S。此案例能檢出只用對稱電阻矩陣容易漏掉的轉置。
 
 ## 二維繪圖與靜電算例的收尾驗證
 
