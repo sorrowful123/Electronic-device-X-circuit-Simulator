@@ -49,6 +49,178 @@ class RegionDomainTests(unittest.TestCase):
         rect = self.canvas.bounding_box()
         return rect["x"] + rect["width"] * x/12, rect["y"] + rect["height"] * (1-y/8)
 
+    def drag(self, start, end):
+        mouse = self.page.mouse
+        mouse.move(*self.position(*start))
+        mouse.down()
+        mouse.move(*self.position(*end), steps=3)
+        mouse.up()
+
+    def test_line_previews_then_commits_one_undoable_stroke(self):
+        self.click("直線")
+        mouse = self.page.mouse
+        mouse.move(*self.position(1, 1))
+        mouse.down()
+        mouse.move(*self.position(11, 1))
+        self.assertIsNone(self.sample(6, 1))
+        mouse.up()
+        for x in (1, 6, 11):
+            self.assertIsNotNone(self.sample(x, 1))
+        self.assertIsNone(self.sample(6, 1.5))
+        self.click("復原")
+        self.assertIsNone(self.sample(6, 1))
+        self.click("重做")
+        self.assertIsNotNone(self.sample(6, 1))
+
+    def test_curve_bends_after_setting_endpoints_and_can_be_cancelled(self):
+        self.click("清空畫布")
+        self.click("曲線")
+        self.drag((2, 2), (10, 2))
+        self.page.keyboard.press("Escape")
+        self.assertIsNone(self.sample(6, 2))
+        self.drag((2, 2), (10, 2))
+        self.drag((6, 2), (6, 5))
+        for point in ((2, 2), (6, 5), (10, 2)):
+            self.assertIsNotNone(self.sample(*point))
+        self.assertIsNone(self.sample(6, 2))
+        self.click("復原")
+        self.assertIsNone(self.sample(6, 5))
+        self.assertIsNone(self.sample(2, 2))
+
+    def test_rectangle_and_round_rectangle_have_fillable_interiors(self):
+        for tool in ("矩形", "圓角矩形"):
+            with self.subTest(tool=tool):
+                self.click("清空畫布")
+                self.click(tool)
+                self.drag((10, 7), (2, 1))
+                self.assertIsNotNone(self.sample(6, 7))
+                self.assertEqual(self.sample(2, 1) is None, tool == "圓角矩形")
+                self.assertIsNone(self.sample(6, 4))
+                self.click("油漆桶")
+                self.page.mouse.click(*self.position(6, 4))
+                self.assertIsNotNone(self.sample(6, 4))
+                self.assertIsNone(self.sample(11, 4))
+                self.click("復原")
+                self.assertIsNone(self.sample(6, 4))
+                self.assertIsNotNone(self.sample(6, 7))
+                self.click("重做")
+                self.assertIsNotNone(self.sample(6, 4))
+
+    def test_circle_fill_respects_nested_hole_and_independent_source(self):
+        self.click("清空畫布")
+        self.click("圓形")
+        self.drag((6, 4), (6, 7))
+        self.drag((6, 4), (7, 4))
+        self.assertIsNotNone(self.sample(9, 4))
+        self.assertIsNotNone(self.sample(6, 3))
+        self.page.locator("#target").select_option("B")
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(8, 4))
+        self.assertIsNone(self.sample(8, 4))
+        self.click("區域 B")
+        self.assertIsNotNone(self.sample(4, 4))
+        self.assertIsNone(self.sample(6, 4))
+        self.assertIsNone(self.sample(1, 4))
+        self.assertIsNone(self.sample(7, 4))
+
+    def test_open_outline_refuses_fill_without_losing_redo(self):
+        self.click("清空畫布")
+        self.click("直線")
+        points = [(2, 2), (10, 2), (6, 6), (2, 2)]
+        for start, end in zip(points, points[1:]):
+            self.drag(start, end)
+        self.click("復原")
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(6, 3))
+        self.assertIsNone(self.sample(6, 3))
+        self.assertIsNone(self.sample(1, 1))
+        self.assertIn("封閉", self.page.locator("#tip").inner_text())
+        self.click("重做")
+        self.page.mouse.click(*self.position(6, 3))
+        self.assertIsNotNone(self.sample(6, 3))
+        self.assertIsNone(self.sample(1, 1))
+
+    def test_material_color_belongs_to_region_and_history_preserves_scope(self):
+        self.page.locator("#layer").uncheck()
+        original = self.pixel(4, 4)
+        self.assertEqual(original, self.pixel(9, 4))
+        self.click("二氧化矽")
+        oxide = self.pixel(4, 4)
+        self.assertNotEqual(original, oxide)
+        self.assertIn("SiO₂", self.page.locator("#owner").inner_text())
+        self.assertEqual(self.pixel(9, 4), original)
+        self.page.locator("#target").select_option("B")
+        self.click("二氧化矽")
+        self.assertEqual(oxide, self.pixel(9, 4))
+        self.assertIsNone(self.sample(9, 4))
+        self.click("復原")
+        self.assertEqual(original, self.pixel(9, 4))
+        self.assertEqual(oxide, self.pixel(4, 4))
+        self.click("重做")
+        self.assertEqual(oxide, self.pixel(9, 4))
+        self.click("重設範例")
+        self.page.locator("#layer").uncheck()
+        self.assertEqual(original, self.pixel(4, 4))
+
+    def test_narrow_touch_can_draw_and_fill_a_new_region(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.click("清空畫布")
+        self.page.locator("#target").select_option("C")
+        self.click("矩形")
+        session = self.page.context.new_cdp_session(self.page)
+        for event, point in [("touchStart", (3, 2)), ("touchMove", (9, 6)), ("touchEnd", None)]:
+            touches = []
+            if point:
+                x, y = self.position(*point)
+                touches.append({"x": x, "y": y})
+            session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": touches})
+        self.click("區域 C")
+        self.assertIsNotNone(self.sample(6, 2))
+        self.assertIsNone(self.sample(6, 4))
+        self.click("油漆桶")
+        self.page.touchscreen.tap(*self.position(6, 4))
+        self.assertIsNotNone(self.sample(6, 4))
+        self.assertIsNone(self.sample(1, 1))
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_brush_and_eraser_widths_can_be_adjusted_independently(self):
+        self.click("畫筆")
+        self.page.locator("#width").select_option("0.20")
+        self.drag((2, 1), (10, 1))
+        self.assertIsNotNone(self.sample(6, 1.05))
+        self.assertIsNone(self.sample(6, 1.3))
+        self.click("橡皮擦")
+        self.page.locator("#width").select_option("0.10")
+        self.page.mouse.click(*self.position(4, 4))
+        self.assertIsNone(self.sample(4, 4))
+        self.assertIsNotNone(self.sample(4.2, 4))
+        self.click("畫筆")
+        self.page.mouse.click(*self.position(1, 1))
+        self.assertIsNotNone(self.sample(1.08, 1))
+
+    def test_undo_of_curve_preview_does_not_undo_previous_geometry(self):
+        self.click("直線")
+        self.drag((1, 1), (11, 1))
+        self.click("曲線")
+        self.drag((2, 7), (10, 7))
+        self.click("復原")
+        self.assertIsNotNone(self.sample(6, 1))
+        self.assertIsNone(self.sample(6, 7))
+        self.click("復原")
+        self.assertIsNone(self.sample(6, 1))
+
+    def test_thin_round_outline_fills_without_affecting_the_corners(self):
+        self.click("清空畫布")
+        self.click("圓角矩形")
+        self.page.locator("#width").select_option("0.05")
+        self.page.locator("#radius").select_option("2.00")
+        self.drag((2, 1), (10, 7))
+        self.click("油漆桶")
+        self.page.mouse.click(*self.position(5, 3))
+        self.assertIsNotNone(self.sample(5, 3))
+        self.assertIsNone(self.sample(2.25, 1.25))
+        self.assertIsNotNone(self.sample(3, 2))
+
     def test_same_color_regions_do_not_share_a_domain(self):
         self.click("區域 A")
         self.assertEqual([self.sample(x, y) for x, y in [(4, 4), (9, 4), (0, 0)]],
