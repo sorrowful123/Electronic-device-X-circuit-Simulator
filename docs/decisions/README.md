@@ -15,7 +15,7 @@
 | [SDR-0002](scientific/SDR-0002-pn.md) | 一維 PN 漂移擴散，雪崩崩潰留待 MVP 後 | 材料、參數、偏壓範圍、崩潰模型 |
 | [SDR-0003](scientific/SDR-0003-variation.md) | 以緊湊模型生成製程變異研究資料 | VAE 架構、輸出、分布與校準 |
 | [SDR-0004](scientific/SDR-0004-ad-numerics.md) | M0 輔助函數的值、導數與局部驗證 | 元件物理、全域 Jacobian 另驗 |
-| [SDR-0005](scientific/SDR-0005-rectangular-poisson.md) | 先比較矩形動態細分的求解速度與準確度，再評估四元樹三角化 | [雙層平板驗證](scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)、粗細子面通量、對照案例、精度與計時細節 |
+| [SDR-0005](scientific/SDR-0005-rectangular-poisson.md) | 先比較矩形動態細分的求解速度與準確度，再評估四元樹三角化。[以鏡像法分開檢查網格與外框](scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布) | [雙層平板驗證](scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)、曲邊與開放邊界處理、粗細子面通量、精度與計時細節 |
 | [SDR-0006](scientific/SDR-0006-control-volume-transfer.md) | 研究中，尚未選定改網轉移方法 | 新舊控制體積相交、載子總量與局部峰值、跨材料轉移 |
 | [SDR-0007](scientific/SDR-0007-poisson-charge.md) | 研究中，含窄峰取樣、GUI 著色換算、集中電荷、薄層分配、[相鄰倍率與段數預算](scientific/SDR-0007-poisson-charge.md#目標段數與最大段數)及[雙峰誤差比較](scientific/SDR-0007-poisson-charge.md#雙高斯峰的混合布點) | 函數求積、初始網格與交界平滑、一維集中源輸入、二維界面與孤立點的範圍 |
 | [SDR-0008](scientific/SDR-0008-function-domains.md) | 函數加減取聯集、乘除與巢狀函數取座標交集。[選取手繪區域後截去區域外的貢獻](scientific/SDR-0008-function-domains.md#手繪區域與公式條件) | 區域與公式條件合用、嚴格代入值檢查、缺項和非法值的區分、物理單位與求積 |

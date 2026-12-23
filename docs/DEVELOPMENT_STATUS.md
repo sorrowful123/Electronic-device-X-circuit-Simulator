@@ -17,6 +17,45 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 鏡像法的兩組對照
+
+2026-12-23　從 `work@9955a32` 接手。`eda1a39` 在[平板](../examples/parallel_plate.py)和[鏡像法](../examples/image_plane.py)兩個 CPU 算例間共用[矩形 Box 組裝](../examples/_box.py)。`73e1747` 補強報告。新算例自行建網，限定[均勻介質與平移對稱剖面](decisions/scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布)。未變更 CAD 匯入契約、正式 GUI、M2 或 M3。
+
+在根目錄執行下列指令。見[操作](../README.md#用鏡像法檢查畫布大小)與[實際畫面](figures/image-plane.png)。線電荷 λ = 197.491657 pC/m，另以圓柱 1 V 驗證每米電容，解析值 197.491657 pF/m。兩者在間隙中央的解析場均為 −1.94184368 V/μm。
+
+```sh
+python3 -B -W error -m unittest -v tests.test_image_plane tests.test_parallel_plate
+python3 -B -W error -m examples.image_plane --report image-plane.html
+python3 -B -m tests.image_plane_browser image-plane.html
+```
+
+**固定 8 × 4 μm，三側套用解析電位，底部接地。** 電位誤差取圓周及圓外的最大絕對值。
+
+| 格距 (nm) | 線電荷誤差 (mV) | 圓柱誤差 (mV) | 線電荷 Eᵧ (V/μm) | 圓柱 Eᵧ (V/μm) | 圓柱電容偏差 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 250 | 22.2123 | 154.4724 | −2.044425 | −2.000000 | −8.8464% |
+| 125 | 5.0981 | 114.1011 | −1.964025 | −1.866006 | −6.0273% |
+| 62.5 | 1.0965 | 81.1241 | −1.947050 | −1.837384 | −4.6624% |
+| 31.25 | 0.2657 | 48.8315 | −1.943129 | −1.872151 | −2.2703% |
+
+圓柱的局部場誤差從 125 nm 到 62.5 nm 增大。獨立五點差分得到同一結果。診斷時保持相同自由格點，將階梯邊緣的 1 V 改為該格點的解析電位，兩組 Eᵧ 變成 −1.957707、−1.945932 V/μm。這是檢查幾何近似影響的輔助試算，原始圓柱仍採等電位。
+
+**固定 6 × 3 μm 觀察窗內的 31.25 nm 格距，擴大求解域。** L 為半寬和高度，R = 0.75 μm。每個尺寸都在完全相同的網格計算接地與解析邊界兩組。外框影響以接地解減解析邊界解，除以無界解析值。
+
+| L | 接地 C′ (pF/m) | 解析邊界 C′ (pF/m) | 接地電容總偏差 | 電容外框影響 | 線電荷 Eᵧ 外框影響 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5R | 220.21572 | 192.96599 | +11.5063% | +13.7979% | −5.774714% |
+| 10R | 198.92230 | 193.20493 | +0.7244% | +2.8950% | −1.435545% |
+| 20R | 194.63229 | 193.25607 | −1.4478% | +0.6969% | −0.358519% |
+| 50R | 193.48810 | 193.27011 | −2.0272% | +0.1104% | −0.057358% |
+| 100R | 193.32643 | 193.27200 | −2.1091% | +0.0276% | −0.014340% |
+
+10R 時解析邊界下的電容偏差 −2.1706% 與接地影響 +2.8950% 部分抵消。20R 是這五組中第一個外框影響低於 1% 的尺寸。更換幾何、介質、觀測量或容差需重新檢查。28 次求解的最大電荷不平衡 7.42 × 10⁻²³ C/m，最大自由列殘差 6.20 × 10⁻²⁵ C/m。
+
+- [單元測試](../tests/test_image_plane.py) 9 項涵蓋源點通量、反應電荷、邊界、近場格距和取樣、報告與錯誤處理。獨立審查以 Kronecker 組裝重算 28 組，電荷與 Eᵧ 最大差各為 4.47 × 10⁻¹¹ pC/m、3.50 × 10⁻¹³ V/μm。審查後修正不完整報告和偏差分解文字。
+- [Chromium 驗收](../tests/image_plane_browser.py)在 320、390、768、1280 px 檢查電位圖、圓周位置、滑桿、兩種模型及邊界、表格與偏差，無外部請求。未測實體手機。
+- `python3 -B -W error -m unittest discover` 120 項，`python3 -B -m unittest tests.region_domain_browser` 117 項，`python3 -B -m unittest tests.function_editor_browser` 5 項，共 242 項通過，零失敗、錯誤或跳過。另跑 `python3 -B -m tests.gui_browser`、`python3 -B -W error -m examples.poisson_1d` 和 `python3 -B -W error -m examples.parallel_plate` 均通過。三路正弦收斂階均為 2.002087，雙層平板介面電位 0.856037 V。
+
 ## 雙層平板的二維驗證
 
 2026-12-23　從 `work@026dfe4` 接手。`dabcc2d` 的[獨立 CPU 算例](../examples/parallel_plate.py)讀取[二維原型](../prototypes/Device-Lab-regions.html)實際匯出的[矩形網格](../examples/parallel_plate.json)。[操作與重跑指令](../README.md#用雙層介電質平板驗證二維網格)可產生離線互動報告，見[實際畫面](figures/parallel-plate.png)。使用 [Box 法與解析解](decisions/scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)驗證平板限定條件，未變更正式 M2、M3 或二維繪圖工具。

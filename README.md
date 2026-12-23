@@ -8,7 +8,7 @@
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
-[雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。
+[雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
 
 ## 試用二維材料與源項
 
@@ -126,6 +126,21 @@ python3 -B -m examples.parallel_plate device-mesh.json --report my-plate.html
 ```
 
 [雙層平板範例](examples/parallel_plate.py)限兩個區域填滿畫布、整條水平或垂直介面、與介面平行的兩個整面電極。可省略介面電荷，預設為零。報告固定比較原始面電荷的正值、零與負值，原始值為零時比較 ±20 μC/m²。SiO₂、Si₃N₄ 的相對介電常數 3.9、7.5 為示範假設。手繪取樣網格、曲邊、局部條件和非零高斯源項不適用。見[公式與驗證範圍](docs/decisions/scientific/SDR-0005-rectangular-poisson.md#雙層平板的介面電荷)。
+
+## 用鏡像法檢查畫布大小
+
+在倉庫根目錄執行下列指令，需要 NumPy 和 SciPy。開啟產生的 `image-plane.html` 即可離線查看[互動報告](docs/figures/image-plane.png)。省略 `--report image-plane.html` 可只印出數值。
+
+```sh
+python3 -B -W error -m examples.image_plane --report image-plane.html
+```
+
+在接地平板上方放一根 1 V 的圓柱，半徑 R = 0.75 μm，圓心高度 1.25 μm。切換為線電荷，可比較兩個具有相同圓外解析解的問題。白點是間隙正中央，虛線是理想圓周。數值解都由 Python 計算，滑桿切換已算好的資料。
+
+1. 選「放大畫布」和「每米電容」，點 10R 與 20R。L 是畫布的半寬和高度，底部接地。左圖的「解析邊界」與「外框接地」只切換電位圖的上、左、右三側條件。圖表列出接地結果相對無界解析值的**總偏差**，另以同網格兩次求解之差量出**外框影響**。10R 時兩種誤差部分抵消，總偏差小仍需檢查外框影響。
+2. 選「加密網格」，畫布固定 8 × 4 μm，三側套用解析電位。比較「線電荷」與「圓柱」的最大電位誤差，再切到「間隙電場」。圓柱用格點近似圓周，加密後個別位置的電場誤差仍可能回升。
+
+這個[獨立算例](examples/image_plane.py)自行建立網格，限定均勻介質與二維平移對稱。圖中的 6 × 3 μm 觀察窗始終相同。放大畫布會移動求解域外框，與繪圖工具的視野縮放分開。見[推導與假設](docs/decisions/scientific/SDR-0005-rectangular-poisson.md#鏡像法與有限畫布)及[數值紀錄](docs/DEVELOPMENT_STATUS.md#鏡像法的兩組對照)。
 
 ## 試用一維函數編輯器
 
