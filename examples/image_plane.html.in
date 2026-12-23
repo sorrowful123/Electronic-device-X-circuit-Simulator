@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>畫布邊界與網格精度 · Device Lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#123044;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#fff;border-bottom:1px solid #dce5eb}
+main,header div{max-width:1136px;margin:auto;padding:0 24px}
+header div,.row,.tabs,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header div{height:64px;font-size:18px;letter-spacing:-.6px;flex-wrap:nowrap}
+header svg{background:#103746;border-radius:10px}header small{margin-left:auto;color:#007469;font-weight:600}
+main{padding-block:24px}.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:17px}
+small,footer,.note,summary{font-size:13px;color:#4d6577}
+.tabs{border-radius:10px;gap:3px;padding:3px;background:#e5eef1}
+button{font:600 14px/1.5 system-ui;color:#365263;cursor:pointer;background:none;border:none;border-radius:8px;padding:7px 12px}
+button[aria-pressed=true]{color:white;background:#00756b;box-shadow:0 2px 4px #10374622}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #a84b12}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin:20px 0 16px}
+section{background:#fff;border:1px solid #d7e3ea;border-radius:16px;padding:20px;min-width:0}
+.legend{color:#4d6577;font-size:13px;gap:15px}
+.legend span:before{content:"";display:inline-block;vertical-align:middle;margin-right:6px;width:17px;border-top:3px solid var(--ink)}
+canvas{display:block;width:100%;border-radius:9px;margin:14px 0 8px}
+.scale{flex:1;height:7px;border-radius:5px;background:linear-gradient(90deg,#142a4e,#205f89,#179c9a,#8fd5ac,#ffe38e)}
+input{width:100%;margin:13px 0 4px;cursor:pointer;accent-color:#00756b}
+#chart{width:100%;display:block;margin:8px 0;overflow:visible;font-size:13px}
+#chart [data-index]{cursor:pointer}
+.numbers{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 8px;align-items:baseline}
+output{font-weight:650;font-size:27px;letter-spacing:-.4px}output small{font-size:15px}
+#bias,#shift{font-weight:650;font-size:17px}#bias{color:#00756b}#shift{color:#b14d0f}
+#insight{border-left:3px solid #00897a;padding:9px 13px;background:#edf7f5;font-size:14px;color:#214959;margin-top:12px}
+.scroll{overflow:auto}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;margin-top:9px;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid #e4ecef}th{font-size:13px;color:#516777;font-weight:550}td:first-child,th:first-child{text-align:left}
+tr.active{background:#ecf7f5}td button{padding:3px 9px;color:#00756b}
+details{margin-top:12px}summary{cursor:pointer}details p{margin:.5em 0}footer{margin:12px 0}
+[hidden]{display:none}
+@media(max-width:920px){.grid{grid-template-columns:1fr}main{max-width:680px}}
+@media(max-width:580px){main,header div{padding-inline:12px}header small{font-size:12px}
+h1{font-size:23px}section{padding:14px}button{font-size:13px;padding:6px 8px}
+main{padding-block:16px}.grid{margin:14px 0}#chart{font-size:18px}.numbers{gap:8px}output{font-size:24px}}
+</style>
+<header><div>
+<svg width="33" height="33" viewBox="0 0 34 34" aria-hidden="true"><path d="M5 18h5l4-12 6 22 4-12h5" stroke="#41ddbb" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" fill="none"/></svg>
+<strong>Device Lab</strong><small>二維靜電 · 鏡像法</small>
+</div></header>
+<main>
+<div class="row">
+  <div><h1>畫布邊界與網格精度</h1><p class="note">接地平板 · εᵣ = 3.9 · 圓柱半徑 R = 0.75 μm · 圓心高度 1.25 μm</p></div>
+  <div class="tabs" id="mode" role="group" aria-label="實驗"><button>加密網格</button><button>放大畫布</button></div>
+</div>
+<div class="grid">
+<section>
+  <div class="row"><h2>電位分布</h2><div class="tabs" id="model" role="group" aria-label="模型"><button>線電荷</button><button>圓柱</button></div></div>
+  <canvas width="960" height="480" aria-label="下緣接地的電位分布，白點為間隙中央"></canvas>
+  <div class="legend">0 V<i class="scale"></i><b id="maximum"></b></div>
+  <p class="note" id="mapNote"></p>
+  <div class="row" style="margin-top:12px">
+    <strong id="size"></strong>
+    <div class="tabs" id="frame" role="group" aria-label="電位圖的外框"><button>解析邊界</button><button>外框接地</button></div>
+  </div>
+  <input type="range" id="slider" min="0" step="1" aria-label="選擇試算">
+  <div class="row"><small id="first"></small><small id="last"></small></div>
+</section>
+<section>
+  <div class="row"><h2>相對偏差</h2><div class="tabs" id="metric" role="group" aria-label="觀測量"><button>間隙電場</button><button>每米電容</button></div></div>
+  <div class="numbers" aria-live="polite">
+    <output id="value"></output><small id="ref"></small>
+  </div>
+  <div class="legend">
+    <span style="--ink:#00756b">總偏差 <b id="bias"></b></span>
+    <span style="--ink:#c05c1a" id="shiftLabel">外框影響 <b id="shift"></b></span>
+  </div>
+  <svg id="chart" viewBox="0 0 444 195" aria-label="各組試算的相對偏差百分比"></svg>
+  <p class="note" id="explain"></p>
+  <p id="insight"></p>
+</section>
+</div>
+<section>
+  <div class="row"><h2>各組試算</h2><small id="mesh"></small></div>
+  <div class="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+  <details><summary>查看計算方式與誤差範圍</summary>
+    <p>畫布從 −L 到 L，高度 L，下緣 y = 0 接地。加密時 L = 4 μm，其餘三側代入鏡像法解析電位。放大時，三側改接地並另算同網格解析邊界作為對照。觀察窗內固定 31.25 nm，窗外漸疏。</p>
+    <p>總偏差 =（數值解 − 無界解析值）／無界解析值。外框影響 =（接地解 − 同網格解析邊界解）／無界解析值。兩者相減就是解析邊界下的偏差。圖表橫軸依試算順序等距排列。</p>
+    <p>線電荷位於 (0, 1) μm，與 1 V 圓柱共用圓外解析解。電場 Eᵧ 在 (0, 0.25) μm 取中心差分。圓內含圓周的格點固定為 1 V，以反應電荷除以電位差求每米電容。</p>
+    <p>最大電位誤差含圓周，排除圓內與奇異點。加密時統計全畫布的圓外頂點，放大時只統計觀察窗的圓外頂點。電位圖以格點值內插，色階上限 1 V，白點為電場觀測位置。統計採未捨入數值。</p>
+    <p id="audit"></p>
+  </details>
+</section>
+<footer>均勻介質中的無限長線電荷或平行圓柱。此報告使用預先計算的二維剖面，忽略端部效應。</footer>
+</main>
+<script>
+const data=__IMAGE_DATA__;
+const $=id=>document.getElementById(id);
+const {radius,height,source,probe,core,voltage}=data;
+let moving=true, wire=true, cap=true, grounded=true, index=2;
+const label=row=>moving ? row.length/radius+'R' : row.step*1000+' nm';
+const pct=v=>(v>0?'+':'')+v.toFixed(Math.abs(v)<0.01 ? 6 : 4)+'%';
+const read=r=>cap ? r.charge*1e12/voltage : r.field;
+const fmt=v=>v.toFixed(cap ? 3 : 6);
+function tabs(id, selected, select){
+  [...$(id).children].forEach((button,i)=>{
+    button.setAttribute('aria-pressed', !!i===selected);
+    button.onclick=()=>{select(!!i);render()};
+  });
+}
+
+function drawMap(grid){
+  const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+  const w=canvas.width, h=canvas.height, scale=h/core;
+  const img=ctx.createImageData(w,h);
+  const colors=[[20,42,78],[32,95,137],[23,156,154],[143,213,172],[255,227,142]];
+  const n=grid.length-1;
+  for(let y=0;y<h;y++){
+    const gy=n*(1-(y+.5)/h), j=Math.floor(gy), v=gy-j;
+    for(let x=0;x<w;x++){
+      const gx=2*n*(x+.5)/w, i=Math.floor(gx), u=gx-i;
+      const low=grid[j][i]*(1-u)+grid[j][i+1]*u;
+      const high=grid[j+1][i]*(1-u)+grid[j+1][i+1]*u;
+      const value=Math.min(1, (low*(1-v)+high*v)/10000);
+      const k=Math.min(3,Math.floor(value*4)), t=value*4-k;
+      const pixel=(y*w+x)*4;
+      for(let c=0;c<3;c++) img.data[pixel+c]=colors[k][c]*(1-t)+colors[k+1][c]*t;
+      img.data[pixel+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  function circle(y,r,fill,stroke){
+    ctx.beginPath();
+    ctx.arc(w/2,h-y*scale,r,0,2*Math.PI);
+    if(fill){ctx.fillStyle=fill;ctx.fill()}
+    ctx.lineWidth=3;ctx.strokeStyle=stroke;ctx.stroke();
+  }
+  ctx.setLineDash([9,7]);
+  circle(height,radius*scale,null,'#133349');
+  ctx.setLineDash([]);
+  if(!wire) circle(source,9,'#d05712','#422709');
+  circle(probe,8,'white','#132b42');
+  ctx.fillStyle='#123044';ctx.font='bold 26px system-ui';ctx.textAlign='center';
+  ctx.fillText(wire?'1 V':'+λ',w/2,h-(wire?height:source+.16)*scale+8);
+  ctx.fillStyle='white';ctx.font='23px system-ui';ctx.textAlign='left';
+  ctx.fillText('0 V',18,h-15);
+  ctx.fillRect(24,36,scale,3);ctx.fillText('1 μm',24,67);
+}
+
+function plot(points){
+  const series=[['bias','#00756b']];
+  if(moving) series.push(['shift','#c05c1a']);
+  const values=points.flatMap(p=>series.map(([key])=>p[key]));
+  const step=Math.max(1,Math.ceil((Math.max(0,...values)-Math.min(0,...values))/4));
+  const min=Math.floor(Math.min(0,...values)/step)*step;
+  const max=Math.ceil(Math.max(0,...values)/step)*step;
+  const X=i=>51+i*356/(points.length-1), Y=v=>153-(v-min)*133/(max-min);
+  let s='<g fill="#526a7b" text-anchor="end">';
+  for(let v=min;v<=max;v+=step){
+    s+='<path stroke="'+(v===0?'#92a8b5':'#e2eaee')+'" d="M43 '+Y(v)+'H426"/>';
+    s+='<text x="37" y="'+(Y(v)+5)+'">'+v+'%</text>';
+  }
+  s+='</g><path stroke="#92a8b5" stroke-dasharray="4 4" d="M'+X(index)+' 12V163"/>';
+  for(const [key,color] of series){
+    const line=points.map((p,i)=>X(i)+','+Y(p[key])).join(' ');
+    s+='<polyline points="'+line+'" fill="none" stroke="'+color+'" stroke-width="2.4"/>';
+    points.forEach((p,i)=>{
+      s+='<circle cx="'+X(i)+'" cy="'+Y(p[key])+'" r="'+(i===index?6:4)+'" fill="'+color+'" stroke="white" stroke-width="1.4"/>';
+    });
+  }
+  points.forEach((p,i)=>{
+    s+='<g data-index="'+i+'" fill="'+(i===index?'#00756b':'#526a7b')+'"><text x="'+X(i)+'" y="184" text-anchor="middle">'+label(p.row)+'</text>';
+    s+='<rect x="'+(X(i)-35)+'" width="70" height="190" fill="transparent"/></g>';
+  });
+  $('chart').innerHTML=s;
+}
+
+function render(){
+  const rows=data.rows.filter(r=>Boolean(r.ground_line)===moving);
+  const key=wire?'wire':'line', unit=cap?'pF/m':'V/μm';
+  const ref=cap?data.cap*1e12:data.field;
+  const points=rows.map(row=>{
+    const base=row[key], result=moving?row['ground_'+key]:base;
+    const bias=100*(read(result)-ref)/ref, shift=100*(read(result)-read(base))/ref;
+    return {row,base,result,bias,shift};
+  });
+  const {row,base,result,bias,shift}=points[index];
+  tabs('mode',moving,v=>{moving=v;grounded=v;index=v?2:3});
+  tabs('model',wire,v=>{wire=v;if(!v) cap=false});
+  tabs('metric',cap,v=>{cap=v});
+  $('metric').lastElementChild.disabled=!wire;
+  tabs('frame',grounded,v=>{grounded=v});
+  $('frame').hidden=!moving;
+  $('size').textContent=moving?'L = '+label(row)+' ／ '+row.length+' μm':'間距 '+label(row);
+  $('slider').max=rows.length-1;
+  $('slider').value=index;
+  $('slider').setAttribute('aria-valuetext',label(row));
+  $('first').textContent=label(rows[0]);
+  $('last').textContent=label(rows.at(-1));
+  drawMap((grounded?result:base).map);
+  $('maximum').textContent=wire?'1 V':'≥ 1 V';
+  $('mapNote').textContent='固定觀察窗 6 × 3 μm · 虛線為'+(wire?'理想圓周':'比較用圓周')+' · 白點為電場觀測位置';
+  $('value').innerHTML=fmt(read(result))+' <small>'+unit+'</small>';
+  $('ref').textContent='無界解析值 '+fmt(ref);
+  $('bias').textContent=pct(bias);
+  $('shift').textContent=pct(shift);
+  $('shiftLabel').hidden=!moving;
+  plot(points);
+  $('explain').textContent=moving?'上圖以外框接地為準。同網格套用解析邊界時為 '+fmt(read(base))+' '+unit+'。外框影響以兩次計算之差除以無界解析值。'
+    :'畫布固定為 8 × 4 μm。上、左、右取解析電位，底部接地。';
+  $('insight').textContent=moving ?
+    (cap?'注意 10R 的兩種偏差部分抵消。到 20R 時，外框造成的電容變化才低於解析值的 1%。'
+      :wire?'間隙兩端的電位固定，外框對這個位置的電場影響很小。切到每米電容，能看到遠處邊界的影響。'
+      :'線電荷的電量固定。放大畫布時，外框對間隙電場的影響逐漸減小。')
+    :wire?'圓周採階梯近似。網格加密後電容逐漸接近解析值，單點電場誤差仍可能回升。'
+      :'電位在源點發散。只比較圓周及圓外，間距減半時最大電位誤差約降至四分之一。';
+  $('mesh').textContent='畫布 '+row.length*2+' × '+row.length+' μm　'+row.nx+' × '+row.ny+' 格';
+  const headers=[moving?'L':'間距',moving?'接地解':'數值解',...(moving?['解析邊界解']:[]),'總偏差',...(moving?['外框影響']:[]),moving?'接地最大電位誤差':'最大電位誤差'];
+  headers[1]+=' ('+unit+')';
+  $('head').innerHTML='<tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr>';
+  $('body').innerHTML=points.map((p,i)=>{
+    const cells=['<button data-index="'+i+'" aria-pressed="'+(i===index)+'">'+label(p.row)+'</button>',fmt(read(p.result))];
+    if(moving) cells.push(fmt(read(p.base)));
+    cells.push(pct(p.bias));
+    if(moving) cells.push(pct(p.shift));
+    cells.push('<span'+(i===index?' id="error"':'')+'>'+(1000*p.result.error).toFixed(4)+' mV</span>');
+    return '<tr class="'+(i===index?'active':'')+'">'+cells.map(s=>'<td>'+s+'</td>').join('')+'</tr>';
+  }).join('');
+  $('audit').textContent='本列最大內點殘差 '+result.residual.toExponential(3)+' C/m，電荷不平衡 '+result.balance.toExponential(3)+' C/m。';
+}
+$('slider').oninput=e=>{index=Number(e.target.value);render()};
+for(const id of ['body','chart']) $(id).onclick=e=>{
+  const target=e.target.closest('[data-index]');
+  if(target){index=Number(target.dataset.index);render()}
+};
+render();
+</script>
+</html>

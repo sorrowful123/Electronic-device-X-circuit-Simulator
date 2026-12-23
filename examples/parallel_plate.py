@@ -16,9 +16,9 @@ import numpy as np
 from scipy.constants import epsilon_0
 from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
-from assembly import Assembly
 from device import Mesh1D
 from device.mesh import is_real_scalar
+from examples._box import box_matrix
 
 
 DEFAULT_MESH = Path(__file__).with_suffix(".json")
@@ -123,21 +123,9 @@ def assemble(plate: Plate):
     """Return stiffness and free charge per unit depth before fixing electrodes."""
     n, t = plate.normal, plate.tangent
     width = t.n_vertices
-    eps = plate.epsilon
-    assembly = Assembly(width*n.n_vertices)
-    for j, h in enumerate(n.edge_lengths):
-        e = eps[int(j >= plate.interface)]
-        for i, w in enumerate(t.edge_lengths):
-            k = j*width + i
-            nodes = (k, k+1, k+1+width, k+width)
-            # Each rectangular cell supplies half a dual face to each edge.
-            a, b = e*h/(2*w), e*w/(2*h)
-            c = a+b
-            assembly.add_block(nodes, nodes, (0, 0, 0, 0), (
-                ( c, -a,  0, -b), (-a,  c, -b,  0),
-                ( 0, -b,  c, -a), (-b,  0, -a,  c),
-            ))
-    rhs, matrix = assembly.finish()
+    layer = (np.arange(n.n_edges) >= plate.interface).astype(int)
+    matrix = box_matrix(t, n, plate.epsilon[layer])
+    rhs = np.zeros(width*n.n_vertices)
     row = plate.interface * width
     rhs[row:row+width] = plate.sigma * np.asarray(t.control_lengths)
     return matrix, rhs
