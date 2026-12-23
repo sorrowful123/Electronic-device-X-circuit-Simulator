@@ -8,6 +8,10 @@
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
+## 試用一維函數編輯器
+
+下載[獨立原型 Device Lab v4](prototypes/Device-Lab-v4.html)，用瀏覽器開啟即可。選「定義域比較」，拉動 a、b 滑桿，再切換加減、乘除及巢狀函數。用「＋ 新增函數」可引用其他列。重整頁面會清除編輯內容。這個原型只預覽函數，尚未連接下方的 Poisson 求解器。
+
 ## 用顏色設定一維 Poisson
 
 在 `work` 分支的倉庫根目錄用 Python 3.12 執行。若已有 NumPy 和 SciPy，可省略安裝步驟。

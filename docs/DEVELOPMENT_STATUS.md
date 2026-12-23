@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-22。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-23。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -13,9 +13,24 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | [目標已確認](decisions/scientific/SDR-0002-pn.md)，尚未實作 | 熱平衡、正逆偏 I–V、總電流守恆與 GUI 驗收。[設計草案](superpowers/specs/2026-12-21-device-mvp-design.md)中的未知量、接觸條件及 SRH 復合模型仍待審閱 |
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)，尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
-| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出 | [M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
+| GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)可獨立試用 | 函數源項接入 M2、二維材料繪製、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 一維函數編輯器原型
+
+2026-12-23　從 `work@f815e7b` 接手，在 `e287ddc` 保存[單檔原型 v4](../prototypes/Device-Lab-v4.html)與[獨立檢查](../tests/function_editor_browser.py)。可編輯多條函數、求和、連乘、區間、參數和引用關係。技術範圍見 [TDR-0005](decisions/technical/TDR-0005-gui.md#函數編輯與二維材料)，定義域與手算基準見 [SDR-0008](decisions/scientific/SDR-0008-function-domains.md)。
+
+在倉庫根目錄重跑。兩個瀏覽器流程需要 Playwright 和 Chromium，本次使用 Playwright 1.62.0、Chromium 156。四條命令均退出 0。
+
+| 指令 | 結果 |
+| --- | --- |
+| `python3 -B -m unittest -v tests.function_editor_browser` | 5 項通過，無失敗、錯誤或跳過。核對區間比較、缺值與零、共用端點及平移、按鍵與滑桿、窄螢幕引用與刪除保護。載入過程無網路請求 |
+| `python3 -B -W error -m unittest discover -v` | 正式版 103 項通過，無失敗、錯誤或跳過。上述 5 項另跑 |
+| `python3 -B -m tests.gui_browser` | 正式版 Chromium 操作流程通過，含網格預覽、著色、求解、JSON 和 CSV |
+| `python3 -B -W error -m examples.poisson_1d` | 解析偏導、DenseAD、SparseAD 由 16 加密至 32 段的收斂階均為 2.002087 |
+
+v4 使用 μm 座標與相對強度，單次求和或連乘最多 256 項。重整即重設。試用不涉及電荷離散、求解器整合或二維求解，這些項目尚未驗證。
 
 ## 一維 Poisson 操作介面
 
