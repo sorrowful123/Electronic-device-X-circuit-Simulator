@@ -17,6 +17,10 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 手繪區域作為函數定義域
+
+2026-12-23　`work@69ff7e5` 上確認[使用方式](decisions/technical/TDR-0005-gui.md#函數編輯與二維材料)。手繪工具設定材料及邊界，函數編輯器可引用指定區域。已按公式核對[兩塊同色矽的高斯取樣](decisions/scientific/SDR-0008-function-domains.md#手繪區域與公式條件)。這是[二維範例](superpowers/specs/2026-12-23-region-domain-design.md)的預期值，尚未驗收二維畫布或求解功能。
+
 ## 一維函數編輯器原型
 
 2026-12-23　從 `work@f815e7b` 接手，在 `e287ddc` 保存[單檔原型 v4](../prototypes/Device-Lab-v4.html)與[獨立檢查](../tests/function_editor_browser.py)。可編輯多條函數、求和、連乘、區間、參數和引用關係。技術範圍見 [TDR-0005](decisions/technical/TDR-0005-gui.md#函數編輯與二維材料)，定義域與手算基準見 [SDR-0008](decisions/scientific/SDR-0008-function-domains.md)。
