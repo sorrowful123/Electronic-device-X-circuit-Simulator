@@ -65,6 +65,17 @@ class LabTests(unittest.TestCase):
         self.assertEqual(a[0], 9.75)
         np.testing.assert_allclose(b, np.multiply(a,[1,2,4,2]), rtol=1e-10)
 
+    def test_grid_points_exactly_on_circle_are_held_at_electrode_voltage(self):
+        # At 50 nm the radius is 15 steps. A 9,12,15 triangle lands on the
+        # circle, although (1.85 - 1.25) rounds slightly above 0.6 in JS.
+        values = self.page.evaluate("""async () => {
+            const f=await solveField({model:'wire',n:20,r:0,volts:1,er:3.9,ground:false});
+            const voltage=(x,y)=>f.phi[y*f.axis.length+x];
+            return [voltage(9,37),voltage(9,13),voltage(12,34),voltage(12,16),voltage(10,37)];
+        }""")
+        self.assertEqual(values[:4], [1]*4)
+        self.assertLess(values[4], 1)
+
     def click(self, name):
         self.page.get_by_role("button", name=name, exact=True).click()
 
@@ -135,6 +146,11 @@ class LabTests(unittest.TestCase):
         self.click("求解")
         self.assertEqual(self.page.locator("tbody tr").count(), 6)
         self.assertTrue(self.page.locator('#pending').is_visible())
+        self.assertTrue(self.page.locator('#status.alert').is_visible())
+        self.page.locator("#volts").fill("2")
+        self.assertFalse(self.page.locator('#status.alert').is_visible())
+        self.assertNotIn("請檢查", self.read("#status"))
+        self.assertFalse(self.page.locator('#pending').is_visible())
         self.click("清空紀錄")
         self.assertEqual(self.page.locator("tbody tr").count(), 0)
 
@@ -142,11 +158,12 @@ class LabTests(unittest.TestCase):
         self.done()
         self.page.set_viewport_size({"width": 360, "height": 820})
         self.click("清空紀錄")
-        self.click("重現 28 次求解")
-        self.click("停止")
+        # Cancel before the first solve commits, independent of machine speed.
+        self.page.evaluate("() => { $('replay').click(); $('stop').click() }")
         self.done()
-        self.assertLess(self.page.locator("tbody tr").count(), 18)
-        self.click("清空紀錄")
+        self.assertEqual(self.page.locator("tbody tr").count(), 0)
+        self.assertTrue(self.page.locator("#clear").is_disabled())
+        self.assertTrue(self.page.locator("#csv").is_disabled())
         self.click("重現 28 次求解")
         self.page.wait_for_selector('#lab[data-state=ready]', timeout=60000)
         self.assertEqual(self.page.locator("tbody tr").count(), 18)

@@ -12,6 +12,12 @@ const reference=(x,y)=>Math.log(Math.hypot(x,y+A)/Math.hypot(x,y-A))/beta;
 const exactCap=er=>2*Math.PI*eps0*er*1e12/beta; // pF/m
 const exactField=v=>-2*A*v/(beta*(A*A-probe*probe)); // V/μm
 
+// The circle fits inside the uniform core. All allowed n put its centre and
+// radius on integer grid steps. Stretched cells beyond the core are outside.
+function circleSide(i,j,n){
+  return i*i+(j-H*n)**2-(R*n)**2;
+}
+
 function makeAxis(n,r){
   const end=r?core:4, axis=Array.from({length:end*n+1},(_,i)=>i/n);
   if(r){
@@ -91,7 +97,7 @@ async function solveField({n,r,model,volts,er,ground},progress=async()=>{}){
     if(!j || j===end || i===end){
       fixed[k]=1;
       if(!ground) phi[k]=reference(x,y);
-    }else if(wire && x*x+(y-H)**2<=R*R){
+    }else if(wire && circleSide(i,j,n)<=0){
       fixed[k]=2; phi[k]=1;
     }else free.push(k);
   }
@@ -105,7 +111,7 @@ async function solveField({n,r,model,volts,er,ground},progress=async()=>{}){
     if(fixed[k]===1) outer+=flux;
     else if(fixed[k]===2) q+=flux;
     else residual=Math.max(residual,Math.abs(flux-source[k])*(i?1:2));
-    if((!r || (x<=core && y<=core)) && x*x+(y-H)**2>=R*R)
+    if((!r || (x<=core && y<=core)) && circleSide(i,j,n)>=0)
       error=Math.max(error,Math.abs(v-reference(x,y)));
   }
   const scale=er*eps0*volts;
@@ -324,6 +330,13 @@ function options(){
   return {model:wire?'wire':'line',n:+$('mesh').value,r:moving?+$('radius').value:0,
           volts:$('volts').valueAsNumber,er:$('er').valueAsNumber};
 }
+function validMedium(){
+  return $('volts').validity.valid && $('er').validity.valid;
+}
+function invalidMedium(){
+  $('status').textContent='請檢查電壓 (0.1–5 V) 與 εᵣ (1–20)。';
+  $('status').className='alert';
+}
 function edit(){
   const o=options(), axis=makeAxis(o.n,o.r), cells=axis.length-1, L=axis.at(-1);
   mark('models',wire); mark('modes',moving);
@@ -343,7 +356,11 @@ function edit(){
   $('estimate').textContent='畫布 '+(2*L)+' × '+L+' μm　'+(2*cells)+' × '+cells+' 格';
   const changed=current && Object.keys(o).some(k=>o[k]!==current.o[k]);
   $('pending').hidden=!changed;
-  if(!busy && changed) $('status').textContent='按「求解」套用新設定。';
+  if(!busy){
+    if(!validMedium()) return invalidMedium();
+    $('status').className='';
+    $('status').textContent=changed?'按「求解」套用新設定。':'設定與目前結果相同。';
+  }
 }
 function load(o){
   wire=o.model==='wire'; moving=!!o.r;
@@ -393,16 +410,15 @@ function lock(value){
   for(const el of document.querySelectorAll('aside button,aside input,#clear,#replay,#csv,tbody button')) el.disabled=value;
   $('solve').hidden=$('sweep').hidden=value;
   $('stop').disabled=false; $('stop').hidden=!value;
+  $('clear').disabled=value||!records.length;
   $('csv').disabled=value||!records.length;
 }
 async function run(mode){
   if(busy) return;
   $('status').className='';
-  if(mode!=='all' && (!$('volts').validity.valid || !$('er').validity.valid)){
+  if(mode!=='all' && !validMedium()){
     $('medium').open=true;
-    $('status').textContent='請檢查電壓 (0.1–5 V) 與 εᵣ (1–20)。';
-    $('status').className='alert';
-    return;
+    return invalidMedium();
   }
   const o=options();
   const batch=o=>o.r?sizes.map(r=>({...o,r})):meshSteps.map(n=>({...o,n}));
@@ -454,7 +470,7 @@ bindTabs('frames',v=>{if(current && (!v || current.ground)){grounded=v;render()}
 bindTabs('layers',v=>{errors=v;draw()});
 bindTabs('views',v=>{full=v;draw()});
 for(const id of ['radius','mesh','volts','er']) $(id).oninput=edit;
-$("grid").onchange=()=>draw();
+$('grid').onchange=()=>draw();
 $('solve').onclick=()=>run('one');
 $('sweep').onclick=()=>run('batch');
 $('replay').onclick=()=>run('all');
@@ -500,7 +516,7 @@ function draw(){
     limit=1e-12;
     for(let j=0;j<N && axis[j]<=L;j++) for(let i=0;i<N && axis[i]<=L;i++){
       const x=axis[i], y=axis[j], k=j*N+i;
-      if(x*x+(y-H)**2<R*R){values[k]=NaN;continue}
+      if(circleSide(i,j,current.o.n)<0){values[k]=NaN;continue}
       values[k]=phi[k]-volts*reference(x,y);
       limit=Math.max(limit,Math.abs(values[k]));
     }
@@ -565,7 +581,7 @@ function readPoint(event){
   const i=nearest(Math.abs(tx)), j=nearest(ty), x=axis[i]*Math.sign(tx), y=axis[j];
   const v=phi[j*axis.length+i], where='('+Number(x.toFixed(5))+', '+Number(y.toFixed(5))+') μm';
   let read=where+'　數值 '+v.toFixed(6)+' V';
-  if(x*x+(y-H)**2>=R*R){
+  if(circleSide(i,j,current.o.n)>=0){
     const exact=current.o.volts*reference(x,y);
     read+='　解析 '+exact.toFixed(6)+' V　差 '+((v-exact)*1000).toFixed(4)+' mV';
   }else read+=x===0 && y===A && current.o.model==='line'?'　源點解析電位發散':'　圓內不比較';
