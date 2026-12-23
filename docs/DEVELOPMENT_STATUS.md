@@ -17,6 +17,18 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 二維實心材料網格
+
+2026-12-23　由 `work@9e0d074` 接手，`4abd5b3` 在[二維原型](../prototypes/Device-Lab-regions.html)新增矩形網格、按區間放大、格心取樣與 JSON 匯出。見[操作範例](../README.md#檢查-5-nm-氧化層)、[實際截圖](figures/interface-mesh.png)與[演算法及限制](decisions/technical/TDR-0003-mesh.md#實心圖形與二維網格預覽)。只驗證幾何，未變更正式求解器。
+
+以 `python3 -B -m unittest -v tests.region_domain_browser -k test_mesh_` 重跑 [15 項網格測試](../tests/region_domain_browser.py)。先重現 5 nm 層落在畫布兩排取樣之間時無法套用，改為保留尺寸。對 h = 1 μm、m = 2 和 h = 0.3 μm、m = 5，逐格核對 4.003 至 4.008 μm 內編號都是 C，格高與預期 2.5 或 1 nm 的差不超過 10⁻¹² μm。各區面積對[手算值](decisions/technical/TDR-0003-mesh.md#實心圖形與二維網格預覽)的絕對誤差小於 10⁻¹⁰ μm²。另驗直立薄層、同色區域、曲邊、超限、空白與匯出座標順序。
+
+獨立審查重現三項問題。網格面板收起使拖曳中的畫布上移 179 px，移動遭拒後匯出持續停用，同區未取樣的薄層可能在貼牆後被另一區蓋住。已修正，測試確認拖曳不再改變畫布位置，取消時恢復網格，兩片材料平移後保持間距 8.003 μm、總面積 1.04 μm²。另修正微小圓形的判斷容差與貼牆後復原源項的捨入誤差。
+
+完整執行 `python3 -B -m unittest -v tests.region_domain_browser` 及[一維驗證四條指令](#一維函數編輯器原型)。二維 60 項、正式版 103 項、一維 v4 的 5 項共 168 項通過，無失敗、錯誤或跳過。正式 GUI 檢查通過，Poisson 正弦範例解析、DenseAD、SparseAD 的收斂階皆為 2.002087。Chromium 直接載入 HTML 並模擬觸控，未驗實體手機。
+
+額外檢查未納入測試套件。圖形參數與網格面板同時展開，10 種工具在 15 種視窗寬度（320 至 1360 px）無水平溢出。以 Python 隨機種子 42 產生 40 組各六個矩形，分別用整數 nm 切分覆畫面積作參考，對照 (h, m) = (1, 1)、(0.5, 3)、(0.22, 5)，h 單位 μm。120 張網格共 331,334 格，矩形邊界均保留，含空白各區面積最大絕對差約 1.54 × 10⁻¹² μm²。
+
 ## 圖形尺寸與貼邊操作
 
 2026-12-23　從 `work@35a793f` 接手。[二維原型](../prototypes/Device-Lab-regions.html)在 `cffc450` 支援碰牆滑動、靠邊吸附與油漆桶貼邊填色。`7683afb` 新增五種圖形的數值建立與修改，封閉圖形可選實心。見[截面示例](figures/precision-geometry.png)、[操作設定](decisions/technical/TDR-0005-gui.md#圖形參數與畫布邊緣)與[求解域說明](decisions/scientific/SDR-0005-rectangular-poisson.md#畫布與求解域)。
