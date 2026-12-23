@@ -7,6 +7,7 @@
 - **直接試用**　開啟[單檔實驗室](../prototypes/Device-Lab-image-lab.html)，選「圓周比較」和「跑完整組」。回看 250 nm，勾「顯示網格」，切換兩種算法看橘點。再比較 62.5 nm 的電場與電位誤差。見[操作畫面](figures/circle-comparison.png)。原「重現 28 次求解」維持原樣。
 - **結論與驗證**　`python3 -B -W error -m examples.image_plane --circle` 重跑[四組數據](DEVELOPMENT_STATUS.md#固定網格的圓周比較)。62.5 nm 的間隙場偏差從 −5.3794% 變為 +0.1679%。已核對通量與電荷守恆，123 項單元、10 項離線瀏覽器及舊報告驗證通過。此例只修正[格邊到圓周的距離](decisions/scientific/SDR-0005-rectangular-poisson.md#圓周交點對照)。
 - **研究與下一步**　[幾何、源項與解的變化](decisions/technical/TDR-0003-mesh.md#二維加密的三種依據)應分別檢查。加密指標和門檻未定，正式網格、CAD 和 M 系列里程碑不變。建議先在 Python 完整網格水平移動圓心相對格線的位置，同步平移解析解和場觀測點，控制觀測點內插誤差，檢查最短交點距離、殘差、電容和場的最壞偏差。再評估同等自由度下的局部加密。
+- **暫緩**　`f9b9c26` 後僅補記[窄間隙備忘](decisions/technical/TDR-0003-mesh.md#窄間隙備忘)。等實例遇到精度或成本問題再討論，暫不安排實驗。
 
 ## 先前的單檔靜電實驗室
 
