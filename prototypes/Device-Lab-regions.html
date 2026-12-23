@@ -420,18 +420,20 @@ function pointerPosition(e) {
   const rect = canvas.getBoundingClientRect();
   // Snap input to the displayed hundredth of a μm before comparing an inclusive bound.
   // A browser pixel at x = 5 may otherwise be delivered as x = 4.9999998.
-  return [Math.round(clamp((e.clientX-rect.left)*12/rect.width,12)*100)/100,
-          Math.round(clamp((rect.bottom-e.clientY)*8/rect.height,8)*100)/100];
+  return [Math.round((e.clientX-rect.left)*1200/rect.width)/100,
+          Math.round((rect.bottom-e.clientY)*800/rect.height)/100];
 }
 function move(e) {
   if (stroke && e.pointerId!==stroke.pointer) return;
   const [x,y] = pointerPosition(e);
   if (tool!=='inspect' && e.pointerType!=='touch') {
     place($('nib'),x,y);
-    $('nib').hidden = false;
+    $('nib').hidden = x<0 || x>12 || y<0 || y>8;
   }
   if (!stroke) return;
-  locate(x,y);
+  // Keep the full path for interpolation. Only the probe is pinned to the
+  // canvas; disk() clips paint at the edge even when the pointer is captured.
+  locate(clamp(x,12),clamp(y,8));
   if (stroke.id===null) return;
   const dx = x-stroke.x, dy = y-stroke.y;
   const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)*scale));
@@ -469,7 +471,7 @@ canvas.onkeydown = e => {
   const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
   if (!step || stroke) return;
   e.preventDefault();
-  locate(...probe.map((v,i) => clamp((Math.round(v*10)+step[i])/10,i ? 8 : 12)));
+  locate(...probe.map((v,i) => clamp((Math.round(v*100)+10*step[i])/100,i ? 8 : 12)));
 };
 function restore(from,to) {
   if (!from.length || stroke) return;

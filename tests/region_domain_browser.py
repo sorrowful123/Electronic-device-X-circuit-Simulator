@@ -179,6 +179,36 @@ class RegionDomainTests(unittest.TestCase):
         self.click("(5, 4)")
         self.assertEqual(value.inner_text(), "0.882497")
 
+    def test_arrow_keys_only_move_one_axis_preserving_hundredths(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.locator("#xGate").check()
+        self.page.mouse.click(*self.position(4.96, 4.04))
+        coords = self.page.locator("#coords")
+        self.assertEqual(coords.inner_text(), "(4.96, 4.04)")
+        self.canvas.press("ArrowUp")
+        self.assertEqual(coords.inner_text(), "(4.96, 4.14)")
+        self.assertEqual(self.page.locator("#value").inner_text(), "未作用")
+        self.canvas.press("ArrowRight")
+        self.assertEqual(coords.inner_text(), "(5.06, 4.14)")
+        self.assertNotEqual(self.page.locator("#value").inner_text(), "未作用")
+
+    def test_captured_stroke_outside_does_not_paint_along_the_edge(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.click("畫筆")
+        mouse = self.page.mouse
+        mouse.move(*self.position(1, 7))
+        mouse.down()
+        mouse.move(*self.position(1, 9))
+        mouse.move(*self.position(8, 9))
+        mouse.move(*self.position(8, 7))
+        mouse.up()
+        self.assertIsNotNone(self.sample(1, 7.75))
+        self.assertIsNone(self.sample(6, 7.75))
+        self.assertIsNotNone(self.sample(8, 7.75))
+        self.click("復原")
+        self.assertIsNone(self.sample(1, 7.75))
+        self.assertIsNone(self.sample(8, 7.75))
+
 
 if __name__ == "__main__":
     unittest.main()
