@@ -47,7 +47,7 @@ class Result:
 class Comparison:
     x: np.ndarray
     y: np.ndarray
-    line: Result
+    line: Result | None
     wire: Result
     ground_line: Result | None = None
     ground_wire: Result | None = None
@@ -97,7 +97,7 @@ def _circle_matrix(matrix, xx, yy, wire, n):
 
 
 def compare(n, radii=None, *, circle=False):
-    """Solve the line and cylinder on the same grid with n cells per μm."""
+    """Pair the staircase cylinder with a line source or a circle on the same grid."""
     if circle and radii is not None:
         raise ValueError("圓周對照只適用固定畫布與均勻格距")
     y = _axis(n, radii)
@@ -138,9 +138,10 @@ def compare(n, radii=None, *, circle=False):
         field = (phi[probe-1, center]-phi[probe+1, center]) * (n/2)
         return Result(phi, float(field), charge, _peak(phi[exterior]-exact), residual, balance)
 
-    case = Comparison(x, y, solve(False), solve(True))
     if circle:
-        case.intersection = solve(True, stiffness=_circle_matrix(matrix, xx, yy, wire, n))
+        return Comparison(x, y, None, solve(True),
+                          intersection=solve(True, stiffness=_circle_matrix(matrix, xx, yy, wire, n)))
+    case = Comparison(x, y, solve(False), solve(True))
     if radii is not None:
         case.ground_line = solve(False, grounded=True)
         case.ground_wire = solve(True, grounded=True)
@@ -149,6 +150,8 @@ def compare(n, radii=None, *, circle=False):
 
 def summarize(case):
     """Keep full-precision metrics and a compact voltage map of the common window."""
+    if case.line is None:
+        raise ValueError("離線報告需要線電荷與圓柱兩個模型")
     row = dict(length=float(case.y[-1]), step=float(case.y[1]),
                nx=len(case.x)-1, ny=len(case.y)-1)
     for key in ("line", "wire", "ground_line", "ground_wire"):

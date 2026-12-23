@@ -50,7 +50,9 @@ class ImagePlaneTests(unittest.TestCase):
         new = bench.compare(8, circle=True)
         cut = new.intersection
         np.testing.assert_array_equal(old.wire.phi, new.wire.phi)
-        np.testing.assert_array_equal(old.line.phi, new.line.phi)
+        self.assertIsNone(new.line)
+        with self.assertRaises(ValueError):
+            bench.summarize(new)
         np.testing.assert_array_equal(cut.phi[[0,-1]], old.wire.phi[[0,-1]])
         np.testing.assert_array_equal(cut.phi[:,[0,-1]], old.wire.phi[:,[0,-1]])
         self.assertLess(cut.error, old.wire.error/5)

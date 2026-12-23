@@ -110,6 +110,29 @@ class LabTests(unittest.TestCase):
         self.assertIn("6.348", self.read("#peak"))
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
+    def test_cancel_during_second_solve_keeps_previous_pair(self):
+        self.done()
+        self.click("圓周比較")
+        # Stop at the second solve's progress message before its first yield
+        # resumes. This also works on machines that finish a small grid quickly.
+        self.page.evaluate("""() => {
+            const observer=new MutationObserver(()=>{
+                if($('status').textContent.includes('2 / 2')){
+                    observer.disconnect();
+                    $('stop').click();
+                }
+            });
+            observer.observe($('status'),{childList:true});
+            $('solve').click();
+        }""")
+        self.done()
+        self.assertIn("已停止", self.read("#status"))
+        self.assertEqual(self.page.locator("tbody tr").count(), 1)
+        self.assertIn("198.922", self.read("#cap"))
+        self.assertTrue(self.page.locator("#frames").is_visible())
+        self.assertTrue(self.page.locator("#pending").is_hidden())
+        self.assertEqual(self.page.locator("#modes [aria-pressed=true]").inner_text(), "放大畫布")
+
     def test_grid_marks_the_electrode_endpoint_used_for_flux(self):
         self.done()
         self.click("圓周比較")
