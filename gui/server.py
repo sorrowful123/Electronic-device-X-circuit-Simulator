@@ -8,6 +8,7 @@ from threading import Lock
 from .poisson import InputError, solve_case
 from .schematic import solve_schematic
 from .pn import solve_pn
+from .plane import solve_plane
 
 
 ASSETS = {
@@ -58,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, content, mime)
 
     def do_POST(self):
-        if self.path not in ("/api/poisson", "/api/mesh", "/api/circuit", "/api/pn"):
+        if self.path not in ("/api/poisson", "/api/mesh", "/api/circuit", "/api/pn", "/api/plane"):
             return self._json(404, error="找不到這項模擬。")
         if self.headers.get_content_type() != "application/json":
             return self._json(415, error="請使用 JSON 格式。")
@@ -76,6 +77,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = solve_schematic(data)
                 elif self.path == "/api/pn":
                     result = solve_pn(data)
+                elif self.path == "/api/plane":
+                    result = solve_plane(data)
                 else:
                     result = solve_case(data, preview=self.path == "/api/mesh")
             self._json(200, **result)
