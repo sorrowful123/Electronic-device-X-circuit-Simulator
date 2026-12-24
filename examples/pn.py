@@ -16,15 +16,26 @@ def _iv(points):
     def x(v):
         return 120 + 1000*(v+.2)
 
+    def transform(j):
+        return math.copysign(math.log10(1+abs(j)/1e-5), j)
+
+    values = [0.] + [p["current"] for p in points if p["status"] == "ok"]
+    low = min(-1, math.floor(transform(min(values))))
+    high = max(1, math.ceil(transform(max(values))))
+
     def y(j):
-        return 325 - 32*math.copysign(math.log10(1+abs(j)/1e-5), j)
+        return 45 + 370*(high-transform(j))/(high-low)
 
     labels = ['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="490" viewBox="0 0 800 490">',
               '<rect width="800" height="490" fill="white"/>',
               '<g font-family="sans-serif" font-size="14" fill="#193552">',
               '<text x="90" y="24">J (A/m²) · symmetric log, 10⁻⁵ A/m² scale</text>',
               '<text x="704" y="475">V (V)</text>']
-    for j in (-.01, -.001, -.0001, 0., .0001, .001, .01, .1, 1., 10., 100., 1000., 10000.):
+    stride = max(1, math.ceil((high-low)/14))
+    for exponent in range(low, high+1):
+        if exponent % stride:
+            continue
+        j = math.copysign(10.**(abs(exponent)-5), exponent) if exponent else 0.
         labels.extend([f'<text x="96" text-anchor="end" y="{y(j)+5}">{j:g}</text>',
                        f'<path d="M110 {y(j)}h625" stroke="#d6e0e8"/>'])
     for i in range(-2, 5):

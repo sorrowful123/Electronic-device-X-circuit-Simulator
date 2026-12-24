@@ -86,12 +86,13 @@ function drawIV(){
     "線性刻度下逆偏電流接近零，切換對稱對數可查看細節。");
 }
 
-function readProbe(){
+function readProbe(userMoved=false){
   const i=Number($("probe").value);
-  locationUm=positions[i];
-  $("position").textContent=fmt(locationUm)+" µm";
+  // Keep the requested location across vertex / edge-centre switches.
+  if(userMoved)locationUm=positions[i];
+  $("position").textContent=fmt(positions[i])+" µm";
   $("reading").textContent=traces.map(([label,,values])=>label+" "+fmt(values[i],4)).join("   ");
-  const px=cursorX(locationUm);
+  const px=cursorX(positions[i]);
   $("marker").setAttribute("x1",px);
   $("marker").setAttribute("x2",px);
 }
@@ -126,7 +127,10 @@ function drawProfile(){
     probe.value=Math.round((pos-positions[0])/(positions.at(-1)-positions[0])*(positions.length-1));
     readProbe();
   }
-  svg.onclick=e=>move(4*(e.clientX-svg.getBoundingClientRect().left-left)/(right-left));
+  svg.onclick=e=>{
+    locationUm=Math.min(4,Math.max(0,4*(e.clientX-svg.getBoundingClientRect().left-left)/(right-left)));
+    move(locationUm);
+  };
   move(locationUm);
 }
 
@@ -254,6 +258,6 @@ $("settings").onsubmit=e=>{e.preventDefault();run();};
 $("profile").onchange=drawProfile;
 $("bias").onchange=()=>choose(Number($("bias").value));
 $("log").onchange=drawIV;
-$("probe").oninput=readProbe;
+$("probe").oninput=()=>readProbe(true);
 window.addEventListener("resize",()=>{if(selected){drawIV();drawProfile();}});
 run();

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 from unittest.mock import patch
 
 import numpy as np
@@ -16,6 +17,18 @@ from device.pn_solver import ConvergenceError, solve_bias, sweep
 
 
 class SweepTests(unittest.TestCase):
+    def test_reverse_current_fits_in_offline_plot(self):
+        from device.pn_data import report
+        from examples.pn import _iv
+        j = Junction(8, na=1e17, nd=1e17)
+        rows = report(j, sweep(j))["points"]
+        self.assertLess(rows[0]["current"], -2.)
+        svg = ElementTree.fromstring(_iv(rows))
+        markers = svg.findall(".//{*}circle")
+        self.assertEqual(len(markers), len(rows))
+        for dot in markers:
+            self.assertTrue(36 <= float(dot.get("cy")) <= 425, dot.attrib)
+
     def test_minority_carriers_refine_past_poisson_roundoff(self):
         from device.pn_solver import equilibrium
         j = Junction(200)

@@ -11,6 +11,12 @@ from device.pn_solver import equilibrium
 
 
 class TestJunction(unittest.TestCase):
+    def test_midpoint_has_exactly_half_of_each_material(self):
+        for count in (50, 200, 400, 800):
+            with self.subTest(count=count):
+                self.assertEqual(Junction(count).doping[count//2], 0.)
+                self.assertEqual(Junction(count, nd=2e21).doping[count//2], 5e20)
+
     def test_contact_and_control_volume_charge(self):
         for size in (39, 40):
             j = Junction(size, na=3e21, nd=2e21)

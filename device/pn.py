@@ -73,9 +73,9 @@ class Junction:
                            contacts=("anode", "cathode"))
         self.h = np.array(self.mesh.edge_lengths)
         self.dx = np.array(self.mesh.control_lengths)
-        # Integrate the exact lengths on either side of the junction.
-        bounds = np.r_[0., mid, LENGTH]
-        fraction = np.clip((LENGTH/2 - bounds[:-1]) / np.diff(bounds), 0., 1.)
+        # Measure control-volume overlap in grid units. This is exact for
+        # both odd and even uniform meshes, including the 50/50 centre.
+        fraction = np.clip((int(segments)+1)*.5 - np.arange(len(x)), 0., 1.)
         self.doping = (1.-fraction)*self.nd - fraction*self.na
         self.u0 = np.arcsinh(np.array([-self.na, self.nd])/(2*NI))
         self.dofs = DofMap(Field(self.mesh, name, location="vertex", role="unknown",

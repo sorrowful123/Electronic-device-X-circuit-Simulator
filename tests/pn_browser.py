@@ -42,6 +42,11 @@ class PNBrowser(unittest.TestCase):
         expect(p.locator("#bias")).to_have_value("-0.2")
         before = p.locator("#density").text_content()
         self.assertLess(float(before), 0.)
+        for _ in range(3):
+            p.select_option("#profile", "field")
+            self.assertIn(p.inner_text("#position"), ["1.99 µm", "2.01 µm"])
+            p.select_option("#profile", "carriers")
+            self.assertEqual(p.inner_text("#position"), "2 µm")
         p.select_option("#profile", "current")
         self.assertEqual(p.locator("#fieldPlot polyline").count(), 3)
         p.locator("#probe").press("ArrowRight")
