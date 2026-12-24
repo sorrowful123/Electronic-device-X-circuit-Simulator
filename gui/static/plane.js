@@ -57,18 +57,26 @@
     return s;
   }
   window.planeController={
-    refresh,source,
+    refresh,source,physics,
+    canExport() {
+      if (pending) message(pending,true);
+      return !pending;
+    },
     snapshot:()=>({pending,scale:$('sourceScale').valueAsNumber,fixed:$('fixedSi').checked,
       props:rows.map(r=>({epsr:r.eps.valueAsNumber,rho:r.rho.valueAsNumber}))}),
-    restore(state) {
+    restore(state,loading=false) {
       if (!state) return;
       pending=state.pending;
-      $('sourceScale').value=state.scale;
-      $('fixedSi').checked=state.fixed;
+      // Geometry undo only restores material-dependent values for changed regions.
+      if (loading) {
+        $('sourceScale').value=state.scale;
+        $('fixedSi').checked=state.fixed;
+      }
       rows.forEach((r,k)=>{
+        if (!loading && r.index===assignments[k+1]) return;
         r.index=assignments[k+1];
         r.eps.value=state.props[k].epsr;
-        r.rho.value=state.props[k].rho;
+        if (loading) r.rho.value=state.props[k].rho;
       });
     },
     lost(key) { pending='已擦除帶條件的 '+key+'。請復原、重新指定或確認移除。'; }
@@ -153,6 +161,14 @@
       message('已載入模型。'+pending,!!pending);
     } catch (err) { message('載入失敗，'+err.message,true); }
   };
+  function physics() {
+    const {props,scale,fixed}=window.planeController.snapshot();
+    const regions={0:null};
+    props.forEach((p,k)=>{
+      regions[k+1]={...p,id:letters[k+1],material:material(k+1).label,fixed};
+    });
+    return {regions,source:{...sourceSettings(),scale}};
+  }
   function request() {
     if (!scene.length) throw Error('畫布空白，請先加入材料。');
     if (geometry.error) throw Error('只支援水平、垂直 CAD。'+geometry.error);
@@ -161,14 +177,9 @@
     const mesh=buildMesh(geometry,$('meshStep').valueAsNumber,$('meshCount').valueAsNumber,source());
     if (mesh.error) throw Error(mesh.error);
     if (mesh.curved) throw Error('曲邊或斜邊尚未支援，請改用水平與垂直線段。');
-    const {props,scale,fixed}=window.planeController.snapshot();
-    const regions={0:null};
-    props.forEach((p,k)=>{
-      regions[k+1]={...p,id:letters[k+1],material:material(k+1).label,fixed};
-    });
     const {x,y,cells,curved,sampled}=mesh;
-    return {unit:'μm',order:'cells[y][x], bottom to top, left to right',regions,x,y,cells,curved,sampled,
-      boundaries:boundaryRecords(mesh),source:{...sourceSettings(),scale}};
+    return {unit:'μm',order:'cells[y][x], bottom to top, left to right',x,y,cells,curved,sampled,
+      boundaries:boundaryRecords(mesh),...physics()};
   }
   $('runPlane').onclick=async()=>{
     if (pending) return;
@@ -286,6 +297,7 @@
     }
     if (!$('vectorsPlane').checked) return;
     ctx.strokeStyle='#fff';
+    ctx.lineWidth=2;
     ctx.shadowColor='#13324d';
     ctx.shadowBlur=3;
     for (let j=24;j<h-14;j+=54) for (let i=24;i<w-14;i+=54) {

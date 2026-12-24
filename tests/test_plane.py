@@ -33,6 +33,16 @@ EPS = {'L': 3.9*epsilon_0, 'H': 7.5*epsilon_0}
 
 
 class PlaneTests(unittest.TestCase):
+    def test_edge_chain_allows_only_unambiguous_roundoff(self):
+        x = np.linspace(0, 3, 25)*1e-6
+        mesh = Mesh2D.rectangles(x, [0., 1.e-6], [['A']*24])
+        self.assertEqual(mesh.edge_chain((2.5e-6, 0.), (3.e-6, 0.)), tuple(range(20, 25)))
+        with self.assertRaises(ValueError):
+            mesh.edge_chain((2.500000001e-6, 0.), (3.e-6, 0.))
+        tiny = Mesh2D.rectangles([1., 1.+4e-16, 2.], [0., 1.], [['A']*2])
+        with self.assertRaises(ValueError):
+            tiny.edge_chain((1.+2e-16, 0.), (2., 0.))
+
     def test_marked_interface_on_transition_template(self):
         # Two fine rectangles on the left, ABW, BCW and CDW on the right.
         points = [(0, 0), (0, .5), (0, 1), (.5, 0), (.5, .5), (.5, 1),

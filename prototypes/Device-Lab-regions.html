@@ -2185,12 +2185,14 @@ $('meshDemo').onclick=()=>{
 };
 $('meshSave').onclick=()=>{
   if (!meshPreview) return;
+  if (window.planeController && !window.planeController.canExport()) return;
   const {x,y,cells,curved}=meshPreview;
   const regions={0:null};
   for (let id=1; id<letters.length; id++) regions[id]={id:letters[id],material:material(id).label};
   const data={unit:'μm',x,y,cells,regions,curved,order:'cells[y][x], bottom to top, left to right',
     boundaries:boundaryRecords(meshPreview),source:sourceSettings(),spacing:+$('meshStep').value,
     minimum:meshPreview.sampled?1:+$('meshCount').value,sampled:meshPreview.sampled,sourceAware:$('sourceAware').checked};
+  if (window.planeController) Object.assign(data,window.planeController.physics());
   const file=new Blob([JSON.stringify(data)],{type:'application/json'});
   const link=document.createElement('a');
   link.download='device-mesh.json';
@@ -2257,6 +2259,7 @@ function showFields() {
   const keys=[...fieldLists[kind]];
   const boundary=scene[selected] ? f.boundary : cadMode();
   if (closedShape(kind)?$('geomMode').value==='outline':!boundary) keys.push('thickness');
+  if (keys.includes('thickness')) f.thickness ??= .1;
   $('geomMode').disabled=!!f?.boundary;
   const origin=kind==='circle'?'圓心':closedShape(kind)?'左下':'起點';
   $('fields').replaceChildren();

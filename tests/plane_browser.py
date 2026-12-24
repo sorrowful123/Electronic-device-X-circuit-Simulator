@@ -8,6 +8,7 @@ import unittest
 from playwright.sync_api import sync_playwright, expect
 
 from gui.server import create_server
+from gui.plane import solve_plane
 
 
 class PlaneBrowser(unittest.TestCase):
@@ -130,6 +131,60 @@ class PlaneBrowser(unittest.TestCase):
         data, _ = self.solve()
         self.assertEqual(data['y'][-1], 1.2)
         self.assertIn(1, data['y'])
+
+    def test_failed_import_rolls_back_pitch_and_probe(self):
+        p = self.p
+        p.locator('#field').click(position={'x': 240, 'y': 90})
+        old = p.evaluate("JSON.stringify([probe, extent, $('meshStep').value, scene])")
+        broken = p.evaluate('JSON.parse(PlaneModel.encode())')
+        broken['scene'][0]['x'] = -1
+        p.set_input_files('#openPlane', dict(name='bad.json', mimeType='application/json',
+                                             buffer=json.dumps(broken).encode()))
+        expect(p.locator('#planeStatus')).to_contain_text('失敗')
+        self.assertEqual(old, p.evaluate("JSON.stringify([probe, extent, $('meshStep').value, scene])"))
+
+    def test_geometry_undo_keeps_later_source_edits(self):
+        p = self.p
+        p.click('#halfPlate')
+        p.click('#physics summary')
+        p.fill('#sourceScale', '27')
+        p.get_by_label('A 體電荷密度').fill('38')
+        p.get_by_label('A 相對介電常數').fill('4.1')
+        p.click('#undo')
+        expect(p.locator('#fullPlate')).to_have_attribute('aria-pressed', 'true')
+        expect(p.locator('#sourceScale')).to_have_value('27')
+        expect(p.get_by_label('A 體電荷密度')).to_have_value('38')
+        expect(p.get_by_label('A 相對介電常數')).to_have_value('4.1')
+
+    def test_mesh_download_preserves_physics(self):
+        p = self.p
+        p.click('#physics summary')
+        p.fill('#sourceScale', '-10')
+        p.get_by_label('A 體電荷密度').fill('178')
+        p.get_by_label('A 相對介電常數').fill('4.2')
+        p.click('#meshToggle')
+        with p.expect_download() as download:
+            p.click('#meshSave')
+        data = json.loads(download.value.path().read_text())
+        request, result = self.solve()
+        for key in request:
+            self.assertEqual(data[key], request[key], key)
+        self.assertAlmostEqual(solve_plane(data)['body'], result['body'], delta=1e-23)
+        self.assertGreater(result['body'], 5e-10)
+        self.assertIsNone(result['capacitance'])
+
+    def test_solid_converts_to_outline_after_reload(self):
+        p = self.p
+        p.click('#examples summary')
+        p.click('#meshDemo')
+        saved = p.evaluate('PlaneModel.encode()')
+        p.set_input_files('#openPlane', dict(name='thin.json', mimeType='application/json',
+                                             buffer=saved.encode()))
+        expect(p.locator('#planeStatus')).to_contain_text('載入')
+        p.click('#measure')
+        p.select_option('#objects', '0')
+        p.select_option('#geomMode', 'outline')
+        expect(p.locator('#dim-thickness')).to_have_value('0.1')
 
     def test_stale_response_and_mobile(self):
         p = self.p

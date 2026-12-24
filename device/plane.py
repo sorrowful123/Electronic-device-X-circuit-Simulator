@@ -3,7 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import pairwise
-from math import dist, fsum, isfinite
+from math import dist, fsum, isfinite, ulp
 from numbers import Integral
 import warnings
 
@@ -109,15 +109,30 @@ class Mesh2D:
         cells = ((k, k+1, k+1+n, k+n) for j in range(len(y)-1) for k in range(j*n, j*n+n-1))
         return cls(points, cells, (r for row in rows for r in row))
 
+    def _endpoint(self, point):
+        # Converting a CAD coordinate to metres may round differently from linspace.
+        # Never use a fraction of the local mesh pitch as a physical snap tolerance.
+        x, y = map(_number, point)
+        if (x, y) in self.points:
+            return x, y
+        matches = [(u, v) for u, v in self.points
+                   if abs(x-u) <= 4*ulp(x) and abs(y-v) <= 4*ulp(y)]
+        if len(matches) != 1:
+            raise ValueError(f"端點 {(x, y)} 無法唯一對應到頂點")
+        return matches[0]
+
     def edge_chain(self, start, end, *, interface=None):
         """Locate a physical segment on a new mesh, preserving direction and both ends.
 
         For an interface, require the specified pair of regions along its entire length.
         The rectangular CAD adapter can use verified grid indices for a faster lookup.
         """
-        p, q = tuple(start), tuple(end)
-        if p == q or p not in self.points or q not in self.points:
+        p, q = self._endpoint(start), self._endpoint(end)
+        if p == q:
             raise ValueError("兩個相異端點均須是實際頂點")
+        pair = None if interface is None else set(interface)
+        if pair is not None and len(pair) != 2:
+            raise ValueError("材料界面需要兩個區域 ID")
         dx, dy = q[0]-p[0], q[1]-p[1]
         scale = dx*dx+dy*dy
         hits = []
@@ -131,7 +146,7 @@ class Mesh2D:
             edge = _edge(a, b)
             if edge not in self.sides:
                 raise ValueError(f"線段在 {edge} 缺少真實格邊")
-            if interface is not None and set(interface) != set(self.interfaces.get(edge, ())):
+            if pair is not None and pair != set(self.interfaces.get(edge, ())):
                 raise ValueError(f"格邊 {edge} 的兩側區域不符")
         return chain
 

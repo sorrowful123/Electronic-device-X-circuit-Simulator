@@ -70,6 +70,7 @@ const PlaneModel=(()=>{
       shape.thickness=f.thickness;
     }
     check(!f.solid || (closedShape(f.kind) && f.id>0));
+    if (f.solid) shape.thickness=finite(f.thickness) && f.thickness>0?f.thickness:.1;
     if (f.kind==='circle') check(f.r>0);
     if (f.kind==='rounded') check(f.r>=0 && f.r<=Math.min(f.w,f.h)/2);
     if ('w' in shape) check(f.w>0 && f.h>0);
@@ -91,11 +92,11 @@ const PlaneModel=(()=>{
   }
   function apply(model,resize=false) {
     validate(model);
-    const previous=snapshot(), old={...parameters};
+    const previous=snapshot();
     const {cx,cy,amp,sigma,xmin,gate}=model.source;
     let entries,result;
     try {
-      configureCanvas(model.extent,{cx,cy,amp,sigma,xmin,gate});
+      configureCanvas(model.extent.slice(),{cx,cy,amp,sigma,xmin,gate});
       if (!resize) check(model.sampling[0]===W && model.sampling[1]===H,'取樣間距與畫布不符');
       entries=model.scene.map(decode);
       const issue=validateConditions(Cad.edges(entries),new Map(model.conditions));
@@ -103,7 +104,7 @@ const PlaneModel=(()=>{
       result=rebuild(entries);
       check(!result.error,result.error);
     } catch (err) {
-      configureCanvas(previous.extent,old);
+      // applySnapshot restores the old frame, source, probe and spacing together.
       applySnapshot(previous);
       throw err;
     }
@@ -118,7 +119,7 @@ const PlaneModel=(()=>{
     $('meshStep').value=model.spacing;
     $('meshCount').value=model.minimum;
     $('sourceAware').checked=model.aware;
-    window.planeController.restore(model.lab);
+    window.planeController.restore(model.lab,true);
     chooseScope(model.scope);
     setFollowing(model.follow);
     if (resize) commit(previous);
