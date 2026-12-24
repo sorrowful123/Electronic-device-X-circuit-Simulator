@@ -1,0 +1,51 @@
+<div id="planeLab">
+  <section class="panel" id="actionsPlane" aria-label="二維靜電求解">
+    <div class="row">
+      <h2>二維靜電</h2>
+      <div class="plateButtons" role="group" aria-label="範例上電極長度">
+        <button id="fullPlate">整面電極</button><button id="halfPlate">中央一半</button>
+      </div>
+      <label>格距上限
+        <select id="pitchPlane">
+          <option value="0.0625">62.5 nm</option><option value="0.03125">31.25 nm</option>
+          <option value="0.015625">15.625 nm</option><option value="">自訂…</option>
+        </select>
+      </label>
+      <button id="savePlane" class="push">儲存模型</button>
+      <button id="loadPlane">開啟模型</button><input id="openPlane" type="file" accept=".json" hidden>
+      <button id="runPlane" class="primary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z"/></svg>計算電場</button>
+    </div>
+    <div class="row statusRow">
+      <small id="planeStatus" role="status"></small>
+      <button id="ackPlane" hidden>確認變更</button>
+      <small class="push">未指定的外框絕緣　·　每米深度</small>
+    </div>
+  </section>
+  <section class="panel" id="planeResults" hidden aria-label="靜電結果">
+    <div>
+      <div class="row"><h2>電位分布</h2><span id="meshPlane" class="pill"></span>
+        <label class="check push"><input type="checkbox" id="vectorsPlane" checked>電場方向</label>
+      </div>
+      <canvas id="potentialMap" aria-label="電位圖，移動游標或點按讀取單元內的電場"></canvas>
+      <div class="row"><small id="minPlane"></small><i id="barPlane"></i><small id="maxPlane"></small></div>
+      <output id="probePlane"></output>
+    </div>
+    <div>
+      <div class="row"><h2>電荷收支</h2><button id="editPlane" class="push">回到畫布 ↓</button></div>
+      <div id="capPlane"></div>
+      <dl id="chargesPlane"></dl>
+      <small>正值代表正電荷。虛線標出區域交界，箭頭只表示方向。探針在所選單元內插值，跨界面時可分別讀取兩側電場。</small>
+    </div>
+  </section>
+  <details id="physics" class="panel">
+    <summary>介電常數與固定電荷 <small id="peakPlane"></small></summary>
+    <div class="propGrid" id="regionEditor">
+      <b>區域</b><b>εᵣ</b><b>ρ (C/m³)</b>
+    </div>
+    <label class="check"><input type="checkbox" id="fixedSi">將所有矽區視為固定介質</label>
+    <label>高斯倍率 (C/m³) <input type="number" step="any" value="0" id="sourceScale"></label>
+    <p>區域常數加上倍率 × 下方函數。倍率為 0 時只使用區域常數。金屬請以指定電位的線段表示。</p>
+  </details>
+  <button id="restorePlate">雙層平板<small>載入整面電極，清除編輯紀錄</small></button>
+  <button id="resizePlane" type="button">保留幾何改範圍</button>
+</div>

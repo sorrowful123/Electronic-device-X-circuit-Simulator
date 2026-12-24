@@ -109,6 +109,32 @@ class Mesh2D:
         cells = ((k, k+1, k+1+n, k+n) for j in range(len(y)-1) for k in range(j*n, j*n+n-1))
         return cls(points, cells, (r for row in rows for r in row))
 
+    def edge_chain(self, start, end, *, interface=None):
+        """Locate a physical segment on a new mesh, preserving direction and both ends.
+
+        For an interface, require the specified pair of regions along its entire length.
+        The rectangular CAD adapter can use verified grid indices for a faster lookup.
+        """
+        p, q = tuple(start), tuple(end)
+        if p == q or p not in self.points or q not in self.points:
+            raise ValueError("兩個相異端點均須是實際頂點")
+        dx, dy = q[0]-p[0], q[1]-p[1]
+        scale = dx*dx+dy*dy
+        hits = []
+        for i, (x, y) in enumerate(self.points):
+            u, v = x-p[0], y-p[1]
+            t = u*dx+v*dy
+            if 0 <= t <= scale and abs(u*dy-v*dx) <= 1e-12*scale:
+                hits.append((t, i))
+        chain = tuple(i for _, i in sorted(hits))
+        for a, b in pairwise(chain):
+            edge = _edge(a, b)
+            if edge not in self.sides:
+                raise ValueError(f"線段在 {edge} 缺少真實格邊")
+            if interface is not None and set(interface) != set(self.interfaces.get(edge, ())):
+                raise ValueError(f"格邊 {edge} 的兩側區域不符")
+        return chain
+
     def stiffness(self, epsilon):
         """One global potential DOF per vertex, independent permittivity per region."""
         eps = {r: _number(epsilon.get(r)) for r in self.region_vertices}

@@ -9,9 +9,13 @@ from .poisson import InputError, solve_case
 from .schematic import solve_schematic
 from .pn import solve_pn
 from .plane import solve_plane
+from .cad import editor_assets
 
 
 ASSETS = {
+    "/plane.css": ("plane.css", "text/css"),
+    "/plane.js": ("plane.js", "text/javascript"),
+    "/plane-model.js": ("plane-model.js", "text/javascript"),
     "/pn": ("pn.html", "text/html"),
     "/pn.css": ("pn.css", "text/css"),
     "/pn.js": ("pn.js", "text/javascript"),
@@ -51,7 +55,10 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, content, "application/json")
 
     def do_GET(self):
-        asset = ASSETS.get(self.path.partition("?")[0])
+        route = self.path.partition("?")[0]
+        if route in ("/plane", "/cad.js", "/cad.css"):
+            return self._send(200, *editor_assets()[route])
+        asset = ASSETS.get(route)
         if not asset:
             return self._json(404, error="找不到頁面。")
         filename, mime = asset

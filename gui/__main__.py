@@ -12,7 +12,7 @@ def main():
     args = parser.parse_args()
     with create_server(args.host, args.port) as server:
         host, port = server.server_address
-        print(f"Device Lab  http://{host}:{port}/  PN 接面 /pn  電路圖 /circuit  (Ctrl+C 結束)", flush=True)
+        print(f"Device Lab  http://{host}:{port}/  二維靜電 /plane  PN 接面 /pn  電路圖 /circuit  (Ctrl+C 結束)", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

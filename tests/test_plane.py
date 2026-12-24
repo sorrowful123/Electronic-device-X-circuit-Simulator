@@ -33,6 +33,33 @@ EPS = {'L': 3.9*epsilon_0, 'H': 7.5*epsilon_0}
 
 
 class PlaneTests(unittest.TestCase):
+    def test_marked_interface_on_transition_template(self):
+        # Two fine rectangles on the left, ABW, BCW and CDW on the right.
+        points = [(0, 0), (0, .5), (0, 1), (.5, 0), (.5, .5), (.5, 1),
+                  (1, 0), (1, .5), (1, 1), (2, 0), (2, 1)]
+        cells = [(0, 3, 4, 1), (1, 4, 5, 2), (3, 6, 7, 4), (4, 7, 8, 5),
+                 (6, 9, 7), (9, 10, 7), (10, 8, 7)]
+        mixed = Mesh2D(points, cells, ['A']*4+['B']*3)
+        regular = Mesh2D.rectangles([0, 1, 2], [0, 1], [['A', 'B']])
+        for mesh in (regular, mixed):
+            chain = mesh.edge_chain((1, 1), (1, 0), interface=('A', 'B'))
+            self.assertEqual(len(chain), 3 if mesh is mixed else 2)
+            solution = solve(mesh, {'A': 1, 'B': 2}, [
+                Segment('low', 'potential', 0, mesh.edge_chain((0, 0), (0, 1))),
+                Segment('high', 'potential', 1, mesh.edge_chain((2, 0), (2, 1))),
+                Segment('join', 'surfaceCharge', .25, chain)])
+            # (1+2) V_interface = 2 + sigma
+            np.testing.assert_allclose(solution.phi, np.interp(np.array(mesh.points)[:, 0],
+                                       [0, 1, 2], [0, .75, 1]), atol=1e-13, rtol=0)
+            self.assertAlmostEqual(solution.sheet, .25)
+            self.assertAlmostEqual(solution.balance, 0.)
+            with self.assertRaises(ValueError):
+                mesh.edge_chain((0, 0), (0, 1), interface=('A', 'B'))
+            with self.assertRaises(ValueError):
+                mesh.edge_chain((1, .001), (1, 1))
+        with self.assertRaises(ValueError):
+            mixed.edge_chain((.5, 0), (2, 1))
+
     def test_one_sheet_two_sides_one_potential(self):
         grid, bc = plates(4)
         for mesh in (grid, triangulate(grid)):

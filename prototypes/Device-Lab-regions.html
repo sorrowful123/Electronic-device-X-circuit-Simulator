@@ -710,6 +710,7 @@ const materials = [
   {name:'鋁', label:'Al', fill:[192,199,210], rim:[84,98,122]},
   {name:'銅', label:'Cu', fill:[246,184,128], rim:[166,85,33]}
 ];
+if ($('planeLab')) materials.push({name:'空氣', label:'Air', fill:[226,240,247], rim:[110,148,166]});
 const letters = ['', ...'ABCDEF'];
 const ids = {all:0};
 const tags = [];
@@ -1332,7 +1333,7 @@ document.addEventListener('keydown', e => {
 function snapshot(map=regions.slice()) {
   // Each move replaces the array and the moved pair. History can share the rest.
   return {regions:map, assignments:assignments.slice(), offsets, scene, selected,conditions,
-    extent,source:{...parameters},probe,spacing:$('meshStep').value};
+    extent,source:{...parameters},probe,spacing:$('meshStep').value,lab:window.planeController?.snapshot()};
 }
 function applySnapshot(state) {
   // Follow the currently referenced ID, independent of the drawing target.
@@ -1346,6 +1347,7 @@ function applySnapshot(state) {
     shiftSource(nextX-x,nextY-y);
   }
   ({regions,assignments,offsets,scene,selected,conditions} = state);
+  window.planeController?.restore(state.lab);
   geometryChanged();
 }
 function commit(before) {
@@ -1840,6 +1842,7 @@ function trimEdge(x,y) {
   const before=snapshot();
   conditions=new Map(conditions);
   const marked=conditions.delete(edge.key);
+  if (marked) window.planeController?.lost(edge.key);
   scene=entries; regions=result.regions; selected=-1;
   commit(before);
   tip('已擦除'+edge.name+(marked?'及其條件':'')+
@@ -2028,6 +2031,7 @@ function buildMesh(model,h,minimum,source=null) {
 
 let meshPreview;
 function refreshMesh() {
+  window.planeController?.refresh();
   // Never collapse the focus panel while a pointer is captured. Otherwise
   // the same clientY refers to a different physical point on release.
   $('reduceBands').hidden=true;
@@ -2047,7 +2051,7 @@ function refreshMesh() {
   const model=sampled ? sampledGeometry() : geometry;
   const active=!scope || sampled || model.figures?.some(f=>f.id===scope);
   const mesh=buildMesh(model,$('meshStep').valueAsNumber,sampled?1:$('meshCount').valueAsNumber,
-    $('sourceAware').checked && active ? sourceSettings() : null);
+    window.planeController ? window.planeController.source() : $('sourceAware').checked && active ? sourceSettings() : null);
   $('meshCount').closest('label').hidden=!!sampled;
   const status=$('meshStatus');
   status.classList.toggle('warn',!!mesh.error || !!sampled);

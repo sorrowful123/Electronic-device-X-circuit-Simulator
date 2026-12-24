@@ -1,0 +1,44 @@
+body>svg[width="0"]{position:absolute}
+#planeLab{width:min(1220px,95%);margin:16px auto 0}
+#planeLab .row{flex-wrap:wrap}
+#actionsPlane{padding:15px 19px 11px}
+#actionsPlane h2{margin-right:8px}
+#actionsPlane label{font-size:13px;color:var(--sub)}
+#actionsPlane select{color:var(--ink);margin-left:5px}
+.plateButtons{display:flex;margin-right:7px}
+.plateButtons button:first-child{border-radius:8px 0 0 8px}
+.plateButtons button+button{border-radius:0 8px 8px 0;margin-left:-1px}
+.plateButtons [aria-pressed=true]{color:var(--green);background:var(--mint);border-color:#7eb9ae;z-index:1}
+#runPlane{background:var(--green);color:white;border-color:var(--green);padding-inline:20px}
+#runPlane:enabled:hover{background:#005f55}
+.statusRow{border-top:1px solid #edf1f4;margin-top:12px;padding-top:9px}
+#planeStatus{color:var(--green);overflow-wrap:anywhere}
+#planeStatus.warn{color:#a33a19}
+#physics{padding:14px 18px;font-size:13px}
+#physics summary{cursor:pointer;font-size:15px;font-weight:650}
+#physics summary small{font-weight:400;color:var(--green);margin-left:6px}
+.propGrid{display:grid;grid-template-columns:1fr 1fr 1.2fr;align-items:center;gap:6px 10px;margin-top:12px}
+#physics input[type=number]{padding:4px 7px;border:1px solid var(--line);border-radius:6px;width:100%}
+#physics label{display:flex;align-items:center;margin:12px 0;gap:6px}
+#physics #sourceScale{width:110px}
+#physics p{color:var(--sub)}
+#palette{grid-template-columns:repeat(6,minmax(0,1fr))}
+#planeResults{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);gap:26px;margin-top:16px;padding:18px 22px}
+#potentialMap{display:block;max-width:100%;max-height:430px;margin:14px auto 9px;cursor:crosshair;outline:1px solid var(--line)}
+#barPlane{height:8px;border-radius:4px;flex:1;background:linear-gradient(to right,#253663,#186c98,#199c97,#8fcf95,#ffe192)}
+#probePlane{display:block;margin-top:8px;font:13px/1.6 monospace;color:var(--ink)}
+#capPlane{margin:14px 0;color:var(--green);font-size:22px;font-weight:650}
+#chargesPlane{display:grid;grid-template-columns:1fr auto;gap:0;font-size:13px}
+#chargesPlane>*{padding:8px 0;border-bottom:1px solid #edf1f4;margin:0;overflow-wrap:anywhere}
+#chargesPlane dd{text-align:right;font-family:monospace}
+nav a{color:var(--green)}
+@media(max-width:850px){
+  #planeResults{grid-template-columns:1fr;padding:14px;gap:12px}
+  #actionsPlane{padding:12px}
+  #actionsPlane .push{margin-left:0}
+  #actionsPlane h2{flex:1}
+  #actionsPlane button{font-size:13px;padding:6px 9px}
+  #actionsPlane .statusRow{gap:4px}
+  nav .live{display:none}
+  #physics{padding:12px}
+}
