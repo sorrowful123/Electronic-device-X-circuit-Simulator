@@ -1,9 +1,11 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> 從 `6db17d4` 接續。[控制器](../circuit/adaptive.py) `ae5b8a0`、[比較算例](../examples/vsvo.py) `345a2be`、電路圖 `9d2a33e`，審查修正與同步探針 `e9a225b`。以 `python3 -B -m gui` 啟動，在[電路圖](../README.md#試用-vsvo)選 VSVO，預設整流電路 200 ms、100 µs 輸出、容差 10⁻⁵。末週期漣波 0.865284 V，完整時間接受 975 步、拒步 106 次。舊圖仍預設 BE。見[180 項單元測試、瀏覽器與數值驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)。無已知阻塞或待合併的程式變更，收尾為文件。
+> 從 `60fcfc8` 接續。M3 一維矽 PN 接面完成。[熱平衡](../device/pn.py) `f588ab4`、[正逆偏掃描](../device/pn_solver.py)與匯出 `6dc329b`、[工作台](../README.md#一維矽-pn-接面) `15d8046`、審查修正及加密驗收 `e148c80`。執行 `python3 -B -m gui`，開啟 `/pn`，點 −0.2 V，比較 SRH 開關對逆偏電流和淨產生的影響。既有電路的 [VSVO 驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)仍適用。
 >
-> **限制與下一步**　VSVO 只支援 BDF1／2。局部誤差估值未涵蓋所有電源或代數量，已知突變請提供轉折點。額外取樣會解短步 MNA。若繼續研究成本，建議固定整流電路和容差，只改輸出間隔，分列內部與取樣的線性求解次數和耗時。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，外部模型尚未參與求解。元件模擬下個目標仍為 M3 一維 PN 接面。
+> **驗證與交付**　[195 項測試、網格驗收、11 項瀏覽器測試和 Poisson 腳本](DEVELOPMENT_STATUS.md#m3-一維矽-pn-接面)均通過。兩種復合設定各用 200、400、800 段，78 個目標點均收斂，總電流密度沿線最大差 ≤ 1.41×10⁻¹¹ A/m²。[少數載子與捨入誤差](decisions/scientific/SDR-0002-pn.md#逆偏下的捨入誤差)已留回歸測試。無已知阻塞或待併入程式變更，收尾為文件。十組預先計算資料的離線 HTML 與 Python 下載包放在工作區，未納入版本庫。重現基準用 `python3 -B -W error -m tests.pn_convergence`。
+>
+> **限制與下一步**　目前為一維固定幾何、理想接觸和常數遷移率的穩態案例，未校準，不含崩潰或穿隧。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，尚未把 PN 接入電路。建議下一步從[二維 Poisson](decisions/scientific/SDR-0005-rectangular-poisson.md)開始，沿用雙層平板與鏡像法的已知解，先核對共用矩形網格在介面和曲邊的通量、電荷守恆與加密誤差，之後再評估動態細分。尚未排定。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 

@@ -1,14 +1,46 @@
 # Electronic-device-X-circuit-Simulator
 
-研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[電路 DC 與暫態](#電路-dc-與暫態)以及一維 Poisson 求解。兩者共用稀疏矩陣組裝器，尚未聯立。
+研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。三者共用稀疏矩陣組裝器，尚未聯立。
 
-新對話或 Cloud 任務請選擇 `work` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
+開發元件與電路模擬器請選擇 `device-solver` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
 
 - [最新交接](docs/DEVELOPMENT_HANDOFF.md) · [里程碑](docs/DEVELOPMENT_STATUS.md#里程碑) · [M2 後續研究提案](docs/DEVELOPMENT_STATUS.md#m2-後續研究提案) · [進度與驗證指令](docs/DEVELOPMENT_STATUS.md)
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
+
+## 一維矽 PN 接面
+
+在倉庫根目錄用 Python 3、NumPy、SciPy 執行 `python3 -B -m gui`，用瀏覽器開啟 [PN 接面工作台](http://127.0.0.1:3000/pn)。頁面會先算熱平衡，再往負電壓及正電壓各掃一次。
+
+1. **熱平衡**　保持預設兩側摻雜各 10²¹ m⁻³，在 0 V 看載子濃度和電場。兩端電位差 ψ右 − ψ左 約 0.595264 V，兩種載子的淨電流都為零。滑動探針或點剖面可讀值。電場與電流放在邊中點，電位和濃度放在頂點。切換時讀取最接近指定位置的樣本並顯示其實際位置。
+2. **順偏**　點曲線上的 +0.4 V，此時電位差約 0.195264 V。切到電流密度，觀察電子、電洞和總和。左 P 右 N，傳統電流正方向往右。未指定截面積，因此 I–V 圖縱軸用 J（A/m²）。
+3. **逆偏與復合**　點 −0.2 V，開啟 SRH 復合後按「執行偏壓掃描」。以 200 段為例，J 從約 −5.80×10⁻⁵ 變為 −2.55×10⁻⁴ A/m²。淨復合率負值代表淨產生。總電流密度應沿線不變。取消「對稱對數」可切回線性刻度。
+4. **收斂檢查**　展開「掃描與收斂紀錄」查看迭代數、殘差、更新量和總電流密度最大差。補點與目標點分列。未收斂的電壓不提供電流。可匯出掃描 CSV 或含完整剖面和單位的 JSON。
+
+GUI 可分別填受體與施體濃度 10²⁰ 至 10²² m⁻³，選 50、100、200、400 或 800 段。幾何固定為 4 µm、接面置中、理想歐姆接觸。300 K 矽、低場常數遷移率、Boltzmann 統計和 1 µs 中能隙 SRH 參數用於合成案例，未用實測資料校準。模型不含雪崩或穿隧。詳見[物理約定](docs/decisions/scientific/SDR-0002-pn.md)與[網格驗證](docs/DEVELOPMENT_STATUS.md#m3-一維矽-pn-接面)。
+
+### 命令列與資料
+
+```sh
+python3 -B -W error -m examples.pn output/pn-off
+python3 -B -W error -m examples.pn output/pn-on --segments 200 --na 1e21 --nd 1e21 --srh
+python3 -B -W error -m tests.pn_convergence
+```
+
+前兩個命令各寫入 `pn.json`、`scan.csv`、`vertices.csv`、`edges.csv` 及可離線查看的 `iv.svg`。同目錄的同名檔會被覆寫。任一必要點失敗時仍保存診斷，程序以非零狀態退出。第三個命令驗證兩種模型的三組網格，可在最後加一個新的目錄路徑以保留六組報告。
+
+```python
+from device.pn import Junction
+from device.pn_solver import sweep
+
+for step in sweep(Junction(segments=200, srh=True)):
+    if step.point is None:
+        print(step.bias, step.message, step.retries)
+    else:
+        print(step.bias, step.point.density, step.point.spread, step.auxiliary)
+```
 
 ## 電路圖編輯器
 

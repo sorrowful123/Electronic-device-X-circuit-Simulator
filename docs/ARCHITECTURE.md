@@ -44,9 +44,15 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 兩個元件入口都接收 `(phi, epsilon, rho, boundary, *, mode)`。同一時刻的場值與求解過程中的候選電位分開處理。詳見 [M2 設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)與[可執行範例](../README.md)。
 
+### 一維 PN 接面
+
+[離散](../device/pn.py)以 Mesh1D、Field、DofMap 定義無因次的三個頂點場。每條邊用 DenseAD 六個方向，將通量及節點源項的導數經 Assembly 加入稀疏矩陣，內點仍保留接觸欄。回溯和輸出採用同一個通量函數的陣列運算，省去導數計算。[求解器](../device/pn_solver.py)先解零偏的純電位問題，代回三式後才從兩側獨立掃描。每次試解複製上一個有效狀態。
+
+[資料格式](../device/pn_data.py)供 [CPU 算例](../examples/pn.py)與 [GUI 轉換器](../gui/pn.py)共用。瀏覽器的 `/pn` 以 `POST /api/pn` 提交 `na`、`nd`（m⁻³）、`segments`、`srh`。掃描結果以偏壓排序，只有成功點帶數值剖面。尚無跨分支端點模型依賴。見[使用說明](../README.md#一維矽-pn-接面)。
+
 ### 一維 Poisson 圖形介面
 
-[`python3 -B -m gui`](../gui/__main__.py) 啟動本機 Python 服務。[瀏覽器](../gui/static/app.js)管理表單、歷史快照、曲線及檔案匯出。[HTTP 入口](../gui/server.py)只提供固定靜態檔案、初始預覽 `POST /api/mesh` 及求解 `POST /api/poisson`，每筆 JSON 上限 2 MiB。求解請求在同一服務中依序執行，避免重疊使用警告處理環境。沒有資料庫。
+[`python3 -B -m gui`](../gui/__main__.py) 啟動本機 Python 服務。[瀏覽器](../gui/static/app.js)管理表單、歷史快照、曲線及檔案匯出。[HTTP 入口](../gui/server.py)提供固定靜態檔案、初始預覽 `POST /api/mesh` 及求解 `POST /api/poisson`、`POST /api/pn`、`POST /api/circuit`，每筆 JSON 上限 2 MiB。求解請求在同一服務中依序執行，避免重疊使用警告處理環境。沒有資料庫。
 
 - [著色工具](../gui/static/paint.js)分開儲存區域色票、逐段索引、端點色票與兩端索引。顏色只用於顯示。傳入 `paint` 時由[輸入轉換](../gui/poisson.py)產生 `Mesh1D.regions`、`contacts`、逐段 ε、[控制體積平均 ρ](decisions/scientific/SDR-0007-poisson-charge.md#著色線段的固定電荷)及有序電位對。兩端即使同色也有不同的接觸標記。
 - 沒有 `paint` 時用數值欄位給定 ε、頂點 ρ 及左右電位。兩種方式都以全新的場呼叫同一個 `device.solve_poisson`，只回傳通過檢查的數據。介面計算每段 E = −Δφ/Δx，物理核心不匯入 GUI。
@@ -66,7 +72,7 @@ Mixed-Mode Simulation
 
 **元件建模方向，一維已部分實作**　[材料定義域與建網時機](decisions/technical/TDR-0003-mesh.md#材料定義域與建網時機)分開處理。求解前以實體座標描述材料、接觸與源項，另設網格密度。同一組物理設定可反覆用不同密度求解。
 
-**使用者操作**　[GUI](decisions/technical/TDR-0005-gui.md)先支援 M2，M3 完成後須能透過介面驗收。下表的跨分支操作仍屬提案。Mixed-Mode 負責頂層耦合，各分支保留獨立執行能力。
+**使用者操作**　[GUI](decisions/technical/TDR-0005-gui.md)已支援 M2 和 M3 的一維案例。下表的跨分支操作仍屬提案。Mixed-Mode 負責頂層耦合，各分支保留獨立執行能力。
 
 | 路徑 | 預期資料流 | 仍需決定 |
 | --- | --- | --- |
