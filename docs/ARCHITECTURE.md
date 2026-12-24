@@ -15,6 +15,12 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 [Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py) 使用 SciPy 特殊函數。兩者透過 [_numerics](../ADEngine/_numerics.py) 取得 aux1、aux2、bernoulli、expm1 的純量值與斜率，再各自乘上輸入導數。[舊版 ADVar](../ADEngine/ADVar.py) 含 Python 2 語法，現行入口未依賴它。驗證範圍見[進度](DEVELOPMENT_STATUS.md)。
 
+### 二維靜電
+
+工作台 `/plane` 用 [CAD 原型](../prototypes/Device-Lab-regions.html) 的幾何及填色建網。[模型檔](../gui/static/plane-model.js)保存實體座標、圖元順序、填色面與條件。邊段以場景位置與邊名識別，刪除時留空位。網格索引只在送出當次有效。新的設定使舊回應失效。服務將原型樣式和腳本拆成同源資產，沿用其他頁的 CSP。
+
+`POST /api/plane` → [矩形轉換器](../gui/plane.py)檢查條件和材料、對四分之一矩形積分 → [Mesh2D](../device/plane.py)保存頂點、單元、左右鄰接、區域及對偶幾何 → Assembly 和 SciPy 解自由頂點 → 由原始電極方程算反應電荷。Python 也可直接提供混合單元。每個區域都有本地到全域頂點的對照，當前電位編號等於全域頂點編號。其他建網法須提供符合其對偶幾何的體電荷積分和有向條件邊鏈。參見[網格決策](decisions/technical/TDR-0003-mesh.md#m4-的實體線段和跨網格物理)。
+
 ### 獨立電路
 
 [電路元件](../circuit/elements.py) → [Circuit](../circuit/solver.py) 編號、檢查拓撲 → 共用 Assembly → 稀疏 Newton → 工作點與暫態序列。MNA 以非接地節點電壓及理想電壓源、電感和放大器輸出支路電流為未知數。暫態可選[後向歐拉、梯形法、BDF2、SDIRK2 或 VSVO](../README.md#選擇暫態積分法)。[VSVO 控制器](../circuit/adaptive.py)在 BDF1 與 BDF2 間切換，只將接受的試步寫入歷史。各方法在每個隱式階段先固定電容與電感的歷史項及斜率，再求解同一組 MNA 方程。參見[介面及範例](../README.md#電路-dc-與暫態)與 [TDR-0006](decisions/technical/TDR-0006-circuit.md)。

@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-24。M0 至 M3 的一維 CPU 基準已完成，可操作[一維 Poisson](#一維-poisson-操作介面)與[矽 PN 接面](#m3-一維矽-pn-接面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-24。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -12,12 +12,27 @@
 | M1 Mesh、Field、DOF | 已完成 · [20 項](#m1-一維驗證)。一維非均勻網格、場、局部與全域編號 | [分區、材料側拆分及二維擴充](decisions/technical/TDR-0003-mesh.md)待設計 |
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 尚無正式 AD 效能結論或分區實作 |
 | M3 一維 PN 接面漂移擴散 | 已完成 · [熱平衡、正逆偏掃描、SRH、守恆和網格驗收](#m3-一維矽-pn-接面) | [基準假設](decisions/scientific/SDR-0002-pn.md)未用量測校準，尚未接入電路 |
-| M4 固定網格二維靜電與 CAD | 順序已確認 · [雙層平板](#雙層平板的二維驗證)與[鏡像法](#鏡像法的兩組對照)已有獨立 CPU 實驗 | [首版設計待審](superpowers/specs/2026-12-24-m4-geometry-design.md)。逐格材料、局部電極、固定體電荷、CAD 改網求解與驗收 |
+| M4 固定網格二維靜電與 CAD | 首版完成 · [直邊 CAD、固定體電荷、局部電極、面電荷與重建網格](#m4-固定網格二維靜電工作台) | GUI 尚未接曲邊、斜邊、取樣手繪或三角建網 |
 | M5 先驗一維 GPU 加速 | 已排在 M4 之後，尚未實測 | [一維算例與計時方式待定](decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)。須用實體裝置求解 |
-| 二維後續 · 編號待定 | [矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)及三角形 Poisson 仍在 MVP 範圍 | 動態細分、三角形求解及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
-| GUI 圖形使用者介面 | [PN 接面工作台](decisions/technical/TDR-0005-gui.md#一維-pn-接面工作台)、[一維 Poisson](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝，其他分支與長期平台待定 |
+| 二維後續 · 編號待定 | Python 已驗固定非鈍角三角形及一組混合接縫。[矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)仍在 MVP 範圍 | 動態細分、自動三角化及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
+| GUI 圖形使用者介面 | [PN 接面工作台](decisions/technical/TDR-0005-gui.md#一維-pn-接面工作台)、[一維 Poisson](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與對應的物理條件組裝，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## M4 固定網格二維靜電工作台
+
+2026-12-24 · `device-solver`　[操作](../README.md#二維靜電與-cad) · [設計](superpowers/specs/2026-12-24-m4-geometry-design.md) · [網格選擇及 GSS 對照](decisions/technical/TDR-0003-mesh.md#m4-的實體線段和跨網格物理) · [數值依據](decisions/scientific/SDR-0005-rectangular-poisson.md#m4-固定網格與局部電極)
+
+以 `12e7dce` 的 195 項測試為基準。固定網格與物理 `2cb2003`、CAD 轉換與積分 `8daa22c`、工作台與實體邊鏈 `c1e42a9`、獨立審查後修正 `633bd6c`。回歸包含匯出對照實際求解請求、無效模型載入還原、復原幾何保留物性、輪廓切換以及單位換算的浮點端點。已定位的兩端點須精確對應。Python 直接按座標查詢時，若無精確頂點，只允許每個分量四個浮點間距內的唯一解。
+
+```sh
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m unittest tests.test_plane tests.test_plane_api tests.plane_browser -q
+python3 -B -W error -m unittest tests.region_domain_browser -q
+python3 -B -W error -m tests.gui_browser
+```
+
+單元測試 205 項通過，其中新增核心 6 項、轉換器 4 項。第二條 19 項含重跑前述 10 項與新增瀏覽器 9 項。原繪圖頁 117 項通過，線寬修正後再單獨重跑 precise、reedit 的 9 項。原一維 Poisson 瀏覽器腳本通過。無失敗或跳過。瀏覽器測試使用 Playwright 與 Chromium。另從下載包解壓重跑 10 項，瀏覽器重現 15.625 nm 的中央一半電極。未做 GPU、動態改網、載子轉移、Mixed-Mode 或跨瀏覽器驗收。
 
 ## M4 設計階段的基準核對
 
