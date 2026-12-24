@@ -9,6 +9,13 @@ from circuit import (Capacitor, Circuit, CircuitError, CurrentSource, Diode,
 
 
 class OperatingPointTests(unittest.TestCase):
+    def test_iteration_limit_uses_unbounded_integer_arithmetic(self):
+        net = Circuit(VoltageSource("V", "a", "0", 1.))
+        self.assertEqual(net.dc(max_iterations=np.int8(127)).voltage["a"], 1.)
+        for limit in (0, -1, True, 1.5, np.timedelta64(1)):
+            with self.assertRaises(ValueError):
+                net.dc(max_iterations=limit)
+
     def test_divider_uses_source_branch_and_opens_capacitor(self):
         dc = Circuit(VoltageSource("V1", "in", "0", 1.),
                      Resistor("R1", "in", "out", 1e3),
@@ -48,6 +55,12 @@ class OperatingPointTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(CircuitError):
                 Circuit(*bad).dc()
 
+    def test_consistent_voltage_loop_has_indeterminate_source_currents(self):
+        with self.assertRaises(CircuitError):
+            Circuit(Resistor("Ra", "a", "0", .3), Resistor("Rb", "b", "a", 5.),
+                    VoltageSource("Vb", "b", "0", 2.), VoltageSource("Vab", "a", "b", -1.),
+                    VoltageSource("Va", "0", "a", -1.)).dc()
+
     def test_parameter_and_topology_errors(self):
         for value in (0., -1., math.inf, math.nan, True, "2"):
             for kind in (Resistor, Capacitor, Diode):
@@ -70,6 +83,18 @@ class OperatingPointTests(unittest.TestCase):
 
 
 class DiodeTests(unittest.TestCase):
+    def test_saturation_current_is_an_asymptote_not_a_finite_root(self):
+        net = Circuit(Diode("D", "a", "0"), CurrentSource("I", "a", "0", 1e-12))
+        with self.assertRaises(CircuitError):
+            net.dc()
+
+    def test_reverse_tail_sets_bias_when_saturation_currents_cancel(self):
+        net = Circuit(VoltageSource("hi", "h", "0", 5.), VoltageSource("lo", "l", "0", 1.),
+                      Diode("D1", "0", "x"), Diode("D2", "l", "x"),
+                      Diode("D3", "x", "h", 2e-12))
+        # 2 exp((x-5)/VT) = exp(-x/VT) + exp((1-x)/VT).
+        self.assertAlmostEqual(net.dc().voltage["x"], 2.9910403796181, delta=1e-9)
+
     def test_sweep_series_diode_against_scalar_root_including_large_step(self):
         net = Circuit(VoltageSource("V", "in", "0", 0.),
                       Resistor("R", "in", "out", 1e3), Diode("D", "out", "0", 1e-12))
@@ -107,6 +132,13 @@ class DiodeTests(unittest.TestCase):
 
 
 class TransientTests(unittest.TestCase):
+    def test_small_increments_do_not_disappear_below_newton_tolerance(self):
+        net = Circuit(CurrentSource("I", "0", "a", lambda t: 5e-13 if t else 0.),
+                      Resistor("R", "a", "0", 1e9), Capacitor("C", "a", "0", 1e-10))
+        end = net.transient(np.linspace(0., 1e-6, 101))[-1]
+        expected = 5e-4 * -math.expm1(-100 * math.log1p(1e-7))
+        self.assertAlmostEqual(end.voltage["a"], expected, delta=1e-19)
+
     def test_step_charge_and_discharge_use_actual_interval_and_last_accepted_bias(self):
         net = Circuit(VoltageSource("Vs", "in", "0", lambda t: float(0 < t < .003)),
                       Resistor("R", "in", "out", 1e3), Capacitor("C", "out", "0", 1e-6))

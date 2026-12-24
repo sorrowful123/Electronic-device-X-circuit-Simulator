@@ -8,6 +8,7 @@ from types import MappingProxyType
 import warnings
 
 import numpy as np
+from scipy.cluster.hierarchy import DisjointSet
 from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
 from assembly import Assembly
@@ -47,7 +48,6 @@ class Circuit:
         names = set()
         self._branches = []
         self._sources = {}
-        connected = {}
         for e in elements:
             if not isinstance(e, (VoltageSource, CurrentSource, Resistor, Capacitor, Diode)):
                 raise TypeError("unsupported element")
@@ -59,21 +59,19 @@ class Circuit:
             self._branches.append((e, a, b))
             if isinstance(e, (VoltageSource, CurrentSource)):
                 self._sources[e.name] = e
-            if isinstance(e, (VoltageSource, Resistor, Diode)):
-                connected.setdefault(e.p, set()).add(e.n)
-                connected.setdefault(e.n, set()).add(e.p)
         if not any(e.p == "0" or e.n == "0" for e in elements):
             raise ValueError("a circuit must include ground '0'")
-        # A floating block can look nonsingular after roundoff, even at zero bias.
-        reached = {"0"}
-        queue = ["0"]
-        while queue:
-            for node in connected.get(queue.pop(), ()):
-                if node not in reached:
-                    reached.add(node)
-                    queue.append(node)
-        if len(reached) != len(nodes):
-            raise CircuitError(f"no DC path to ground from {sorted(nodes.keys() - reached)}")
+        # Check ideal constraints before finite precision can mask singularity.
+        connected = DisjointSet(nodes)
+        for e in elements:
+            if isinstance(e, VoltageSource) and not connected.merge(e.p, e.n):
+                raise CircuitError(f"loop of ideal voltage sources at {e.name}")
+        for e in elements:
+            if isinstance(e, (Resistor, Diode)):
+                connected.merge(e.p, e.n)
+        if connected.n_subsets > 1:
+            floating = nodes.keys() - connected.subset("0")
+            raise CircuitError(f"no DC path to ground from {sorted(floating)}")
         self._nodes = nodes
         self._aux = {name: len(nodes) + k for k, name in enumerate(
             name for name, e in self._sources.items() if isinstance(e, VoltageSource))}
@@ -105,34 +103,40 @@ class Circuit:
 
     def _assemble(self, x, sources, previous, dt):
         asm = Assembly(self._size)
+        kcl = [[] for _ in self._nodes]
         currents = {}
         scale = np.zeros(self._size)
         for e, a, b in self._branches:
             v = float(x[a] - x[b])
             if isinstance(e, VoltageSource):
                 k = self._aux[e.name]
-                i = float(x[k])
-                asm.add_block([a, b, k], [a, b, k], [i, -i, v - sources[e.name]],
+                terms, g = (float(x[k]),), None
+                asm.add_block([a, b, k], [a, b, k], [0., 0., v - sources[e.name]],
                               [[0, 0, 1], [0, 0, -1], [1, -1, 0]])
                 scale[k] = abs(sources[e.name])
+            elif isinstance(e, Diode):
+                terms, g = e._linearize(v)
+            elif isinstance(e, Resistor):
+                g = 1. / float(e.resistance)
+                terms = (g * v,)
+            elif isinstance(e, CurrentSource):
+                terms, g = (sources[e.name],), None
+            elif previous is None:  # DC capacitor
+                terms, g = (0.,), None
             else:
-                if isinstance(e, Resistor):
-                    g = 1. / float(e.resistance)
-                    i = g * v
-                elif isinstance(e, CurrentSource):
-                    i, g = sources[e.name], 0.
-                elif isinstance(e, Diode):
-                    i, g = e.iv(v)
-                elif previous is None:  # DC capacitor
-                    i, g = 0., 0.
-                else:
-                    g = float(e.capacitance) / dt
-                    old_v = float(previous[a] - previous[b])
-                    i = g * (v - old_v)
-                asm.add_block([a, b], [a, b], [i, -i], [[g, -g], [-g, g]])
+                g = float(e.capacitance) / dt
+                old_v = float(previous[a] - previous[b])
+                terms = (g * (v - old_v),)
+            if g is not None:
+                asm.add_block([a, b], [a, b], [0., 0.], [[g, -g], [-g, g]])
+            i = math.fsum(terms)
+            kcl[a].extend(terms)
+            kcl[b].extend(-term for term in terms)
             currents[e.name] = i
             scale[a] += abs(i)
             scale[b] += abs(i)
+        # Accumulate once per node so small reverse currents survive cancellation.
+        asm.add_block(range(len(kcl)), (), [math.fsum(row) for row in kcl], [()] * len(kcl))
         residual, jacobian = asm.finish()
         return residual, jacobian, scale, currents
 
@@ -151,6 +155,7 @@ class Circuit:
         if (isinstance(max_iterations, (bool, np.timedelta64))
                 or not isinstance(max_iterations, Integral) or max_iterations < 1):
             raise ValueError("max_iterations must be a positive integer")
+        max_iterations = int(max_iterations)
         override = override or {}
         sources = {name: override[name] if name in override else e.at(time)
                    for name, e in self._sources.items()}
@@ -177,7 +182,10 @@ class Circuit:
                     raise CircuitError(f"non-finite Newton correction at t={time:g} s")
                 kcl = float(np.max(abs(r[1:n])))
                 voltage_error = float(np.max(abs(r[n:]), initial=0.))
-                if (np.all(abs(r[1:]) <= (atol + 1e-10 * scale)[1:])
+                # A small first correction can represent real charge injected on
+                # every step. Discarding it repeatedly would freeze the voltage.
+                if ((iteration or not step.any())
+                        and np.all(abs(r[1:]) <= (atol + 1e-10 * scale)[1:])
                         and np.all(abs(step) <= step_atol + 1e-10 * abs(x))):
                     volts = {name: float(x[k]) for name, k in self._nodes.items()}
                     point = Point(time, MappingProxyType(volts), MappingProxyType(currents),

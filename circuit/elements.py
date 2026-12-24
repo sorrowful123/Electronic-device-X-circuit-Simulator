@@ -91,7 +91,16 @@ class Diode(_Branch):
 
     def iv(self, voltage: float) -> tuple[float, float]:
         """Current (A) and differential conductance (S) at junction bias (V)."""
+        terms, slope = self._linearize(voltage)
+        return math.fsum(terms), slope
+
+    def _linearize(self, voltage):
         scale = self.voltage_scale
         bias = _real(voltage, "junction voltage") / scale
         saturation = float(self.saturation_current)
-        return saturation * math.expm1(bias), saturation * math.exp(bias) / scale
+        exponential = saturation * math.exp(bias)
+        # Near zero use expm1. In reverse bias, defer cancellation of -Is
+        # until KCL includes every branch, even when exp(bias) << machine epsilon.
+        terms = ((exponential, -saturation) if bias < -1.
+                 else (saturation * math.expm1(bias),))
+        return terms, exponential / scale
