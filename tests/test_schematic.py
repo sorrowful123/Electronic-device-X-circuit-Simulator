@@ -1,0 +1,72 @@
+from copy import deepcopy
+import unittest
+
+from gui.schematic import solve_schematic
+
+
+def part(name, value=None, **kw):
+    return dict(id=name, type=name[0], value=value, **kw)
+
+
+def divider():
+    body = dict(parts=[part("P1", pin="IN"), part("P2", pin="REF"), part("P3", pin="OUT"),
+                       part("R1", 1e3), part("R2", 1e3)],
+                wires=[["P1:0", "R1:0"], ["R1:1", "R2:0"], ["P3:0", "R1:1"],
+                       ["R2:1", "P2:0"]])
+    model = dict(id="M1", label="分壓", source="sub", ref="", pins=["IN", "REF", "OUT"], body=body)
+    return dict(version=1, parts=[part("V1", 1.), part("G1"), part("X1", model="M1"),
+                                  part("X2", model="M1"), part("R1", 1e3)],
+                wires=[["V1:0", "X1:0"], ["X1:1", "G1:0"], ["V1:1", "G1:0"],
+                       ["X1:2", "X2:0"], ["X2:1", "G1:0"], ["X2:2", "R1:0"], ["R1:1", "G1:0"]],
+                models=[model], analysis=dict(mode="dc"))
+
+
+class SchematicTests(unittest.TestCase):
+    def test_reused_subcircuits_have_independent_nodes(self):
+        case = divider()
+        case["parts"][-1] = part("C1", 1e-6)
+        case["wires"][-2][1], case["wires"][-1][0] = "C1:0", "C1:1"
+        # Add a buffer so the second divider does not load the first.
+        case["parts"].append(part("A1", 1.))
+        case["wires"][3][1] = "A1:0"
+        case["wires"].extend([["A1:1", "G1:0"], ["A1:2", "X2:0"]])
+        result = solve_schematic(case)
+        self.assertAlmostEqual(result["voltage"][result["nodes"]["X1:2"]][0], .5)
+        self.assertAlmostEqual(result["voltage"][result["nodes"]["X2:2"]][0], .25)
+        self.assertAlmostEqual(result["current"]["X1/R1"][0], 5e-4)
+        self.assertAlmostEqual(result["current"]["X2/R1"][0], 2.5e-4)
+
+    def test_external_model_and_bad_connectivity_never_silently_solve(self):
+        case = divider()
+        case["models"][0].update(source="nn", ref="network/test")
+        with self.assertRaisesRegex(ValueError, "X1"):
+            solve_schematic(case)
+        for bad in ("missing:0", "R1:2", None):
+            case = divider()
+            case["wires"][0][0] = bad
+            with self.assertRaises(ValueError):
+                solve_schematic(case)
+        case = divider()
+        case["wires"].pop()
+        with self.assertRaises(ValueError):
+            solve_schematic(case)
+        case = divider()
+        case["models"][0]["body"]["parts"].append(part("X3", model="M1"))
+        with self.assertRaises(ValueError):
+            solve_schematic(case)
+
+    def test_waveform_and_timing_limits(self):
+        case = divider()
+        case["analysis"] = dict(mode="tran", stop=.01, step=.001)
+        case["parts"][0].update(wave="sin", frequency=50, offset=.2)
+        result = solve_schematic(case)
+        self.assertEqual(len(result["time"]), 11)
+        self.assertAlmostEqual(result["voltage"][result["nodes"]["V1:0"]][5], 1.2)
+        for invalid in [0., True, float("nan"), 1e-12]:
+            bad = deepcopy(case)
+            bad["analysis"]["step"] = invalid
+            with self.assertRaises(ValueError):
+                solve_schematic(bad)
+        for invalid in (None, 4, {"version":1}, {"parts":[None]}):
+            with self.assertRaises(ValueError):
+                solve_schematic(invalid)

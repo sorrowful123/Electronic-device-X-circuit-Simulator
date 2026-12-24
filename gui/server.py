@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Lock
 
 from .poisson import InputError, solve_case
+from .schematic import solve_schematic
 
 
 ASSETS = {
@@ -47,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, content, mime)
 
     def do_POST(self):
-        if self.path not in ("/api/poisson", "/api/mesh"):
+        if self.path not in ("/api/poisson", "/api/mesh", "/api/circuit"):
             return self._json(404, error="找不到這項模擬。")
         if self.headers.get_content_type() != "application/json":
             return self._json(415, error="請使用 JSON 格式。")
@@ -61,11 +62,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # Serialize solves so simultaneous tabs cannot overlap warning contexts.
             with self.server.solve_lock:
-                result = solve_case(data, preview=self.path == "/api/mesh")
+                if self.path == "/api/circuit":
+                    result = solve_schematic(data)
+                else:
+                    result = solve_case(data, preview=self.path == "/api/mesh")
             self._json(200, **result)
         except InputError as exc:
             self._json(422, error=str(exc), field=exc.field)
         except (ValueError, ArithmeticError, RuntimeError) as exc:
+            if self.path == "/api/circuit":
+                return self._json(422, error=f"無法求解。{exc}")
             self._json(422, error=f"求解失敗，請檢查網格與數值尺度。{exc}")
 
 
