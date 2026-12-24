@@ -1,9 +1,9 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> 從 `a13c4ae` 接續。四種積分法 `2567640`、GUI `f714ddc`、[比較算例](../examples/transient_methods.py) `5815e42`、獨立審查後修正梯形法起步與 BDF2 權重 `fa9cc88`。以 `python3 -B -m gui` 啟動，在 [電路圖](../README.md#選擇暫態積分法)選 SDIRK2，預設整流漣波應為 0.865803 V。舊圖 BE 仍為 0.862975 V。[163 項單元測試及瀏覽器驗收](DEVELOPMENT_STATUS.md#四種暫態積分法)通過。收尾只更新文件。
+> 從 `6db17d4` 接續。[控制器](../circuit/adaptive.py) `ae5b8a0`、[比較算例](../examples/vsvo.py) `345a2be`、電路圖 `9d2a33e`，審查修正與同步探針 `e9a225b`。以 `python3 -B -m gui` 啟動，在[電路圖](../README.md#試用-vsvo)選 VSVO，預設整流電路 200 ms、100 µs 輸出、容差 10⁻⁵。末週期漣波 0.865284 V，完整時間接受 975 步、拒步 106 次。舊圖仍預設 BE。見[180 項單元測試、瀏覽器與數值驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)。無已知阻塞或待合併的程式變更，收尾為文件。
 >
-> **下一步**　負責人選擇先驗證四法，再做 VSVO。後續可先設計 BDF1／2 的局部誤差估計與拒步回復，分開內部步長與使用者要求的輸出時間點。起步與突變後的重啟、誤差權重、步長比限制待確認。當前時間格由使用者指定，沒有自動切階。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，外部模型尚未參與求解。M3 目標不變。
+> **限制與下一步**　VSVO 只支援 BDF1／2。局部誤差估值未涵蓋所有電源或代數量，已知突變請提供轉折點。額外取樣會解短步 MNA。若繼續研究成本，建議固定整流電路和容差，只改輸出間隔，分列內部與取樣的線性求解次數和耗時。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，外部模型尚未參與求解。元件模擬下個目標仍為 M3 一維 PN 接面。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 
