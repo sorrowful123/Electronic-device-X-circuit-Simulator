@@ -1,11 +1,15 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> 從 `60fcfc8` 接續。M3 一維矽 PN 接面完成。[熱平衡](../device/pn.py) `f588ab4`、[正逆偏掃描](../device/pn_solver.py)與匯出 `6dc329b`、[工作台](../README.md#一維矽-pn-接面) `15d8046`、審查修正及加密驗收 `e148c80`。執行 `python3 -B -m gui`，開啟 `/pn`，點 −0.2 V，比較 SRH 開關對逆偏電流和淨產生的影響。既有電路的 [VSVO 驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)仍適用。
+> **本輪從 `2f6b2d6` 接續**　[順序已確認](decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)，先做 M4 固定網格二維靜電與 CAD，M5 先回一維驗證 GPU 加速。只更新文件，無程式殘留變更。下一步審閱 [M4 設計](superpowers/specs/2026-12-24-m4-geometry-design.md)，確認後以雙層平板縮短上電極為第一例。局部電極的幾何約束、初版範圍與新驗收門檻仍屬提案。
+>
+> **驗證與未決**　[20 項既有測試及接縫核對](DEVELOPMENT_STATUS.md#m4-設計階段的基準核對)。格心差分反例與頂點三角形模板有不同假設。保留中點的模板可避開該差分，尚未選定通用接縫算法。M5 尚未跑實體 GPU。一維速度不能判定二維三角化。端點草案仍待另一分支審閱，不影響 M4。
+>
+> **M3 基準**　從 `60fcfc8` 接續。M3 一維矽 PN 接面完成。[熱平衡](../device/pn.py) `f588ab4`、[正逆偏掃描](../device/pn_solver.py)與匯出 `6dc329b`、[工作台](../README.md#一維矽-pn-接面) `15d8046`、審查修正及加密驗收 `e148c80`。執行 `python3 -B -m gui`，開啟 `/pn`，點 −0.2 V，比較 SRH 開關對逆偏電流和淨產生的影響。既有電路的 [VSVO 驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)仍適用。
 >
 > **驗證與交付**　[195 項測試、網格驗收、11 項瀏覽器測試和 Poisson 腳本](DEVELOPMENT_STATUS.md#m3-一維矽-pn-接面)均通過。兩種復合設定各用 200、400、800 段，78 個目標點均收斂，總電流密度沿線最大差 ≤ 1.41×10⁻¹¹ A/m²。[少數載子與捨入誤差](decisions/scientific/SDR-0002-pn.md#逆偏下的捨入誤差)已留回歸測試。無已知阻塞或待併入程式變更，收尾為文件。十組預先計算資料的離線 HTML 與 Python 下載包放在工作區，未納入版本庫。重現基準用 `python3 -B -W error -m tests.pn_convergence`。
 >
-> **限制與下一步**　目前為一維固定幾何、理想接觸和常數遷移率的穩態案例，未校準，不含崩潰或穿隧。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，尚未把 PN 接入電路。建議下一步從[二維 Poisson](decisions/scientific/SDR-0005-rectangular-poisson.md)開始，沿用雙層平板與鏡像法的已知解，先核對共用矩形網格在介面和曲邊的通量、電荷守恆與加密誤差，之後再評估動態細分。尚未排定。
+> **M3 限制**　目前為一維固定幾何、理想接觸和常數遷移率的穩態案例，未校準，不含崩潰或穿隧。跨分支[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)仍待 `compact-ml` 審閱，尚未把 PN 接入電路。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 
