@@ -55,22 +55,29 @@ def _newton(initial, residual, jacobian, limit):
         with warnings.catch_warnings():
             warnings.simplefilter("error", MatrixRankWarning)
             try:
-                step = spsolve(jacobian(state), -r)
+                matrix = jacobian(state)
+                step = spsolve(matrix, -r)
             except MatrixRankWarning as exc:
                 raise ConvergenceError("singular Jacobian") from exc
         if not np.isfinite(step).all():
             raise ConvergenceError("non-finite Newton step")
-        if err <= 1e-10 and _norm(step) <= 1e-8:
-            return state, k, err, _norm(step)
+        # Once all equations meet tolerance, the maximum can be pinned by
+        # Poisson roundoff while a minority-carrier row still improves.
+        # Compare both residuals on the SAME local Jacobian scale.
+        if err <= 1e-10:
+            scale = np.asarray(abs(matrix).sum(axis=1)).ravel()
         for backtrack in range(25):
             delta = step * (0.5**backtrack)
             try:
                 with np.errstate(over="raise", invalid="raise", divide="raise"):
                     trial = state + delta
-                    error = _norm(residual(trial))
+                    candidate = residual(trial)
+                    error = _norm(candidate)
             except (OverflowError, FloatingPointError):
                 continue
-            if error < err:
+            within = err <= 1e-10 and error <= 1e-10
+            if error < err or (within and (not backtrack and _norm(step) <= 1e-8
+                                           or _norm(candidate/scale) < _norm(r/scale))):
                 state, update = trial, _norm(delta)
                 break
         else:
@@ -113,3 +120,69 @@ def equilibrium(junction, *, max_iterations=50):
     if error > 1e-10:
         raise ConvergenceError(f"equilibrium residual {error:g}")
     return _point(j, 0., state, count, error, change)
+
+
+@dataclass(frozen=True)
+class ScanStep:
+    bias: float
+    point: OperatingPoint | None
+    auxiliary: bool = False
+    message: str = ""
+    retries: tuple[str, ...] = ()
+
+
+def solve_bias(junction, previous, bias, *, max_iterations=50):
+    """Predict the applied voltage drop without changing carrier densities."""
+    j = junction
+    initial = previous.state.copy()
+    u, a, b = initial.reshape(3, -1)
+    delta = (bias - previous.bias) / VT
+    # Approximate where the potential changes from the last converged profile.
+    fraction = (u[-1]-u)/(u[-1]-u[0]) if u[-1] != u[0] else np.linspace(1., 0., len(u))
+    fraction = np.clip(fraction, 0., 1.)
+    u += fraction*delta
+    a -= fraction*delta
+    b += (fraction - 1.)*delta
+    initial.reshape(3, -1)[:, [0, -1]] = j.contacts(bias)
+    result = _newton(initial, lambda x: j.residual(x, bias),
+                     lambda x: j.assemble(x, bias)[1], max_iterations)
+    return _point(j, bias, *result)
+
+
+def sweep(junction, *, max_iterations=50):
+    """Follow two arms from equilibrium. Only accepted states seed new solves."""
+    if type(max_iterations) is not int or max_iterations < 0:
+        raise ValueError("max_iterations must be a non-negative integer")
+    failures = (ConvergenceError, FloatingPointError, OverflowError)
+    try:
+        zero = equilibrium(junction, max_iterations=max_iterations)
+        rows = [ScanStep(0., zero)]
+    except failures as exc:
+        zero = None
+        rows = [ScanStep(0., None, message=str(exc))]
+    for direction, count in ((-1, 4), (1, 8)):
+        last = zero
+        for k in range(1, count+1):
+            target = direction*k/20
+            if last is None:
+                rows.append(ScanStep(target, None, message="skipped after failed bias"))
+                continue
+            candidate = target
+            retries = []
+            while last.bias != target:
+                try:
+                    point = solve_bias(junction, last, candidate, max_iterations=max_iterations)
+                except failures as exc:
+                    retries.append(f"{candidate:g} V: {exc}")
+                    candidate = (candidate + last.bias)*.5
+                    if abs(candidate - last.bias) < .0001:
+                        rows.append(ScanStep(target, None, message="minimum bias step reached",
+                                             retries=tuple(retries)))
+                        last = None
+                        break
+                    continue
+                rows.append(ScanStep(candidate, point, candidate != target, retries=tuple(retries)))
+                retries = []
+                last = point
+                candidate = target
+    return tuple(rows)
