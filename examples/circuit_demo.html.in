@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電路實驗室 · DC 與暫態</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f8;color:#192f46;margin:0;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1132px;padding:30px 24px;margin:auto}header,nav,.row,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row{justify-content:space-between}small{font-weight:700;color:#146a72;letter-spacing:.1em}h1{font-size:30px;margin:4px 0 12px}
+button,select{background:white;border:1px solid #cad5de;color:inherit;border-radius:8px;padding:9px 15px;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:#24637e}button[aria-pressed=true]{background:#193a55;color:white;border-color:#193a55}
+nav{gap:6px;margin:7px 0}label[hidden],.hide{display:none}label{font-size:14px}select{margin-left:8px}
+section{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:16px;margin:16px 0}
+article,aside{background:white;border:1px solid #dce4eb;border-radius:14px;padding:20px;min-width:0}
+h2{margin:0 0 8px;font-size:19px}p{margin:6px 0 15px;color:#50657a}
+.legend{font-size:13px}.legend span:before{content:"";display:inline-block;width:19px;border-top:3px solid var(--c);margin:0 6px 3px 0}
+#chart{display:block;width:100%;height:310px;touch-action:pan-y;cursor:crosshair}
+#probe{accent-color:#00776d;display:block;width:100%;margin:12px 0}
+#at,#out,dd,.numbers{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#out{font-weight:bold;font-size:26px;color:#00776d}
+#schema{display:block;width:100%;max-height:160px;margin:6px 0 12px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 2px;margin:12px 0 0;border-top:1px solid #e0e6eb;padding-top:14px;font-size:14px}
+dd{margin:0;text-align:right;font-weight:600}dt,footer{color:#50657a}
+.tip{background:#ecf6f5;color:#175f60;border-radius:8px;padding:12px 14px;margin-top:16px;font-size:14px}
+footer{font-size:13px}#at{font-weight:600}#probeLabel{cursor:pointer}
+@media(max-width:840px){section{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:14px}aside dl{border:0;padding:0}}
+@media(max-width:570px){main{padding:15px 12px}button,select{padding:7px 9px;font-size:14px}h1{font-size:23px}article,aside{padding:14px}aside{display:block}#chart{height:255px}nav{margin:0}#out{font-size:20px}aside dl{border-top:1px solid #e0e6eb;padding-top:12px}}
+</style>
+<main>
+<header><div><small>CIRCUIT LAB　/　01</small><h1>DC 與暫態實驗</h1></div><button id="save">匯出 CSV</button></header>
+<div class="row">
+<nav aria-label="選擇算例"><button data-mode="dc">DC 掃描</button><button data-mode="rc">RC 充放電</button><button data-mode="clamp">二極體限幅</button></nav>
+<label id="dtLabel" hidden>時間步長<select id="dt"><option value="200">200 µs</option><option value="50" selected>50 µs</option><option value="10">10 µs</option></select></label>
+</div>
+<section>
+<article>
+<h2 id="title"></h2><p id="description"></p>
+<div class="legend"><span style="--c:#00776d">輸出電壓</span><span style="--c:#8297b3">輸入電壓</span><span style="--c:#d2782b" id="ref">RC 解析解</span></div>
+<svg id="chart" role="img" aria-label="輸入和輸出電壓曲線"></svg>
+<div class="row"><label for="probe" id="probeLabel">探針　<b id="at"></b></label><output id="out"></output></div>
+<input id="probe" type="range" min="0" step="1" aria-label="選擇工作點">
+<div class="tip" id="tip"></div>
+</article>
+<aside>
+<div><h2>電路與量測</h2>
+<svg id="schema" viewBox="0 0 260 145" role="img" aria-label="電壓源串聯一千歐電阻，輸出節點連接負載至地">
+<g stroke="#26465f" fill="none" stroke-width="2" stroke-linejoin="round">
+<path d="M25 54V28H65l5-7 10 14 10-14 10 14 10-14 5 7H221M25 90V119H221M125 119v9m-12 0h24m-20 5h16m-12 5h8"/>
+<circle cx="25" cy="72" r="18"/><path d="M20 65h10m-5-5v10m-5 9h10"/>
+<g id="diode"><path d="M221 28V60M221 80V119M207 80H235"/><path d="M207 60H235L221 80Z" fill="#26465f"/></g>
+<g id="cap"><path d="M155 28V65M141 65H169M141 75H169M155 75V119"/></g>
+</g>
+<g fill="#00776d"><circle cx="221" cy="28" r="4"/></g>
+<g fill="#274460" font-size="13"><text x="13" y="14">Vin</text><text x="76" y="14">1 kΩ</text><text x="203" y="14" fill="#00776d">Vout</text><text x="240" y="75" id="dLabel">D</text><text x="102" y="74" id="cLabel">1 µF</text></g>
+</svg></div>
+<dl id="readings"></dl>
+</aside>
+</section>
+<footer>離線報告 · Python 稀疏 MNA 求解結果。拖曳探針檢查已計算的工作點，或匯出目前整組資料。<br>
+電阻電流由輸入流向輸出，負載電流由輸出流向地。二極體採 Shockley 模型，Iₛ = 1 pA、n = 1、T = 300 K，忽略接面儲電與崩潰。</footer>
+</main>
+<script>
+"use strict";
+const data=__SAMPLES__;
+const $=id=>document.getElementById(id);
+const chart=$("chart"), probe=$("probe"), dt=$("dt");
+const descriptions={
+ dc:["串聯電阻如何限制二極體電流？","電源從 −0.25 V 掃到 1.25 V，每步 10 mV。觀察導通後有多少電壓落在電阻上。"],
+ rc:["一個時間常數能充到幾伏？","1 V 脈衝持續 4 ms，再放電 4 ms。RC = 1 ms，調小步長可比較後向歐拉法與解析解。"],
+ clamp:["並聯二極體後，電容還能充到 1 V 嗎？","沿用 1 V、4 ms 脈衝。當二極體導通，部分電阻電流轉向二極體，電容充電減慢。"]
+};
+let mode="dc",rows;
+function selectMode(next){
+ const keepTime=mode!=="dc" && next!=="dc";
+ const fraction=Number(probe.value)/Number(probe.max);
+ mode=next;
+ document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));
+ $("dtLabel").hidden=mode==="dc";
+ for (const id of ["cap","cLabel"]) $(id).classList.toggle("hide",mode==="dc");
+ for (const id of ["diode","dLabel"]) $(id).classList.toggle("hide",mode==="rc");
+ $("ref").classList.toggle("hide",mode!=="rc");
+ [$("title").textContent,$("description").textContent]=descriptions[mode];
+ rows=mode==="dc"?data.dc:data[mode][dt.value];
+ probe.max=rows.length-1;
+ probe.value=keepTime?Math.round(fraction*Number(probe.max)):(mode==="dc"?125:1000/Number(dt.value));
+ draw();
+}
+function draw(){
+ const i=Number(probe.value),p=rows[i],dc=mode==="dc",rc=mode==="rc";
+ const w=chart.clientWidth,h=chart.clientHeight,l=46,r=w-18,b=h-31,t=27;
+ const x=k=>l+(r-l)*k/(rows.length-1);
+ const y=v=>b-(b-t)*(dc?(v+.25)/1.5:v);
+ const line=(x1,y1,x2,y2,color)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'"/>';
+ const text=(x,y,s,anchor="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="12" fill="#50657a">'+s+'</text>';
+ let svg=text(4,14,"V","start");
+ const ticks=dc?[-.25,0,.25,.5,.75,1,1.25]:[0,.2,.4,.6,.8,1];
+ for(const v of ticks) svg+=line(l,y(v),r,y(v),v===0?"#acc0d0":"#e2e9ee")+text(l-6,y(v)+4,v,"end");
+ for(let k=0;k<=(dc?6:8);k++){
+   if(w<440 && k%2)continue;
+   const px=l+(r-l)*k/(dc?6:8);
+   svg+=line(px,t,px,b,"#e2e9ee")+text(px,b+19,dc?k*.25-.25:k);
+ }
+ const curve=(key,color,dashed=false)=>{
+   const points=rows.map((row,k)=>x(k)+","+y(row[key])).join(" ");
+   return '<polyline points="'+points+'" stroke="'+color+'" fill="none" stroke-width="2.4" stroke-linejoin="round" '+(dashed?'stroke-dasharray="6 4"':'')+'/>';
+ };
+ svg+=dc?curve("vin","#8297b3"):'<path fill="none" stroke="#8297b3" stroke-width="2.2" d="M'+l+' '+b+'V'+t+'H'+x((rows.length-1)/2)+'V'+b+'H'+r+'"/>';
+ svg+=curve("out","#00776d");
+ if(rc)svg+=curve("exact","#d2782b",true);
+ svg+=line(x(i),t,x(i),b,"#224866")+'<circle cx="'+x(i)+'" cy="'+y(p.out)+'" r="5" fill="#00776d" stroke="white" stroke-width="2"/>';
+ chart.innerHTML=svg;
+ $("at").textContent=dc?"Vin "+p.vin.toFixed(2)+" V":"t "+(p.time*1e3).toFixed(2)+" ms";
+ $("out").textContent=p.out.toFixed(5)+" V";
+ const current=a=>Math.abs(a)>0&&Math.abs(a)<1e-7?(a*1e12).toPrecision(4)+" pA":(a*1e3).toFixed(5)+" mA";
+ const values=[["輸入電壓",p.vin.toFixed(3)+" V"],["電阻電流",current(p.ir)]];
+ if(!rc)values.push(["二極體電流",current(p.id)]);
+ if(!dc)values.push(["電容電流",current(p.ic)]);
+ if(rc)values.push(["解析解",p.exact.toFixed(5)+" V"]);
+ values.push(["Newton 更新",p.iterations+" 次"],["最大 KCL 殘差",p.kcl.toExponential(2)+" A"]);
+ $("readings").innerHTML=values.map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("");
+ $("tip").textContent=dc?"橫軸為輸入電壓 (V)。此時電阻分擔 "+(p.vin-p.out).toFixed(5)+" V，與二極體壓降相加即為電源電壓。":
+ rc?"橫軸為時間 (ms)。此處電壓誤差為 "+((p.out-p.exact)*1e3).toFixed(3)+" mV，整條曲線最大絕對誤差為 "+(Math.max(...rows.map(q=>Math.abs(q.out-q.exact)))*1e3).toFixed(3)+" mV。":
+ "橫軸為時間 (ms)。切到相同步長的 RC 充放電，對照此刻未加入二極體的輸出 "+data.rc[dt.value][i].out.toFixed(5)+" V。";
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>selectMode(b.dataset.mode));
+dt.onchange=()=>selectMode(mode);
+function moveProbe(event){
+ const rect=chart.getBoundingClientRect();
+ probe.value=Math.round((event.clientX-rect.left-46)/(rect.width-64)*(rows.length-1));draw();
+}
+chart.onpointerdown=event=>{chart.setPointerCapture(event.pointerId);moveProbe(event)};
+chart.onpointermove=event=>{if(chart.hasPointerCapture(event.pointerId))moveProbe(event)};
+probe.oninput=draw;
+window.addEventListener("resize",draw);
+$("save").onclick=()=>{
+ const fields={vin:"Vin_V",out:"Vout_V",ir:"IR_A"};
+ if(mode!=="dc"){fields.time="time_s";fields.ic="IC_A"}
+ if(mode==="rc")fields.exact="exact_V";else fields.id="ID_A";
+ fields.kcl="KCL_A";fields.iterations="iterations";
+ const lines=[Object.values(fields).join(","),...rows.map(p=>Object.keys(fields).map(key=>p[key]).join(","))];
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv"}));
+ a.download=mode+(mode==="dc"?"":"-"+dt.value+"us")+".csv";a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+selectMode("dc");
+</script>
+</html>
