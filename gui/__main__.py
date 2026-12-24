@@ -6,13 +6,13 @@ from .server import create_server
 
 
 def main():
-    parser = argparse.ArgumentParser(description="一維 Poisson 模擬器")
+    parser = argparse.ArgumentParser(description="Device Lab 與 Circuit Lab")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=3000, type=int)
     args = parser.parse_args()
     with create_server(args.host, args.port) as server:
         host, port = server.server_address
-        print(f"一維 Poisson 模擬器  http://{host}:{port}/  (Ctrl+C 結束)", flush=True)
+        print(f"Device Lab  http://{host}:{port}/  PN 接面 /pn  電路圖 /circuit  (Ctrl+C 結束)", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

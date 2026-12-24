@@ -7,9 +7,13 @@ from threading import Lock
 
 from .poisson import InputError, solve_case
 from .schematic import solve_schematic
+from .pn import solve_pn
 
 
 ASSETS = {
+    "/pn": ("pn.html", "text/html"),
+    "/pn.css": ("pn.css", "text/css"),
+    "/pn.js": ("pn.js", "text/javascript"),
     "/circuit": ("schematic.html", "text/html"),
     "/schematic.css": ("schematic.css", "text/css"),
     "/schematic.js": ("schematic.js", "text/javascript"),
@@ -54,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, content, mime)
 
     def do_POST(self):
-        if self.path not in ("/api/poisson", "/api/mesh", "/api/circuit"):
+        if self.path not in ("/api/poisson", "/api/mesh", "/api/circuit", "/api/pn"):
             return self._json(404, error="找不到這項模擬。")
         if self.headers.get_content_type() != "application/json":
             return self._json(415, error="請使用 JSON 格式。")
@@ -70,6 +74,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.solve_lock:
                 if self.path == "/api/circuit":
                     result = solve_schematic(data)
+                elif self.path == "/api/pn":
+                    result = solve_pn(data)
                 else:
                     result = solve_case(data, preview=self.path == "/api/mesh")
             self._json(200, **result)

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>矽 PN 接面 · Device Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/pn.css">
+<script type="module" src="/pn.js"></script>
+</head>
+<body>
+<header><div class="wrap flex">
+  <svg viewBox="0 0 38 38" width="34" height="34" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#53e1c7"/>
+    <path d="M5 21h5c5 0 3-13 8-13s2 22 7 22 3-13 8-13" stroke="#102836" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+  <strong>Device Lab</strong>
+  <nav><a href="/">Poisson</a><span>PN 接面</span><a href="/circuit">電路圖</a></nav>
+  <span id="mode">穩態分析　/　Si 300 K</span>
+</div></header>
+<main class="wrap">
+  <div class="heading flex">
+    <div><h1>一維矽 PN 接面</h1><p>漂移擴散模擬　·　理想歐姆接觸　·　左端掃描 −0.2 至 +0.4 V</p></div>
+    <div class="flex exports"><button id="csv" disabled>匯出掃描 CSV</button><button id="json" disabled>完整資料 JSON</button></div>
+  </div>
+  <div class="workspace">
+    <aside class="card">
+      <h2>接面設定</h2>
+      <svg class="device" viewBox="0 0 256 116" role="img" aria-label="長四微米，左側為 P 型陽極，右側為 N 型陰極接地">
+        <rect x="12" y="31" width="116" height="51" fill="#ffede5"/><rect x="128" y="31" width="116" height="51" fill="#e1eeff"/>
+        <path d="M13 31V82 M243 31V82" stroke="#54677c" stroke-width="7"/>
+        <path d="M128 26V87" stroke="#667c91" stroke-dasharray="3 3"/>
+        <g fill="#456078" font-size="12"><text x="8" y="17">陽極 · V</text><text x="248" y="17" text-anchor="end">陰極 · 0 V</text>
+          <text x="126" y="106" text-anchor="middle">4 µm</text>
+          <path d="M13 96v10m0-5h88m49 0h93m0-5v10" stroke="#8da3b5" fill="none"/></g>
+        <g font-size="20" font-weight="700" text-anchor="middle">
+          <text x="70" y="64" fill="#ae4a22">P</text><text x="186" y="64" fill="#1f61bd">N</text></g>
+      </svg>
+      <form id="settings">
+        <fieldset id="inputs">
+          <label for="na"><i class="p"></i>受體濃度 N<sub>A</sub><small>m⁻³</small></label>
+          <input type="number" id="na" required min="1e20" max="1e22" step="any" value="1e21">
+          <label for="nd"><i class="n"></i>施體濃度 N<sub>D</sub><small>m⁻³</small></label>
+          <input type="number" id="nd" required min="1e20" max="1e22" step="any" value="1e21">
+          <p id="limits">可調範圍 10²⁰ – 10²² m⁻³</p>
+          <label for="segments">均勻網格</label>
+          <select id="segments">
+            <option value="50">50 段</option><option value="100">100 段</option>
+            <option value="200" selected>200 段</option><option value="400">400 段</option><option value="800">800 段</option>
+          </select>
+          <label class="switch">SRH 復合<input type="checkbox" id="srh" role="switch"></label>
+          <p>中能隙陷阱，電子與電洞壽命皆為 1 µs。</p>
+          <button id="run" type="submit">執行偏壓掃描</button>
+        </fieldset>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </aside>
+    <div id="output">
+      <div id="empty" class="card"><span id="loader"></span><h2 id="notice">準備求解</h2><p>從熱平衡分別掃向逆偏和順偏。</p></div>
+      <section id="results" hidden>
+        <div class="card metrics">
+          <div><span>陽極偏壓 · V</span><strong id="volts"></strong></div>
+          <div><span>兩端電位差 · V</span><strong id="potential"></strong></div>
+          <div><span>電流密度 · A/m²</span><strong id="density"></strong></div>
+          <div><span>總電流密度最大差 · A/m²</span><strong id="spread"></strong></div>
+        </div>
+        <div class="plots">
+          <article class="card">
+            <div class="flex bar"><h2>I–V 特性</h2><select id="bias" aria-label="選擇陽極偏壓"></select></div>
+            <div class="key"><span><i class="j"></i>總電流密度</span><label><input type="checkbox" id="log" checked>對稱對數</label></div>
+            <svg id="iv" class="plot" role="img" aria-label="電流密度對陽極偏壓曲線"></svg>
+            <p id="ivNote"></p>
+          </article>
+          <article class="card">
+            <div class="flex bar"><h2>接面剖面</h2>
+              <select id="profile" aria-label="剖面物理量">
+                <option value="carriers">載子濃度</option><option value="potential">電位</option>
+                <option value="field">電場</option><option value="current">電流密度</option>
+                <option value="doping">淨摻雜</option><option value="rate">淨復合率</option>
+              </select>
+            </div>
+            <div id="legend" class="key"></div>
+            <svg id="fieldPlot" class="plot" role="img" aria-label="元件內部物理量與位置"></svg>
+            <input id="probe" type="range" min="0" aria-label="剖面探針">
+            <div class="readout"><b id="position"></b><span id="reading"></span></div>
+          </article>
+        </div>
+        <div id="info" class="card flex"><strong id="regime"></strong><p id="explain"></p></div>
+      </section>
+      <details class="card" id="diagnostics" hidden>
+        <summary>掃描與收斂紀錄 <span id="count"></span></summary>
+        <p>總電流密度最大差取沿線最大值減最小值。補點用於縮小偏壓步距，失敗點不列入有效曲線。</p>
+        <div class="scroll"><table>
+          <thead><tr><th>偏壓 (V)</th><th>狀態</th><th>J (A/m²)</th><th>最大差 (A/m²)</th><th>迭代</th><th>殘差</th><th>更新量</th></tr></thead>
+          <tbody id="rows"></tbody></table></div>
+      </details>
+    </div>
+  </div>
+  <footer>合成矽接面基準　·　未經製程校準　·　不含雪崩與穿隧　·　電流正方向由 P 至 N</footer>
+</main>
+</body>
+</html>
