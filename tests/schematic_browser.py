@@ -98,6 +98,25 @@ class EditorTests(unittest.TestCase):
         expect(p.locator("#status")).to_contain_text("無法")
         self.assertEqual(self.save(), changed)
 
+    def test_pending_values_hide_results_and_block_invalid_run(self):
+        p = self.p
+        p.fill("#step","50000")
+        p.click("#run")
+        expect(p.locator("#results")).to_be_visible()
+        self.assertEqual(p.locator("#span").input_value(),"0")
+        p.locator('[data-part="R2"]').click()
+        p.fill("#value","4567")
+        self.assertTrue(p.locator("#results").is_hidden())
+        for field in ("#value","#step","#stop"):
+            p.fill(field,"-7")
+            p.locator(field).blur()
+            self.assertEqual(p.locator(field).input_value(),"-7")
+            self.assertTrue(p.locator("#run").is_disabled())
+            self.assertTrue(p.locator("#save").is_disabled())
+            p.fill(field,"1")
+            p.locator(field).blur()
+            self.assertFalse(p.locator("#run").is_disabled())
+
     def test_branch_on_wire_is_explicit_and_junction_can_move(self):
         p = self.p
         self.place("R", 300,240)
@@ -151,6 +170,12 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(saved["models"][0]["pins"], ["IN","OUT"])
         p.click("#clear")
         self.load(saved)
+        self.assertEqual(self.save(), saved)
+        collision = json.loads(json.dumps(saved))
+        collision["models"][0]["id"] = "R"
+        collision["parts"][0]["model"] = "R"
+        self.load(collision)
+        expect(p.locator("#status")).to_contain_text("無法", timeout=1200)
         self.assertEqual(self.save(), saved)
 
     def test_external_model_is_editable_but_never_silently_solved(self):

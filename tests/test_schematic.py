@@ -22,6 +22,29 @@ def divider():
 
 
 class SchematicTests(unittest.TestCase):
+    def test_hidden_nodes_and_shared_ground_do_not_mix_instances(self):
+        case = divider()
+        body = case["models"][0]["body"]
+        body["parts"] = [part("P1", pin="IN"), part("G1"), part("R1",1000.), part("R2",1000.)]
+        body["wires"] = [["P1:0","R1:0"],["R1:1","R2:0"],["R2:1","G1:0"]]
+        case["models"][0]["pins"] = ["IN"]
+        case["parts"][-1] = part("V2",2.)
+        case["wires"] = [["V1:0","X1:0"],["V2:0","X2:0"],["V1:1","G1:0"],["V2:1","G1:0"]]
+        result = solve_schematic(case)
+        self.assertAlmostEqual(result["current"]["X1/R2"][0], .0005)
+        self.assertAlmostEqual(result["current"]["X2/R2"][0], .001)
+
+    def test_isolated_wiring_has_no_computable_voltage(self):
+        for nested in (False, True):
+            case = divider()
+            g = case["models"][0]["body"] if nested else case
+            g["parts"].extend([part("J1"), part("J2")])
+            g["wires"].append(["J1:0", "J2:0"])
+            with self.subTest(nested=nested), self.assertRaises(ValueError):
+                solve_schematic(case)
+        with self.assertRaises(ValueError):
+            solve_schematic(dict(divider(), version=True))
+
     def test_reused_subcircuits_have_independent_nodes(self):
         case = divider()
         case["parts"][-1] = part("C1", 1e-6)

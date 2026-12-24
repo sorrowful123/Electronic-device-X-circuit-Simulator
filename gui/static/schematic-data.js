@@ -72,6 +72,7 @@ export function checkDocument(data){
   check(data?.version===1&&typeof data.name==="string"&&data.name.length<=80);
   ids(data.models,48);
   for(const m of data.models){
+    check(!Object.hasOwn(parts,m.id)&&!["wire","select"].includes(m.id));
     check(typeof m.label==="string"&&m.label.trim()&&m.label.length<=32&&typeof m.ref==="string"
       &&m.ref.length<=100&&typeof m.source==="string"&&Object.hasOwn(sources,m.source)&&validPins(m.pins));
     if(m.source==="sub") graph(m.body,m);

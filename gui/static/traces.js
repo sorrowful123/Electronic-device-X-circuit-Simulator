@@ -52,7 +52,9 @@ export function display(response){
   $("trace").innerHTML=signals.map(s=>'<option>'+esc(s.name)+'</option>').join("");
   $("trace").selectedIndex=Math.max(0,signals.findIndex(s=>s.node&&s.node===result.nodes["D1:1"]));
   for(const id of ["span","cursor","plot"]) $(id).hidden=result.time.length===1;
-  $("span").value=result.time.at(-1)>.02?"20":"0";
+  const canZoom=result.time.at(-1)>.02 && result.time[1]<=.020+1e-12;
+  $("span").options[0].disabled=!canZoom;
+  $("span").value=canZoom?"20":"0";
   $("results").hidden=false;
   range();
   $("results").scrollIntoView({block:"nearest",behavior:"smooth"});

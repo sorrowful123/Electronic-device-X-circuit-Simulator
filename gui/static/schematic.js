@@ -18,6 +18,23 @@ function stale(){
   revision++;invalidate();
   status(scope?"編輯完成後回主電路放置實例。":"圖面已變更，請重新執行。");
 }
+function actions(){
+  const invalid=!!document.querySelector(".panel input:invalid");
+  $("run").disabled=invalid||!!scope||busy||location.protocol==="file:";
+  $("save").disabled=invalid;
+}
+function monitor(input,label,positive){
+  input.required=true;
+  input.oninput=()=>{
+    stale();
+    const v=input.valueAsNumber;
+    const message=label+" 需要"+(positive?"正值":"有效數值")+"。";
+    const ok=Number.isFinite(v)&&(!positive||v>0);
+    input.setCustomValidity(ok?"":message);
+    if(!ok)status(message,true);
+    actions();
+  };
+}
 function remember(before){
   if(before===snapshot())return;
   past.push(before);if(past.length>80)past.shift();
@@ -72,11 +89,11 @@ function refresh(){
   $("back").hidden=!scope;
   $("preset").hidden=!!scope;
   $("custom").hidden=!!scope;
-  $("run").disabled=!!scope||busy||location.protocol==="file:";
   $("mode").value=doc.analysis.mode;
   $("timing").hidden=doc.analysis.mode==="dc";
   $("stop").value=Number((doc.analysis.stop*1e3).toPrecision(12));
   $("step").value=Number((doc.analysis.step*1e6).toPrecision(12));
+  for(const key of ["stop","step"]) $(key).setCustomValidity("");
   for(const id of ["step","stop","mode"]) $(id).disabled=!!scope;
   $("models").innerHTML=doc.models.map(m=>'<div class="row"><button data-place="'+m.id+'" title="'+esc(sources[m.source])+'">'+
     esc(m.label)+'</button>'+(m.source==="sub"?'<button data-edit="'+m.id+'">編輯</button>':'')+'</div>').join("");
@@ -244,6 +261,7 @@ function rotate(){
 
 function properties(){
   const p=current(), out=$("properties");
+  out.replaceChildren();actions();
   $("partId").textContent=p?.id||"";
   if(!p){
     out.innerHTML=wireIndex<0?'<p>選取元件可調整參數。<br>交叉導線須加接點才相通。</p>':
@@ -262,12 +280,11 @@ function properties(){
     const wrap=document.createElement("label");wrap.textContent=label;
     const input=document.createElement("input");
     input.type="number";input.step="any";input.id=key;input.value=p[key];input.required=true;
+    monitor(input,label,positive);
     input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
     input.onchange=()=>{
       const v=input.valueAsNumber;
-      if(!Number.isFinite(v)||(positive&&v<=0)){
-        status(label+" 需要"+(positive?"正值":"有效數值")+"。",true);input.value=p[key];return;
-      }
+      if(!input.validity.valid)return;
       if(v!==p[key])change(()=>p[key]=v);
     };
     wrap.append(input);out.append(wrap);
@@ -371,10 +388,11 @@ $("file").onchange=async e=>{
 };
 $("mode").onchange=e=>change(()=>doc.analysis.mode=e.target.value);
 for(const [key,factor] of [["stop",1000],["step",1e6]]){
+  monitor($(key),"時間",true);
   $(key).onchange=e=>{
     const v=e.target.valueAsNumber/factor;
     if(Number.isFinite(v)&&v>0)change(()=>doc.analysis[key]=v);
-    else{refresh();status("請輸入大於零的時間。",true)}
+    else status("請輸入大於零的時間。",true);
   };
 }
 let busy=false;
@@ -390,7 +408,7 @@ $("run").onclick=async()=>{
     status("求解完成 · "+data.time.length+" 個工作點");
     display(data);
   }catch(err){if(request===revision)status(err.message,true)}
-  finally{busy=false;$("run").disabled=!!scope}
+  finally{busy=false;actions()}
 };
 reset();
 if(location.protocol==="file:"){

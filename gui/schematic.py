@@ -111,6 +111,10 @@ def _compile(data):
     expand(data)
     _check(leaves, "請先放置元件。")
     _check(nets.subset_size("0") > 1, "請放置接地符號並接線。")
+    driven = {nets[key] for _, terminals, _ in leaves for key in terminals}
+    driven.add(nets["0"])
+    for key in nets:
+        _check(nets[key] in driven, f"{key} 所在的導線未連接任何基本元件。")
     names = {nets["0"]: "0"}
 
     def node(pin):
@@ -137,7 +141,8 @@ def _compile(data):
 
 
 def solve_schematic(data: dict) -> dict:
-    _check(isinstance(data, dict) and data.get("version") == 1, "無法辨識電路圖版本。")
+    _check(isinstance(data, dict) and type(data.get("version")) is int and data["version"] == 1,
+           "無法辨識電路圖版本。")
     circuit, nodes, count = _compile(data)
     analysis = data.get("analysis")
     _check(isinstance(analysis, dict), "缺少分析條件。")
