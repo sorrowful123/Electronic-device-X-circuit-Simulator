@@ -10,6 +10,12 @@ from .schematic import solve_schematic
 
 
 ASSETS = {
+    "/circuit": ("schematic.html", "text/html"),
+    "/schematic.css": ("schematic.css", "text/css"),
+    "/schematic.js": ("schematic.js", "text/javascript"),
+    "/symbols.js": ("symbols.js", "text/javascript"),
+    "/schematic-data.js": ("schematic-data.js", "text/javascript"),
+    "/traces.js": ("traces.js", "text/javascript"),
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/plot.js": ("plot.js", "text/javascript"),

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>電路編輯器 · Circuit Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/schematic.css">
+  <script type="module" src="/schematic.js"></script>
+</head>
+<body>
+<header>
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#50dfc2"/><path d="M5 19H11L15 8L20 26L24 15H29" stroke="#122840" stroke-width="2.6" fill="none" stroke-linejoin="round"/></svg>
+  <strong>Circuit Lab</strong><a href="/" id="device">元件模擬器 ↗</a>
+  <div class="space"></div>
+  <button id="load">開啟</button><input type="file" accept=".json,application/json" id="file" hidden>
+  <button id="save">儲存</button>
+  <button id="run" class="primary"><svg viewBox="0 0 18 18"><path fill="currentColor" d="M4 2L16 9L4 16Z"/></svg>執行模擬</button>
+</header>
+<main>
+<div class="heading">
+  <button id="back" hidden>← 回主電路</button>
+  <h1 id="title">半波整流與濾波</h1>
+  <span id="counts"></span><span class="space"></span>
+  <button id="preset">載入整流範例</button><button id="clear">清空畫布</button>
+</div>
+<div id="workspace">
+  <aside class="card library">
+    <h2>基本元件</h2>
+    <div id="parts"></div>
+    <div id="custom">
+      <div class="row"><h2>自訂元件</h2><button id="addModel" aria-label="新增自訂元件" title="新增自訂元件">＋</button></div>
+      <div id="models"></div>
+    </div>
+    <p id="modelHint"></p>
+  </aside>
+  <section class="card editor">
+    <div class="bar">
+      <button id="select" title="選取 (Esc)">選取</button><button id="wire" title="接線 (W)">接線</button>
+      <b></b>
+      <button id="undo" title="復原 (Ctrl+Z)" aria-label="復原">↶</button>
+      <button id="redo" title="重做 (Ctrl+Y)" aria-label="重做">↷</button>
+      <button id="rotate" title="旋轉 (R)">旋轉</button>
+      <button id="remove" title="刪除 (Del)">刪除</button>
+      <span class="space"></span>
+      <button id="minus" aria-label="縮小">−</button><button id="fit" title="顯示全圖">全圖</button><button id="plus" aria-label="放大">＋</button>
+    </div>
+    <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="電路畫布">
+      <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle r="1.1" cx="0" cy="0" fill="#bccdd9"/></pattern></defs>
+      <rect x="-50000" y="-50000" width="100000" height="100000" fill="url(#dots)"/>
+      <g id="lines"></g><g id="symbols"></g><g id="overlay"></g>
+    </svg>
+    <div class="foot"><span id="hint"></span><span id="zoom"></span></div>
+  </section>
+  <aside class="card panel">
+    <div class="row"><h2>元件屬性</h2><span id="partId"></span></div>
+    <div id="properties"></div>
+    <h2>模擬設定</h2>
+    <label>分析方式<select id="mode"><option value="dc">DC 工作點</option><option value="tran">暫態分析</option></select></label>
+    <div id="timing">
+      <label>結束時間 (ms)<input id="stop" type="number" step="any" min="0"></label>
+      <label>時間步長 (µs)<input id="step" type="number" step="any" min="0"></label>
+    </div>
+    <p id="status" role="status"></p>
+  </aside>
+</div>
+<section id="results" class="card" hidden>
+  <div class="row"><h2>量測結果</h2><select id="trace" aria-label="量測訊號"></select><select id="span" aria-label="時間範圍"><option value="20">最後 20 ms</option><option value="0">完整時間</option></select><button id="csv">匯出 CSV</button></div>
+  <div class="resultsGrid"><div><svg id="plot" aria-label="電壓或電流波形"></svg><input id="cursor" type="range" aria-label="量測探針" min="0"></div>
+  <div id="metrics"></div></div>
+</section>
+<footer>點選元件再點畫布放置 · 點兩個端點接線 · 拖曳空白處平移 · 滾輪縮放 · Esc 取消 · R 旋轉 · Del 刪除</footer>
+</main>
+<dialog id="newModel">
+  <form id="modelForm">
+    <h2>新增自訂元件</h2>
+    <label>名稱<input id="modelName" required maxlength="32" placeholder="例如 分壓器"></label>
+    <label>模型來源<select id="source"><option value="sub">子電路 · 可求解</option><option value="device">元件模擬</option><option value="nn">神經網路</option><option value="compact">緊湊模型</option><option value="other">其他模型</option></select></label>
+    <label id="refLabel" hidden>模型識別碼<input id="modelRef" maxlength="100" placeholder="模型名稱或版本"></label>
+    <label>接腳名稱（逗號分隔）<input id="pinNames" required value="IN, OUT" maxlength="255"></label>
+    <p id="explain"></p><p id="modelError" role="alert"></p>
+    <div class="row"><button id="cancel" type="button">取消</button><button class="primary" id="createModel">建立元件</button></div>
+  </form>
+</dialog>
+</body></html>
