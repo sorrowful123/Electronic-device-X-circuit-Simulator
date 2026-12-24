@@ -111,6 +111,15 @@ class EditorTests(unittest.TestCase):
         expect(p.locator("#vsvoStats")).to_be_visible(timeout=30000)
         expect(p.locator("#vsvoStats")).to_contain_text("BDF2")
         self.assertGreater(p.locator("#stepPlot path").count(), 1)
+        for width in (1440, 390):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.locator("#cursor").press("ArrowLeft")
+            p.wait_for_function("""() => {
+                const marker = document.querySelector('#stepCursor');
+                const dot = document.querySelector('#plot circle');
+                return marker && dot && Math.abs(marker.getBoundingClientRect().x -
+                    (dot.getBoundingClientRect().x + 5)) < 1;
+            }""", timeout=1500)
         with p.expect_download() as dl:
             p.click("#stepCsv")
         attempts = dl.value.path().read_text().splitlines()

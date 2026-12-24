@@ -63,7 +63,7 @@
         <option value="trap" data-hint="二階，適合 LC 共振。理想電源直接約束儲能時以 BE 起步。若有交替振鈴，可改用 BDF2。">梯形法 · TR</option>
         <option value="bdf2" data-hint="二階，適合剛性電路。第一步採用後向歐拉。">後向差分 · BDF2</option>
         <option value="sdirk2" data-hint="二階，每步求解兩個階段。可抑制快速衰減的成分。">隱式 RK · SDIRK2</option>
-        <option value="vsvo" data-hint="依局部誤差自動調步長和階數。輸出間隔只控制波形取樣。">自動 BDF1／2 · VSVO</option>
+        <option value="vsvo" data-hint="依局部誤差調整步長和階數。輸出間隔只控制波形取樣。內部步長最多為最短正弦週期的 1/24。">自動 BDF1／2 · VSVO</option>
       </select></label>
       <p id="methodHint"></p>
       <label>結束時間 (ms)<input id="stop" type="number" step="any" min="0"></label>
@@ -87,8 +87,10 @@
   <div id="vsvoStats" hidden>
     <div class="row"><h2>內部步長 (µs)</h2><span id="orders"></span>
       <button id="stepCsv">匯出試步 CSV</button></div>
-    <svg id="stepPlot" role="img" aria-label="依試步結束時間顯示步長、階數與拒步"></svg>
-    <p id="stepNote"></p>
+    <div class="resultsGrid">
+      <svg id="stepPlot" role="img" aria-label="依試步結束時間顯示步長、階數與拒步"></svg>
+      <p id="stepNote"></p>
+    </div>
   </div>
 </section>
 <footer>點選元件再點畫布放置 · 點兩個端點接線 · 拖曳空白處平移 · 滾輪縮放 · Esc 取消 · R 旋轉 · Del 刪除</footer>

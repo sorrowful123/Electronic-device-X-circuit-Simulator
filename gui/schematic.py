@@ -148,11 +148,11 @@ def _adaptive(circuit, times, analysis, count, fastest):
     rtol = _number(analysis.get("rtol", 1e-5), "相對容差")
     _check(rtol in (1e-4, 1e-5, 1e-6), "請選擇可用的 VSVO 容差。")
     # Limit internal steps independently of the requested output grid.
-    # Bound the default by the shortest period even in nested models.
-    ceiling = times[-1] / 128
+    # Neither full nor half steps can detect a sine if they keep landing
+    # on zero crossings. Apply the limit even to manual settings.
+    cap = _number(analysis.get("max_step", times[-1] / 128), "內部步長上限")
     if fastest:
-        ceiling = min(ceiling, 1. / fastest / 24)
-    cap = _number(analysis.get("max_step", ceiling), "內部步長上限")
+        cap = min(cap, 1. / fastest / 24)
     limit = min(12000, 100000 // count)
     _check(cap > 0 and times[-1]/cap <= limit,
            f"內部步長上限須為正，這個電路最多可試步 {limit} 次。")

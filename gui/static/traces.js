@@ -22,14 +22,14 @@ function stepChart(){
   const low=Math.min(...logs), high=Math.max(...logs);
   const span=Math.max(high-low,.1), mid=(high+low)/2;
   const x=t=>75+(w-105)*(t-first)/(end-first);
-  const y=v=>12+(h-40)*(.5-(v-mid)/span);
+  const y=v=>12+(h-50)*(.5-(v-mid)/span);
   const text=(a,b,s)=>'<text x="'+a+'" y="'+b+'" font-size="12" fill="#587188">'+s+'</text>';
   let svg=text(w-21,h-5,"ms");
   for(let j=0;j<=2;j++){
     const v=mid+span*(j/2-.5), t=first+(end-first)*j/2;
     svg+='<path d="M75 '+y(v)+'H'+(w-30)+'" stroke="#dce6ed"/>'+
       text(2,y(v)+4,Number((10**v).toPrecision(3)))+
-      text(x(t)-10,h-7,Number((t*1e3).toPrecision(4)));
+      text(x(t)-10,h-16,Number((t*1e3).toPrecision(4)));
   }
   const marks=["","",""];
   visible.forEach((a,i)=>{
@@ -40,7 +40,7 @@ function stepChart(){
   ["#7054b0","#007869","#cc5015"].forEach((color,k)=>{
     svg+='<path d="'+marks[k]+'" fill="none" stroke="'+color+'" stroke-linecap="round" stroke-width="'+[5,3,1.8][k]+'"/>';
   });
-  plot.innerHTML=svg;
+  plot.innerHTML=svg+'<line id="stepCursor" y1="8" y2="'+(h-30)+'" stroke="#406a93"/>';
   $("stepNote").textContent="目前時段按試步結束時間統計，縱軸為對數。接受步長 "+
     fmt(Math.min(...widths))+" – "+fmt(Math.max(...widths))+" µs。全程上限 "+fmt(log.max_step*1e6)+
     " µs，初始與額外取樣共 "+log.output_solves+" 次線性求解。";
@@ -66,6 +66,10 @@ function readout(){
       text(x(j)-10,h-16,Number((result.time[start+j]*1000).toPrecision(4)));
   }
   const px=x(i-start);
+  if(result.vsvo){
+    $("stepCursor").setAttribute("x1",px);
+    $("stepCursor").setAttribute("x2",px);
+  }
   plot.innerHTML=drawing+'<polyline stroke="#007d72" stroke-width="2.3" fill="none" points="'+
     data.map((v,k)=>x(k)+","+y(v)).join(" ")+'"/><path d="M'+px+' 15V'+(h-30)+'" stroke="#406a93"/>'+
     '<circle r="5" fill="#0d8e80" stroke="white" cx="'+px+'" cy="'+y(signal.data[i])+'"/>';
@@ -102,8 +106,8 @@ export function display(response){
 $("trace").onchange=readout;
 $("span").onchange=range;
 $("cursor").oninput=readout;
-$("plot").onclick=e=>{
-  const rect=$("plot").getBoundingClientRect();
+for(const id of ["plot","stepPlot"]) $(id).onclick=e=>{
+  const rect=e.currentTarget.getBoundingClientRect();
   $("cursor").value=start+Math.round((e.clientX-rect.left-75)/(rect.width-105)*(result.time.length-1-start));
   readout();
 };

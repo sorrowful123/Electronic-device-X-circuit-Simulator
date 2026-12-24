@@ -17,6 +17,54 @@ def ladder(storage=Capacitor, drive=lambda t: t):
 
 
 class AdaptiveTests(unittest.TestCase):
+    def test_roundoff_does_not_spend_an_extra_attempt(self):
+        net = ladder(drive=0.)
+        for start, count, h in [(0., 214, 1/214), (1., 10, 1e-6)]:
+            stop = start + count*h
+            with self.subTest(start=start):
+                run = net.vsvo([start, stop], max_step=h, max_attempts=count)
+                self.assertEqual(run.accepted, count)
+                self.assertEqual(run.points[-1].time, stop)
+
+    def test_restart_resolves_fast_charging_even_if_both_endpoint_estimates_agree(self):
+        net = Circuit(VoltageSource("V", "in", "0", lambda t: float(t > .5)),
+                      Resistor("R", "in", "out", 1000.), Capacitor("C", "out", "0", 1e-11))
+        run = net.vsvo([0., .5, .50000001, .5000001, 1.], breakpoints=[.5])
+        for p, tau in zip(run.points[2:4], (1, 10)):
+            self.assertAlmostEqual(p.voltage["out"], 1.-math.exp(-tau), delta=5e-4)
+        self.assertTrue(any(a.start == .5 and a.reason == "lte" for a in run.attempts))
+
+    def test_probe_just_after_restart_uses_new_drive_and_preserves_state(self):
+        edge = .1
+        near = math.nextafter(edge, 1.)
+        for kind in (Capacitor, Inductor):
+            net = ladder(kind, drive=lambda t: t + (1. if t > edge else 0.))
+            options = dict(breakpoints=[edge], max_step=.1, rtol=.1, atol_v=.1, atol_i=.1)
+            baseline = net.vsvo([0., edge, 1.], **options)
+            run = net.vsvo([0., edge, near, 1.], **options)
+            self.assertEqual(run.attempts, baseline.attempts)
+            probe = run.points[2]
+            self.assertEqual(probe.time, near)
+            self.assertEqual(probe.voltage["in"], 1.+near)
+            self.assertLess(probe.kcl_error, 1e-11)
+            self.assertLess(probe.voltage_error, 1e-11)
+            def state(p):
+                return p.voltage["out"] if kind is Capacitor else p.current["X"]
+
+            self.assertAlmostEqual(state(probe), state(run.points[1]), places=13)
+            self.assertAlmostEqual(probe.voltage["out"] + probe.current["X"], 1.+near)
+
+    def test_min_step_reserves_a_feasible_tail_and_reports_impossible_edges(self):
+        net = ladder(drive=0.)
+        opts = dict(min_step=.3, max_step=.4)
+        for stop in (1., 1.2, 1.5):
+            run = net.vsvo([0., stop], **opts)
+            self.assertEqual(run.attempts[-1].end, stop)
+            self.assertTrue(all(.3-1e-14 <= a.step <= .4+1e-14 for a in run.attempts))
+        for edge in (.2, .55, .95):
+            with self.assertRaisesRegex(CircuitError, "min_step"):
+                net.vsvo([0., 1.], breakpoints=[edge], **opts)
+
     def test_near_coincident_probes_and_exact_final_step(self):
         for h in (.1, .01):
             times = [k*h for k in range(11)]

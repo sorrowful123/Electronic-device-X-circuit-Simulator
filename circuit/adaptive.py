@@ -46,11 +46,11 @@ class AdaptiveResult:
         return sum(p.linear_solves for p in self.points)
 
 
-def _errors(storage, history, trial, refined, rtol):
+def _errors(storage, history, trial, halves, rtol):
     """Weighted infinity norms of local state corrections for BDF1 and BDF2.
 
-    On restart the full BE step has about twice its difference from two
-    half steps. Subsequently use nonuniform second and third differences.
+    On restart compare full BE against two half steps and check curvature.
+    Subsequently use nonuniform second and third differences.
     """
     prev = history[-1]
     h = trial.time - prev.time
@@ -63,8 +63,11 @@ def _errors(storage, history, trial, refined, rtol):
 
         y, old = value(trial), value(prev)
         scale = atol + rtol * max(abs(y), abs(old))
-        if refined is not None:
-            e1 = 2. * abs(y - value(refined))
+        if halves is not None:
+            mid, refined = map(value, halves)
+            # Both endpoint solves may already be at steady state when a
+            # restart crosses a very fast transient. Check curvature as well.
+            e1 = 2. * max(abs(y - refined), abs((mid - old) - (refined - mid)))
             e2 = 0.
         else:
             back, earlier = history[-2], history[-3]
@@ -87,6 +90,30 @@ def _factor(error, order):
     # Safety margin and bounded growth. For BDF2 the growth cap stays below
     # 1+sqrt(2), the constant-ratio parasitic-root threshold.
     return 2. if not error else min(2., max(.15, .85 * error ** (-1./(order+1))))
+
+
+def _end_time(t, edge, h, lower, upper, carry):
+    remaining = edge - t
+    # Compensate repeated additions, including when the initial timestamp
+    # is much larger than h. Commit the new carry only on acceptance.
+    slack = min(.01*h, 2*max(math.ulp(t), math.ulp(t+h))) + 1e-12*h
+    h += carry
+    if remaining <= h + slack:
+        end = edge
+    else:
+        if lower:
+            # Reserve at least min_step for each interval still needed to
+            # reach this edge, even if we can use max_step for all of them.
+            count = math.ceil((remaining - h - slack) / upper)
+            h = min(h, remaining - count * lower)
+        if remaining < 1.1 * h and remaining / 2 >= lower:
+            h = remaining / 2
+        end = t + h
+    if end - t < lower - slack:
+        raise CircuitError(f"VSVO cannot reach {edge:g} s within min_step and max_step")
+    if end <= t or end - t > upper + slack:
+        raise CircuitError(f"VSVO cannot advance time within max_step at {t:g} s")
+    return end, h - (end - t)
 
 
 def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
@@ -124,34 +151,26 @@ def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
     peak_kcl = initial.kcl_error
     order, pending = 1, 0
 
-    def advance(prev, guess, end, older=None):
+    def advance(prev, guess, end, older=None, *, probe=False):
         models = net._companions(prev, end-prev.time, older=older)
-        return net._solve(end, max_iterations, initial=guess, companions=models)
+        return net._solve(end, max_iterations, initial=guess, companions=models,
+                          incremental=probe)
 
     for edge in edges:
+        carry = 0.
         while history[-1].time < edge:
             prev = history[-1]
             t = prev.time
             if len(log) >= max_attempts:
                 raise CircuitError(f"VSVO max_attempts exceeded at time {t:g} s")
-            remaining = edge - t
-            # Roundoff from repeated additions must not create a spurious
-            # last step. Split a small tail across the last two intervals.
-            if remaining <= h * (1 + 1e-12):
-                end = edge
-            elif remaining < 1.1 * h and remaining / 2 >= lower:
-                end = t + remaining / 2
-            else:
-                end = t + h
+            end, next_carry = _end_time(t, edge, h, lower, upper, carry)
             h = end - t
-            if h <= 0:
-                raise CircuitError(f"VSVO cannot advance time at {t:g} s")
             older = history[-2] if order == 2 else None
             work = 0
             try:
                 trial, candidate = advance(prev, state, end, older)
                 work += trial.linear_solves
-                refined = None
+                halves = None
                 if storage and order == 1:
                     mid = t + .5 * h
                     if not t < mid < end:
@@ -160,7 +179,8 @@ def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
                     work += half.linear_solves
                     refined, _ = advance(half, guess, end)
                     work += refined.linear_solves
-                e1, e2 = _errors(storage, history, trial, refined, rtol)
+                    halves = half, refined
+                e1, e2 = _errors(storage, history, trial, halves, rtol)
                 error = e1 if order == 1 else e2
                 reason = "accepted" if error <= 1. else "lte"
             except _NewtonFailure:
@@ -182,17 +202,8 @@ def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
             name = "be" if order == 1 else "bdf2"
             while times[len(output)] < end:
                 when = times[len(output)]
-                if len(history) >= 2 and when-t < 1e-5 * (t-history[-2].time):
-                    # A probe a few ulps past a step would divide cancellation
-                    # noise by an almost-zero h. Extend the preceding formula
-                    # to the exact probe time, never across a declared edge.
-                    anchor = history[-3] if prev.method == "bdf2" else None
-                    sample, _ = advance(history[-2], state, when, anchor)
-                    sampled_method = prev.method
-                else:
-                    sample, _ = advance(prev, state, when, older)
-                    sampled_method = name
-                output.append(replace(sample, method=sampled_method, extra_solves=pending))
+                sample, _ = advance(prev, state, when, older, probe=True)
+                output.append(replace(sample, method=name, extra_solves=pending))
                 pending = 0
                 peak_kcl = max(peak_kcl, sample.kcl_error)
             pending += work
@@ -202,6 +213,7 @@ def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
             peak_kcl = max(peak_kcl, trial.kcl_error)
             history.append(replace(trial, method=name))
             state = candidate
+            carry = next_carry
 
             factor = _factor(error, order)
             if len(history) == 3:

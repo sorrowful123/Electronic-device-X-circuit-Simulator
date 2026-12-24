@@ -59,8 +59,8 @@ class _Companion:
     old: float
     history: float
 
-    def value(self, new):
-        return self.slope * (new - self.old) + self.history
+    def value(self, new, change=None):
+        return self.slope * (new - self.old if change is None else change) + self.history
 
 
 def _samples(values, label):
@@ -222,7 +222,7 @@ class Circuit:
             models[e.name] = _Companion(slope, old, history)
         return models
 
-    def _assemble(self, x, sources, companions):
+    def _assemble(self, x, sources, companions, increment=None):
         asm = Assembly(self._size)
         kcl = [[] for _ in self._nodes]
         currents = {}
@@ -242,7 +242,8 @@ class Circuit:
                     slopes.extend([-gain, gain])
                 elif isinstance(e, Inductor):
                     model = companions[e.name] if companions is not None else None
-                    target = model.value(x[k]) if model else 0.
+                    di = increment[k] if increment is not None else None
+                    target = model.value(x[k], di) if model else 0.
                     columns.append(k)
                     slopes.append(-model.slope if model else 0.)
                 else:
@@ -260,7 +261,8 @@ class Circuit:
                 terms, g = (0.,), None
             else:
                 model = companions[e.name]
-                terms, g = (model.value(v),), model.slope
+                dv = increment[a] - increment[b] if increment is not None else None
+                terms, g = (model.value(v, dv),), model.slope
             if g is not None:
                 asm.add_block([a, b], [a, b], [0., 0.], [[g, -g], [-g, g]])
             i = math.fsum(terms)
@@ -285,7 +287,8 @@ class Circuit:
                     factor = min(factor, limit / dv)
         return factor
 
-    def _solve(self, time, max_iterations, *, override=None, initial=None, companions=None):
+    def _solve(self, time, max_iterations, *, override=None, initial=None, companions=None,
+               incremental=False):
         if (isinstance(max_iterations, (bool, np.timedelta64))
                 or not isinstance(max_iterations, Integral) or max_iterations < 1):
             raise ValueError("max_iterations must be a positive integer")
@@ -294,6 +297,10 @@ class Circuit:
         sources = {name: override[name] if name in override else e.at(time)
                    for name, e in self._sources.items()}
         x = np.zeros(self._size) if initial is None else initial.copy()
+        # For short probes the change in a storage state can be smaller than
+        # one ulp of its initial value. Accumulate it separately. In this mode
+        # initial must be the state that defined the companion history.
+        increment = np.zeros_like(x) if incremental else None
         n = len(self._nodes)
         # KCL rows have units of A, voltage-source equations have units of V.
         atol = np.full(self._size, 1e-12)
@@ -304,7 +311,7 @@ class Circuit:
             with warnings.catch_warnings(), np.errstate(over="raise", invalid="raise"):
                 warnings.simplefilter("error", MatrixRankWarning)
                 try:
-                    r, j, scale, currents = self._assemble(x, sources, companions)
+                    r, j, scale, currents = self._assemble(x, sources, companions, increment)
                     # Keep ground in local stamps. Remove its row and column to fix V(0)=0.
                     step = np.zeros_like(x)
                     step[1:] = spsolve(j[1:, 1:], -r[1:])
@@ -326,6 +333,11 @@ class Circuit:
                                   iteration, kcl, voltage_error)
                     return point, x
                 if iteration < max_iterations:
-                    x += self._damping(x, step) * step
+                    update = self._damping(x, step) * step
+                    if increment is None:
+                        x += update
+                    else:
+                        increment += update
+                        x = initial + increment
         raise _NewtonFailure(f"Newton failed at t={time:g} s after {max_iterations} iterations "
                              f"(KCL {kcl:g} A, voltage {voltage_error:g} V)")

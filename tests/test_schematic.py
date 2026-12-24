@@ -1,4 +1,5 @@
 from copy import deepcopy
+import math
 import unittest
 
 from gui.schematic import solve_schematic
@@ -22,6 +23,20 @@ def divider():
 
 
 class SchematicTests(unittest.TestCase):
+    def test_vsvo_user_cap_cannot_skip_entire_sine_cycles(self):
+        case = dict(version=1, models=[], analysis=dict(mode="tran", method="vsvo",
+                    stop=.04, step=.001, max_step=.02),
+                    parts=[part("V1", 1., wave="sin", frequency=50, offset=0.),
+                           part("R1", 1000.), part("C1", 1e-5), part("G1")],
+                    wires=[["V1:0", "R1:0"], ["R1:1", "C1:0"],
+                           ["V1:1", "G1:0"], ["C1:1", "G1:0"]])
+        result = solve_schematic(case)
+        out = result["nodes"]["C1:0"]
+        # After two periods, omega*RC = pi and t/RC = 4.
+        exact = -math.pi * (1. - math.exp(-4)) / (1. + math.pi**2)
+        self.assertAlmostEqual(result["voltage"][out][-1], exact, delta=.001)
+        self.assertAlmostEqual(result["vsvo"]["max_step"], 1/1200)
+
     def test_vsvo_api_time_grid_attempts_and_limits(self):
         case = divider()
         case["parts"][0].update(wave="sin", frequency=1000., offset=.1)

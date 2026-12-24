@@ -72,7 +72,8 @@ aside{padding:17px}
 footer{text-align:center;padding:14px 0}
 #results{margin-top:15px;padding:18px}
 #vsvoStats{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}
-#stepPlot{display:block;width:100%;height:125px;margin:8px 0}
+#stepPlot{display:block;width:100%;height:138px;cursor:crosshair}
+#stepNote{align-self:center;line-height:1.8}
 #orders{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
 #orders span::before{content:"●";color:#7054b0;margin-right:4px}
 #orders span:nth-child(2)::before{color:#007869}
