@@ -17,6 +17,29 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 四種暫態積分法
+
+2026-12-24 · `device-solver@fa9cc88`　[操作](../README.md#選擇暫態積分法)與[數值假設](decisions/scientific/SDR-0009-circuit.md#積分法比較)。RC 用 1 kΩ、1 µF，電源在 1 ms 線性上升至 1 V，40 步比較末值與 exp(−1) V。理想 LC 用 1 mH、1 µF，每週期 40 步，先激發一週期，再觀察十個自由週期的能量比與相位落後。半波整流沿用下節的 47 µF 電路，100 µs 步長，共十週期。漣波及導通峰值取末週期，最大電壓差取全部 2001 個輸出點與獨立降維 ODE 參考解的絕對差。
+
+| 方法 | RC 末值誤差 (mV) | LC 能量保留 (%) | 相位落後 (°) | 整流漣波 (V) | 峰值 (mA) | 整流最大電壓差 (mV) | 整流線性求解次數 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BE | 4.551183 | 0.005831 | 29.178 | 0.862975 | 15.5480 | 18.504286 | 5483 |
+| 梯形法 | 0.019162 | 100.000000 | 7.375 | 0.865510 | 15.6217 | 0.236937 | 5475 |
+| BDF2 | 0.097394 | 89.113343 | 28.669 | 0.864617 | 15.6223 | 0.909940 | 5475 |
+| SDIRK2 | 0.009320 | 99.821699 | 3.585 | 0.865803 | 15.6215 | 0.039353 | 10495 |
+
+線性求解次數含初始 DC、各階段與收斂檢查。RC 單階段 81 次、SDIRK2 161 次。LC 單階段 881 次、SDIRK2 1761 次。整流步長減半至 50 µs 時，最大電壓差依表序為 9.293、0.0607、0.2386、0.0109 mV。比較等輸出步長和等成本時結論可能不同。本例的梯形法在 50 µs 用了 10520 次線性求解。以上為數值驗證，不含元件模型對量測的偏差。
+
+```sh
+python3 -B -W error -m examples.transient_methods
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m unittest tests.schematic_browser -q
+python3 -B -W error -m unittest tests.circuit_browser -q
+python3 -B -W error -m tests.gui_browser
+```
+
+獨立審查後補測受理想源約束的梯形起步和超大時間尺度下的 BDF2 權重。163 項單元測試、7 項編輯器瀏覽器測試、1 項舊版電路報告測試與 Poisson 操作驗收均通過，無跳過。未重跑二維原型的獨立瀏覽器測試。舊 JSON 預設 BE，未啟用自動步長、切換階數或拒步重算。
+
 ## 半波整流與電路圖編輯器
 
 2026-12-24 · `device-solver@cfb559a`　[電路圖與子電路](decisions/technical/TDR-0005-gui.md#電路圖與子電路)可在本機服務的 `/circuit` 操作。使用 [5 V 峰值、50 Hz 半波整流](decisions/scientific/SDR-0009-circuit.md#正弦半波整流與濾波)。第 6 週期與前一週期的最大輸出差約 3.19 mV（50 µs 步長），因此延長到 10 週期。下表為末週期的取樣值。峰值指二極體電流，漣波指負載電壓峰對峰。
