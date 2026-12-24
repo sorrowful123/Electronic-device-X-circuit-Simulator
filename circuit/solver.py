@@ -25,6 +25,10 @@ class CircuitError(RuntimeError):
     """A circuit has no usable operating point or Newton failed to converge."""
 
 
+class _NewtonFailure(CircuitError):
+    """An iteration limit can be retried with a shorter timestep."""
+
+
 @dataclass(frozen=True)
 class Point:
     """One converged solution, with voltages in V and branch currents in A."""
@@ -36,11 +40,12 @@ class Point:
     kcl_error: float
     voltage_error: float
     method: str = "dc"
+    extra_solves: int = 0
 
     @property
     def linear_solves(self):
         """Newton updates plus the final convergence check of each stage."""
-        return self.iterations + (2 if self.method == "sdirk2" else 1)
+        return self.extra_solves + self.iterations + (2 if self.method == "sdirk2" else 1)
 
     def _drop(self, element):
         return self.voltage[element.p] - self.voltage[element.n]
@@ -118,15 +123,24 @@ class Circuit:
         return tuple(self._solve(0., max_iterations, override={source: value})[0]
                      for value in _samples(values, "bias"))
 
-    def transient(self, times, *, method="be", max_iterations=80) -> tuple[Point, ...]:
-        """DC at the first time, then be, trap, bdf2 or sdirk2 on supplied times (s).
+    def vsvo(self, times, *, max_iterations=80, **options):
+        """Adaptive BDF1/2 with requested output times and a separate trial log."""
+        from .adaptive import integrate
+        return integrate(self, times, max_iterations=max_iterations, **options)
+
+    def transient(self, times, *, method="be", max_iterations=80, **options) -> tuple[Point, ...]:
+        """DC at the first time, then be, trap, bdf2, sdirk2 or vsvo (seconds).
 
         BDF2 starts with BE, as does trap for ideal source/storage constraints.
         SDIRK2 also samples sources inside each interval.
-        max_iterations is per stage. Only step endpoints are returned.
+        max_iterations is per stage. VSVO options apply only to adaptive runs.
         """
+        if method == "vsvo":
+            return self.vsvo(times, max_iterations=max_iterations, **options).points
+        if options:
+            raise TypeError("adaptive options require method='vsvo'")
         if not isinstance(method, str) or method not in _METHODS:
-            raise ValueError(f"unknown transient method, choose from {_METHODS}")
+            raise ValueError(f"unknown transient method, choose from {_METHODS} or vsvo")
         times = _samples(times, "time")
         steps = [b - a for a, b in zip(times, times[1:])]
         if not steps or any(dt <= 0 or not math.isfinite(dt) for dt in steps):
@@ -313,5 +327,5 @@ class Circuit:
                     return point, x
                 if iteration < max_iterations:
                     x += self._damping(x, step) * step
-        raise CircuitError(f"Newton failed at t={time:g} s after {max_iterations} iterations "
-                           f"(KCL {kcl:g} A, voltage {voltage_error:g} V)")
+        raise _NewtonFailure(f"Newton failed at t={time:g} s after {max_iterations} iterations "
+                             f"(KCL {kcl:g} A, voltage {voltage_error:g} V)")
