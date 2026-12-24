@@ -1,4 +1,6 @@
 # 最新交接
+> **M5 範圍確認 · `ce25659` 後續**　目前只有元件模擬器需要[自訂 GPU 核心與分區](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗)。先以單一大型元件比較每條執行緒負責不同頂點數時的運算、記憶體存取和同步次數。每條執行緒處理多個頂點的方案仍在討論。本次只更新決策與交接，實機驗證進度不變。
+>
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
 > **M5 從 `3baff0f` 接續**　`23fb1f0` 新增[一維 Poisson 與 Ghost Cell](../README.md#一維-poisson-與-ghost-cell)獨立實驗。先解一個大型一維系統。每區最多 256 個內部頂點，左右各讀一個相鄰電位。只有殘差使用分區模板，初解與一次修正皆沿全線求解。[互動圖解](../prototypes/Device-Lab-ghost.html)和[Colab 筆記本](../examples/M5-Poisson-Ghost.ipynb)可獨立下載。工作區另存圖解、畫面、筆記本副本及 M5-CPU.json。收尾為文件，無待併入程式修改。
