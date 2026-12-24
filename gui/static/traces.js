@@ -6,6 +6,45 @@ export function invalidate(){
   $("results").hidden=true;
 }
 const fmt=x=>Number(x.toPrecision(6)).toString();
+function stepChart(){
+  const log=result.vsvo;
+  $("vsvoStats").hidden=!log;
+  if(!log)return;
+  const first=result.time[start], end=result.time.at(-1);
+  const visible=log.attempts.filter(a=>a.end>first);
+  const accepted=visible.filter(a=>a.reason==="accepted");
+  const widths=accepted.map(a=>(a.end-a.start)*1e6);
+  const count1=accepted.filter(a=>a.order===1).length;
+  $("orders").innerHTML='<span>BDF1　'+count1+'</span><span>BDF2　'+(accepted.length-count1)+
+    '</span><span>拒步　'+(visible.length-accepted.length)+'</span>';
+  const plot=$("stepPlot"), w=plot.clientWidth, h=plot.clientHeight;
+  const logs=visible.map(a=>Math.log10((a.end-a.start)*1e6));
+  const low=Math.min(...logs), high=Math.max(...logs);
+  const span=Math.max(high-low,.1), mid=(high+low)/2;
+  const x=t=>75+(w-105)*(t-first)/(end-first);
+  const y=v=>12+(h-40)*(.5-(v-mid)/span);
+  const text=(a,b,s)=>'<text x="'+a+'" y="'+b+'" font-size="12" fill="#587188">'+s+'</text>';
+  let svg=text(w-21,h-5,"ms");
+  for(let j=0;j<=2;j++){
+    const v=mid+span*(j/2-.5), t=first+(end-first)*j/2;
+    svg+='<path d="M75 '+y(v)+'H'+(w-30)+'" stroke="#dce6ed"/>'+
+      text(2,y(v)+4,Number((10**v).toPrecision(3)))+
+      text(x(t)-10,h-7,Number((t*1e3).toPrecision(4)));
+  }
+  const marks=["","",""];
+  visible.forEach((a,i)=>{
+    const k=a.reason==="accepted"?a.order-1:2;
+    const at="M"+x(a.end).toFixed(2)+" "+y(logs[i]).toFixed(2);
+    marks[k]+=at+(k===2?"m-3 -3l6 6m0 -6l-6 6":"h.1");
+  });
+  ["#7054b0","#007869","#cc5015"].forEach((color,k)=>{
+    svg+='<path d="'+marks[k]+'" fill="none" stroke="'+color+'" stroke-linecap="round" stroke-width="'+[5,3,1.8][k]+'"/>';
+  });
+  plot.innerHTML=svg;
+  $("stepNote").textContent="目前時段按試步結束時間統計，縱軸為對數。接受步長 "+
+    fmt(Math.min(...widths))+" – "+fmt(Math.max(...widths))+" µs。全程上限 "+fmt(log.max_step*1e6)+
+    " µs，初始與額外取樣共 "+log.output_solves+" 次線性求解。";
+}
 function readout(){
   const signal=signals[$("trace").selectedIndex];
   const i=Number($("cursor").value), data=signal.data.slice(start);
@@ -38,6 +77,7 @@ function range(){
   $("cursor").min=start;
   $("cursor").max=result.time.length-1;
   $("cursor").value=$("cursor").max;
+  stepChart();
   readout();
 }
 export function display(response){
@@ -67,7 +107,7 @@ $("plot").onclick=e=>{
   $("cursor").value=start+Math.round((e.clientX-rect.left-75)/(rect.width-105)*(result.time.length-1-start));
   readout();
 };
-window.addEventListener("resize",()=>{if(result)readout()});
+window.addEventListener("resize",()=>{if(result){stepChart();readout()}});
 export function download(blob,name){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download=name;a.click();
@@ -77,4 +117,10 @@ $("csv").onclick=()=>{
   const lines=[["time_s",...signals.map(s=>'"'+s.name+' ('+s.unit+')"')].join(",")];
   result.time.forEach((t,i)=>lines.push([t,...signals.map(s=>s.data[i])].join(",")));
   download(new Blob([lines.join("\r\n")],{type:"text/csv"}),"circuit.csv");
+};
+$("stepCsv").onclick=()=>{
+  const rows=["start_s,end_s,step_s,order,scaled_error,reason,linear_solves"];
+  for(const a of result.vsvo.attempts)
+    rows.push([a.start,a.end,a.end-a.start,a.order,a.error??"",a.reason,a.linear_solves].join(","));
+  download(new Blob([rows.join("\r\n")],{type:"text/csv"}),"vsvo-steps.csv");
 };

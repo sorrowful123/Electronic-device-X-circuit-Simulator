@@ -81,6 +81,8 @@ export function checkDocument(data){
   const a=data.analysis;
   check(["dc","tran"].includes(a.mode)&&Number.isFinite(a.stop)&&Number.isFinite(a.step)&&a.step>0&&a.stop>0);
   if(!Object.hasOwn(a,"method")) a.method="be";
-  check(["be","trap","bdf2","sdirk2"].includes(a.method));
+  check(["be","trap","bdf2","sdirk2","vsvo"].includes(a.method));
+  if(Object.hasOwn(a,"rtol")) check([1e-4,1e-5,1e-6].includes(a.rtol));
+  if(Object.hasOwn(a,"max_step")) check(Number.isFinite(a.max_step)&&a.max_step>0);
   return data;
 }

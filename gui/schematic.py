@@ -1,5 +1,6 @@
 """Translate an explicit pin graph to an isolated MNA circuit. No model code is loaded."""
 
+from dataclasses import asdict
 import math
 import re
 
@@ -122,6 +123,7 @@ def _compile(data):
 
     public = {pin: node(pin) for pin in visible}
     branches = []
+    fastest = 0.
     for name, terminals, part in leaves:
         kind = part["type"]
         value = _number(part.get("value"), name)
@@ -132,18 +134,40 @@ def _compile(data):
             _check(pins[0] != pins[1], f"{name} 兩端接在同一節點。")
             if kind in ("V", "I"):
                 value = _source(part, value)
+                if callable(value):
+                    fastest = max(fastest, float(part["frequency"]))
             if kind == "D":
                 ideality = _number(part.get("ideality", 1.), "理想因子")
                 branches.append(Diode(name, *pins, value, ideality))
             else:
                 branches.append(BASIC[kind](name, *pins, value))
-    return Circuit(*branches), public, len(branches)
+    return Circuit(*branches), public, len(branches), fastest
+
+
+def _adaptive(circuit, times, analysis, count, fastest):
+    rtol = _number(analysis.get("rtol", 1e-5), "相對容差")
+    _check(rtol in (1e-4, 1e-5, 1e-6), "請選擇可用的 VSVO 容差。")
+    # Limit internal steps independently of the requested output grid.
+    # Bound the default by the shortest period even in nested models.
+    ceiling = times[-1] / 128
+    if fastest:
+        ceiling = min(ceiling, 1. / fastest / 24)
+    cap = _number(analysis.get("max_step", ceiling), "內部步長上限")
+    limit = min(12000, 100000 // count)
+    _check(cap > 0 and times[-1]/cap <= limit,
+           f"內部步長上限須為正，這個電路最多可試步 {limit} 次。")
+    run = circuit.vsvo(times, rtol=rtol, atol_v=rtol/10, atol_i=rtol/1000,
+                       max_step=cap, max_attempts=limit)
+    log = dict(max_step=cap, attempts=[asdict(a) for a in run.attempts],
+               output_solves=run.linear_solves - sum(a.linear_solves for a in run.attempts))
+    return run, log
 
 
 def solve_schematic(data: dict) -> dict:
     _check(isinstance(data, dict) and type(data.get("version")) is int and data["version"] == 1,
            "無法辨識電路圖版本。")
-    circuit, nodes, count = _compile(data)
+    circuit, nodes, count, fastest = _compile(data)
+    log = None
     analysis = data.get("analysis")
     _check(isinstance(analysis, dict), "缺少分析條件。")
     if analysis.get("mode") == "dc":
@@ -156,10 +180,18 @@ def solve_schematic(data: dict) -> dict:
                "步長須為正，最多 4000 步且步數乘元件數不得超過 40000。")
         n = round(stop/step)
         _check(math.isclose(stop/step, n, rel_tol=1e-12), "結束時間須為步長的整數倍。")
-        points = circuit.transient((stop * (i/n) for i in range(n+1)),
-                                   method=analysis.get("method", "be"))
-    return dict(nodes=nodes, time=[p.time for p in points],
-                linear_solves=sum(p.linear_solves for p in points),
-                voltage={k: [p.voltage[k] for p in points] for k in dict.fromkeys(nodes.values())},
-                current={k: [p.current[k] for p in points] for k in points[0].current},
-                kcl=max(p.kcl_error for p in points))
+        times = [stop * (i/n) for i in range(n+1)]
+        method = analysis.get("method", "be")
+        if method == "vsvo":
+            run, log = _adaptive(circuit, times, analysis, count, fastest)
+            points = run.points
+        else:
+            points = circuit.transient(times, method=method)
+    result = dict(nodes=nodes, time=[p.time for p in points],
+                  linear_solves=sum(p.linear_solves for p in points),
+                  voltage={k: [p.voltage[k] for p in points] for k in dict.fromkeys(nodes.values())},
+                  current={k: [p.current[k] for p in points] for k in points[0].current},
+                  kcl=max(p.kcl_error for p in points))
+    if log is not None:
+        result.update(vsvo=log, kcl=run.kcl_error)
+    return result

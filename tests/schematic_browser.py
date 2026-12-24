@@ -69,7 +69,7 @@ class EditorTests(unittest.TestCase):
 
     def test_integrator_selection_roundtrip_and_legacy(self):
         p = self.p
-        self.assertEqual(p.locator("#method option").count(), 4)
+        self.assertEqual(p.locator("#method option").count(), 5)
         p.fill("#stop", "2")
         p.locator("#stop").blur()
         for method in ("be", "trap", "bdf2", "sdirk2"):
@@ -94,6 +94,48 @@ class EditorTests(unittest.TestCase):
         self.load(doc)
         expect(p.locator("#status")).to_contain_text("無法")
         expect(p.locator("#method")).to_have_value("be")
+
+    def test_vsvo_diagnostics_and_files(self):
+        p = self.p
+        p.select_option("#method", "vsvo")
+        expect(p.locator("#stepLabel")).to_have_text("輸出間隔 (µs)")
+        p.fill("#stop", "10")
+        p.locator("#stop").blur()
+        p.select_option("#rtol", "0.0001")
+        p.fill("#maxStep", "500")
+        p.locator("#maxStep").blur()
+        doc = self.save()
+        self.assertAlmostEqual(doc["analysis"]["max_step"], .0005)
+        self.assertEqual(doc["analysis"]["rtol"], .0001)
+        p.click("#run")
+        expect(p.locator("#vsvoStats")).to_be_visible(timeout=30000)
+        expect(p.locator("#vsvoStats")).to_contain_text("BDF2")
+        self.assertGreater(p.locator("#stepPlot path").count(), 1)
+        with p.expect_download() as dl:
+            p.click("#stepCsv")
+        attempts = dl.value.path().read_text().splitlines()
+        self.assertIn("order", attempts[0])
+        self.assertTrue(any("lte" in row for row in attempts))
+        self.assertTrue(any("accepted" in row for row in attempts))
+        with p.expect_download() as output:
+            p.click("#csv")
+        self.assertEqual(len(output.value.path().read_text().splitlines()),102)
+        p.select_option("#rtol", "0.00001")
+        expect(p.locator("#results")).to_be_hidden()
+        p.fill("#maxStep", "-1")
+        expect(p.locator("#run")).to_be_disabled()
+        p.fill("#maxStep", "")
+        p.locator("#maxStep").blur()
+        self.assertNotIn("max_step", self.save()["analysis"])
+        p.select_option("#method", "be")
+        expect(p.locator("#maxStep")).to_be_hidden()
+        self.load(doc)
+        expect(p.locator("#method")).to_have_value("vsvo")
+        expect(p.locator("#maxStep")).to_have_value("500")
+        expect(p.locator("#rtol")).to_have_value("0.0001")
+        doc["analysis"]["rtol"] = 0
+        self.load(doc)
+        expect(p.locator("#status")).to_contain_text("無法")
 
     def test_draw_snap_move_rotate_delete_undo_and_import(self):
         p = self.p

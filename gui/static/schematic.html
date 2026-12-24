@@ -63,10 +63,19 @@
         <option value="trap" data-hint="二階，適合 LC 共振。理想電源直接約束儲能時以 BE 起步。若有交替振鈴，可改用 BDF2。">梯形法 · TR</option>
         <option value="bdf2" data-hint="二階，適合剛性電路。第一步採用後向歐拉。">後向差分 · BDF2</option>
         <option value="sdirk2" data-hint="二階，每步求解兩個階段。可抑制快速衰減的成分。">隱式 RK · SDIRK2</option>
+        <option value="vsvo" data-hint="依局部誤差自動調步長和階數。輸出間隔只控制波形取樣。">自動 BDF1／2 · VSVO</option>
       </select></label>
       <p id="methodHint"></p>
       <label>結束時間 (ms)<input id="stop" type="number" step="any" min="0"></label>
-      <label>時間步長 (µs)<input id="step" type="number" step="any" min="0"></label>
+      <label><span id="stepLabel">時間步長 (µs)</span><input id="step" type="number" step="any" min="0"></label>
+      <div id="vsvoSettings" hidden>
+        <label>相對容差<select id="rtol">
+          <option value="0.0001">10⁻⁴　較寬鬆</option>
+          <option value="0.00001">10⁻⁵　標準</option>
+          <option value="0.000001">10⁻⁶　較嚴格</option>
+        </select></label>
+        <label>內部步長上限 (µs)<input id="maxStep" type="number" step="any" min="0" placeholder="自動"></label>
+      </div>
     </div>
     <p id="status" role="status"></p>
   </aside>
@@ -74,7 +83,13 @@
 <section id="results" class="card" hidden>
   <div class="row"><h2>量測結果</h2><select id="trace" aria-label="量測訊號"></select><select id="span" aria-label="時間範圍"><option value="20">最後 20 ms</option><option value="0">完整時間</option></select><button id="csv">匯出 CSV</button></div>
   <div class="resultsGrid"><div><svg id="plot" aria-label="電壓或電流波形"></svg><input id="cursor" type="range" aria-label="量測探針" min="0"></div>
-  <div id="metrics"></div></div>
+    <div id="metrics"></div></div>
+  <div id="vsvoStats" hidden>
+    <div class="row"><h2>內部步長 (µs)</h2><span id="orders"></span>
+      <button id="stepCsv">匯出試步 CSV</button></div>
+    <svg id="stepPlot" role="img" aria-label="依試步結束時間顯示步長、階數與拒步"></svg>
+    <p id="stepNote"></p>
+  </div>
 </section>
 <footer>點選元件再點畫布放置 · 點兩個端點接線 · 拖曳空白處平移 · 滾輪縮放 · Esc 取消 · R 旋轉 · Del 刪除</footer>
 </main>

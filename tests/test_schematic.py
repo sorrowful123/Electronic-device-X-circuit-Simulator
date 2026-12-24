@@ -22,6 +22,25 @@ def divider():
 
 
 class SchematicTests(unittest.TestCase):
+    def test_vsvo_api_time_grid_attempts_and_limits(self):
+        case = divider()
+        case["parts"][0].update(wave="sin", frequency=1000., offset=.1)
+        case["analysis"] = dict(mode="tran", method="vsvo", stop=.002, step=.0002)
+        data = solve_schematic(case)
+        self.assertEqual(len(data["time"]), 11)
+        history = data["vsvo"]
+        self.assertAlmostEqual(history["max_step"], min(.002/128, 1/24000))
+        self.assertEqual(len(history["attempts"]), 128)
+        self.assertEqual(data["linear_solves"], sum(a["linear_solves"] for a in history["attempts"])
+                         + history["output_solves"])
+        for invalid in (0, True, "1e-5", 1e-16, float("inf")):
+            case["analysis"]["rtol"] = invalid
+            with self.subTest(rtol=invalid), self.assertRaises(ValueError):
+                solve_schematic(case)
+        case["analysis"].update(rtol=1e-5, max_step=1e-25)
+        with self.assertRaisesRegex(ValueError, "步"):
+            solve_schematic(case)
+
     def test_analysis_method_controls_the_actual_waveform(self):
         case = dict(version=1, models=[], analysis=dict(mode="tran", stop=.002, step=.001),
                     parts=[part("V1", 1., wave="sin", frequency=250, offset=0.),

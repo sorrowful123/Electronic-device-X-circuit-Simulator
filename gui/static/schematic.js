@@ -23,13 +23,13 @@ function actions(){
   $("run").disabled=invalid||!!scope||busy||location.protocol==="file:";
   $("save").disabled=invalid;
 }
-function monitor(input,label,positive){
-  input.required=true;
+function monitor(input,label,positive,optional=false){
+  input.required=!optional;
   input.oninput=()=>{
     stale();
     const v=input.valueAsNumber;
     const message=label+" 需要"+(positive?"正值":"有效數值")+"。";
-    const ok=Number.isFinite(v)&&(!positive||v>0);
+    const ok=(optional&&!input.value&&!input.validity.badInput)||(Number.isFinite(v)&&(!positive||v>0));
     input.setCustomValidity(ok?"":message);
     if(!ok)status(message,true);
     actions();
@@ -93,6 +93,13 @@ function refresh(){
   $("method").value=doc.analysis.method;
   $("methodHint").textContent=$("method").selectedOptions[0].dataset.hint;
   $("timing").hidden=doc.analysis.mode==="dc";
+  const adaptive=doc.analysis.method==="vsvo"&&!$("timing").hidden;
+  $("vsvoSettings").hidden=!adaptive;
+  $("stepLabel").textContent=adaptive?"輸出間隔 (µs)":"時間步長 (µs)";
+  $("rtol").value=String(doc.analysis.rtol??1e-5);
+  $("maxStep").value=doc.analysis.max_step?Number((doc.analysis.max_step*1e6).toPrecision(12)):"";
+  $("maxStep").setCustomValidity("");
+  $("maxStep").disabled=$("rtol").disabled=!!scope||!adaptive;
   $("stop").value=Number((doc.analysis.stop*1e3).toPrecision(12));
   $("step").value=Number((doc.analysis.step*1e6).toPrecision(12));
   for(const key of ["stop","step"]) $(key).setCustomValidity("");
@@ -390,6 +397,14 @@ $("file").onchange=async e=>{
 };
 $("mode").onchange=e=>change(()=>doc.analysis.mode=e.target.value);
 $("method").onchange=e=>change(()=>doc.analysis.method=e.target.value);
+$("rtol").onchange=e=>change(()=>doc.analysis.rtol=Number(e.target.value));
+monitor($("maxStep"),"內部步長上限",true,true);
+$("maxStep").onchange=e=>{
+  const input=e.target;
+  if(!input.validity.valid)return;
+  if(!input.value) change(()=>delete doc.analysis.max_step);
+  else change(()=>doc.analysis.max_step=input.valueAsNumber/1e6);
+};
 for(const [key,factor] of [["stop",1000],["step",1e6]]){
   monitor($(key),"時間",true);
   $(key).onchange=e=>{
