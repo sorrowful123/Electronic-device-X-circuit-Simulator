@@ -17,6 +17,30 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 半波整流與電路圖編輯器
+
+2026-12-24 · `device-solver@cfb559a`　[電路圖與子電路](decisions/technical/TDR-0005-gui.md#電路圖與子電路)可在本機服務的 `/circuit` 操作。使用 [5 V 峰值、50 Hz 半波整流](decisions/scientific/SDR-0009-circuit.md#正弦半波整流與濾波)。第 6 週期與前一週期的最大輸出差約 3.19 mV（50 µs 步長），因此延長到 10 週期。下表為末週期的取樣值。峰值指二極體電流，漣波指負載電壓峰對峰。
+
+| 濾波 | 步長 (µs) | 漣波 (V) | 峰值 (mA) | 與上週期最大差 (V) |
+| --- | ---: | ---: | ---: | ---: |
+| 無 | 50 | 4.0256892 | 4.0256892 | 3.131 × 10⁻¹⁴ |
+| 47 µF | 200 | 0.8594378 | 15.4753287 | 8.015 × 10⁻⁶ |
+| 47 µF | 100 | 0.8629746 | 15.5479791 | 7.379 × 10⁻⁶ |
+| 47 µF | 50 | 0.8645135 | 15.5889718 | 7.067 × 10⁻⁶ |
+| 47 µF | 25 | 0.8653483 | 15.6071328 | 6.916 × 10⁻⁶ |
+
+最細兩次的漣波相差約 0.835 mV，峰值相差約 18.2 µA。各組最大 KCL 殘差低於 5.5 pA，末週期電荷收支誤差低於 1.4 × 10⁻¹⁵ C。這是電路數值比較，未校準真實二極體。
+
+```sh
+python3 -B -W error -m examples.rectifier
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m unittest tests.schematic_browser -q
+python3 -B -W error -m unittest tests.circuit_browser -q
+python3 -B -W error -m tests.gui_browser
+```
+
+152 項單元測試、6 項[編輯器瀏覽器測試](../tests/schematic_browser.py)、1 項舊版電路報告測試與 Poisson 操作腳本皆通過，無跳過。獨立審查後補測未接元件的孤立導線、內部節點隔離、識別碼衝突、編輯即清除舊結果、無效數值禁止執行和過粗步長下的顯示範圍。未跑二維繪圖與靜電原型的獨立瀏覽器套件。
+
 ## 獨立電路的 DC 與暫態
 
 2026-12-24 · `device-solver`　[獨立 MNA](decisions/technical/TDR-0006-circuit.md) 初版 `8ec2a36`、審查修正 `9cdff9f`、[實驗報告](../examples/circuit_demo.py) `3f3d474`。電源 1 V 串接 1 kΩ 與[簡化二極體](decisions/scientific/SDR-0009-circuit.md)時，接面電位 0.516928208 V、電流 0.483071792 mA。下表比較 8 ms 脈衝算例，KCL 欄為兩個暫態案例所有非接地節點的最大絕對殘差。

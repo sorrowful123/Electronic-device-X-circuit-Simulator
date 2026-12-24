@@ -21,21 +21,21 @@
 
 ### 1　電感與放大器
 
-- [ ] 在 `tests/test_circuit_extra.py` 以 `assertAlmostEqual(p.current["L"], .5)` 核對 1 Ω、1 H、1 V 階躍第一秒，另驗差動增益及回授。
-- [ ] 跑 `python3 -B -W error -m unittest tests.test_circuit_extra` 確認缺元件。
-- [ ] 在 `circuit/elements.py`、`solver.py`、`__init__.py` 加入 `Inductor(name,p,n,inductance)`、`Amplifier(name,p,n,plus,minus,gain)` 與輔助電流列。
-- [ ] 重跑並通過，按路徑提交。
+- [x] 在 `tests/test_circuit_extra.py` 以 `assertAlmostEqual(p.current["L"], .5)` 核對 1 Ω、1 H、1 V 階躍第一秒，另驗差動增益及回授。
+- [x] 跑 `python3 -B -W error -m unittest tests.test_circuit_extra` 確認缺元件。
+- [x] 在 `circuit/elements.py`、`solver.py`、`__init__.py` 加入 `Inductor(name,p,n,inductance)`、`Amplifier(name,p,n,plus,minus,gain)` 與輔助電流列。
+- [x] 重跑並通過，按路徑提交。
 
 ### 2　圖面轉換
 
-- [ ] 在 `tests/test_schematic.py` 以兩份分壓器驗證 `assertAlmostEqual(v, .5)` 及獨立性，拒絕未綁模型、無效接腳與斷線。
-- [ ] 跑 `python3 -B -W error -m unittest tests.test_schematic` 確認缺少轉換。
-- [ ] 在 `gui/schematic.py` 建立 `solve_schematic(data: dict) -> dict`，接受 parts、wires、models 及分析設定，用等價集合合併接腳。由 `gui/server.py` 提供 `POST /api/circuit`。
-- [ ] 重跑並通過，按路徑提交。
+- [x] 在 `tests/test_schematic.py` 以兩份分壓器驗證 `assertAlmostEqual(v, .5)` 及獨立性，拒絕未綁模型、無效接腳與斷線。
+- [x] 跑 `python3 -B -W error -m unittest tests.test_schematic` 確認缺少轉換。
+- [x] 在 `gui/schematic.py` 建立 `solve_schematic(data: dict) -> dict`，接受 parts、wires、models 及分析設定，用等價集合合併接腳。由 `gui/server.py` 提供 `POST /api/circuit`。
+- [x] 重跑並通過，按路徑提交。
 
 ### 3　電路頁
 
-- [ ] 在 `tests/schematic_browser.py` 測新增、吸附、移動、旋轉、復原、JSON 來回、子電路實例及失效結果。對照整流輸出的 `assertAlmostEqual(ripple, .862975, places=4)`。
-- [ ] 跑 `python3 -B -W error -m unittest tests.schematic_browser` 確認缺少頁面。
-- [ ] `gui/static/schematic.html`、`schematic.css`、`schematic.js` 負責畫面與 SVG 操作，`gui/static/index.html` 及 `gui/server.py` 加入口與靜態資源。
-- [ ] 驗證 Chromium、`python3 -B -W error -m unittest discover`，提交後獨立審查，記錄結果。
+- [x] 在 `tests/schematic_browser.py` 測新增、吸附、移動、旋轉、復原、JSON 來回、子電路實例及失效結果。對照整流輸出的 `assertAlmostEqual(ripple, .862975, places=4)`。
+- [x] 跑 `python3 -B -W error -m unittest tests.schematic_browser` 確認缺少頁面。
+- [x] `gui/static/schematic.html`、`schematic.css`、`schematic.js` 負責畫面與 SVG 操作，`gui/static/index.html` 及 `gui/server.py` 加入口與靜態資源。
+- [x] 驗證 Chromium、`python3 -B -W error -m unittest discover`，提交後獨立審查，記錄結果。

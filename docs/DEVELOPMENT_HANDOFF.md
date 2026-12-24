@@ -1,9 +1,9 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> 從 `2b708d3` 接續。負責人改為[先做獨立電路](decisions/technical/TDR-0006-circuit.md)。[MNA 求解器](../circuit/solver.py) `9cdff9f` 可做 DC 工作點、掃描、後向歐拉暫態。搭配電阻、獨立電源、線性電容與簡化二極體。以 `python3 -B -m examples.circuit_demo --report ../Circuit-Lab.html` 產生[離線報告](../README.md#電路-dc-與暫態) `3f3d474`。已核對[141 項單元測試與 1 項報告操作測試](DEVELOPMENT_STATUS.md#獨立電路的-dc-與暫態)。本次收尾只更新文件，無已知阻塞。
+> 從 `ba4ba88` 接續。半波整流 `6a1eaee`、電感與差動放大器 `5fb616d`、子電路展開 `929044d`、電路頁 `00b41a6`、獨立審查修正 `cfb559a`。以 `python3 -B -m gui` 啟動並開啟 [電路圖編輯器](../README.md#電路圖編輯器)，按「執行模擬」核對最後 20 ms 的漣波 0.862975 V。[152 項單元測試和瀏覽器驗收](DEVELOPMENT_STATUS.md#半波整流與電路圖編輯器)通過。收尾僅更新文件，無待合併的程式變更。
 >
-> **暫緩跨分支介面**　`compact-ml` 仍需審閱[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)。保留全耦合與二層迭代。未接 TCAD 或神經網路，M3 目標不變。獨立電路須有 DC 初值，尚無自適應步長及接面儲電。若續驗暫態，可先用正弦電源、單二極體及 RC 負載測半波整流，步長減半比較漣波和電流峰值，尚未排定。
+> **下一步**　先核對 `compact-ml` 對[端點草案](superpowers/specs/2026-12-24-terminal-model-design.md#給-compact-ml-的審閱重點)的意見。當前外部模型只能登記識別碼與接腳、放置及接線。可執行的自訂元件限一層基本元件子電路。尚未接 TCAD 或神經網路，M3 目標不變。獨立電路須有 DC 初值，尚無自適應步長及接面儲電。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 

@@ -17,7 +17,9 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 ### 獨立電路
 
-[二端元件](../circuit/elements.py) → [Circuit](../circuit/solver.py) 編號、檢查拓撲 → 共用 Assembly → 稀疏 Newton → 工作點與暫態序列。MNA 以非接地節點電壓及理想電壓源支路電流為未知數。暫態採後向歐拉法，電容歷史來自上一步收斂解。參見[介面及範例](../README.md#電路-dc-與暫態)與 [TDR-0006](decisions/technical/TDR-0006-circuit.md)。
+[電路元件](../circuit/elements.py) → [Circuit](../circuit/solver.py) 編號、檢查拓撲 → 共用 Assembly → 稀疏 Newton → 工作點與暫態序列。MNA 以非接地節點電壓及理想電壓源、電感和放大器輸出支路電流為未知數。暫態採後向歐拉法，電容與電感歷史來自上一步收斂解。參見[介面及範例](../README.md#電路-dc-與暫態)與 [TDR-0006](decisions/technical/TDR-0006-circuit.md)。
+
+同一 GUI 服務的 [電路頁](../gui/static/schematic.html) 位於 `/circuit`。圖面及子電路模型庫以版本 1 JSON 送至 `POST /api/circuit`。[轉換器](../gui/schematic.py)展開子電路，回傳端點對應、節點電壓、支路電流及最大 KCL 殘差。目前最多 128 個展開元件、4000 步，步數乘基本元件數不超過 40000。這些限制適用於 GUI，獨立 Python 算例可用更密時間格。
 
 ### 一維元件資料
 
