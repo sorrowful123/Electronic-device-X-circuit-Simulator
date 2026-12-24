@@ -15,7 +15,27 @@
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)。已另做[雙層平板固定網格 CPU 驗證](#雙層平板的二維驗證)，動態細分尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
 | GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
-**其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+**其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 獨立電路的 DC 與暫態
+
+2026-12-24 · `device-solver`　[獨立 MNA](decisions/technical/TDR-0006-circuit.md) 初版 `8ec2a36`、審查修正 `9cdff9f`、[實驗報告](../examples/circuit_demo.py) `3f3d474`。電源 1 V 串接 1 kΩ 與[簡化二極體](decisions/scientific/SDR-0009-circuit.md)時，接面電位 0.516928208 V、電流 0.483071792 mA。下表比較 8 ms 脈衝算例，KCL 欄為兩個暫態案例所有非接地節點的最大絕對殘差。
+
+| 步長 (µs) | RC 在 1 ms 的電壓 (V) | RC 最大絕對誤差 (mV) | 並聯二極體的峰值 (V) | KCL (A) |
+| ---: | ---: | ---: | ---: | ---: |
+| 200 | 0.598122428 | 33.998131 | 0.516928208 | 1.072 × 10⁻¹² |
+| 50 | 0.623110517 | 9.010042 | 0.516928208 | 8.891 × 10⁻¹³ |
+| 10 | 0.630288788 | 1.831771 | 0.516928208 | 1.052 × 10⁻¹² |
+
+```sh
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m unittest tests.circuit_browser -v
+python3 -B -W error -m examples.circuit_demo --report ../Circuit-Lab.html
+```
+
+- 141 項單元測試（含 [17 項電路](../tests/test_circuit.py)與 [1 項算例](../tests/test_circuit_demo.py)）及另跑的 [1 項瀏覽器測試](../tests/circuit_browser.py)全部通過，無跳過。雲端 Chromium 禁用 file 導覽，改以 Playwright 離線載入輸出檔內容，檢查探針、步長切換、CSV 及手機寬度。另執行 [README 範例](../README.md#電路-dc-與暫態)。
+- 獨立審查後補測深逆偏電流抵消、無有限解、電壓源閉環、微小充電量與 NumPy 迭代上限。另用 0.5 pA 驅動 1 GΩ 並聯 100 pF，10 µs 分 1,000 步，末值 49.9975 nV。
+- 本次未跑既有繪圖與靜電實驗室的獨立瀏覽器套件，未接入端點草案。下節為先前的介面討論紀錄。
 
 ## 端點模型介面的前置核對
 

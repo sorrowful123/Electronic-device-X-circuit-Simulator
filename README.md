@@ -1,6 +1,6 @@
 # Electronic-device-X-circuit-Simulator
 
-研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上建立一維網格，用解析偏導、DenseAD 或 SparseAD 組裝稀疏 Jacobian 並求解 Poisson 方程。
+研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[電路 DC 與暫態](#電路-dc-與暫態)以及一維 Poisson 求解。兩者共用稀疏矩陣組裝器，尚未聯立。
 
 新對話或 Cloud 任務請選擇 `work` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
 
@@ -9,6 +9,38 @@
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
+
+## 電路 DC 與暫態
+
+在倉庫根目錄執行下列指令。只需 Python、NumPy 和 SciPy。開啟產生的 `Circuit-Lab.html` 即可離線比較三組電路，點選曲線或移動探針查看數值。CSV 以 SI 單位匯出所選組別。調整電路參數需修改[範例](examples/circuit_demo.py)並重新產生報告。
+
+```sh
+python3 -B -W error -m examples.circuit_demo --report Circuit-Lab.html
+```
+
+1. **DC 掃描**　從 −0.25 掃到 1.25 V。電源為 1 V 時，1 kΩ 電阻與二極體的壓降各約 0.48307 V 和 0.51693 V。
+2. **RC 充放電**　1 kΩ、1 µF 的時間常數為 1 ms。比較步長 200、50、10 µs 的數值解與解析解。
+3. **二極體限幅**　在電容兩端並聯二極體。看 4 ms 時的電流分配，再切回 RC 對照。換步長會選最接近的時間點。
+
+也可以自行定義電路。元件的前三個引數是名稱、正端與負端，支路電流由正端流向負端為正。節點用字串命名，`"0"` 為接地。
+
+```python
+from circuit import Capacitor, Circuit, Diode, Resistor, VoltageSource
+
+net = Circuit(
+    VoltageSource("Vin", "in", "0", lambda t: 1.0 if t > 0 else 0.0),
+    Resistor("R", "in", "out", 1000.0),
+    Capacitor("C", "out", "0", 1e-6),
+    Diode("D", "out", "0", saturation_current=1e-12),
+)
+print(net.dc().voltage["out"])  # 初始 0 V
+for p in net.dc_sweep("Vin", [0., .5, 1.]):
+    print(p.voltage["out"], p.current["D"])
+for p in net.transient([i * 1e-5 for i in range(101)]):
+    print(p.time, p.voltage["out"], p.current["C"], p.kcl_error)
+```
+
+電壓源及 `CurrentSource` 可接收常數或時間函數（秒）。`dc()` 在 0 秒取樣，掃描只覆寫指定電源。暫態以第一個時間點的 DC 解初始化，接著按給定時間逐步求解，請在波形轉折處布點。電容在 DC 開路，故需存在可求解的 DC 工作點。二極體為無儲電的 Shockley 模型，串聯電阻可另接。尚無電感、反向崩潰、接面電荷、任意初始電容電壓或自動步長控制。見[數值假設](docs/decisions/scientific/SDR-0009-circuit.md)。
 
 ## 試用二維材料與源項
 

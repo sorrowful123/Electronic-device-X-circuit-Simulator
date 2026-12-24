@@ -15,6 +15,10 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 [Dense](../ADEngine/DenseADVar.py) 與 [Sparse](../ADEngine/SparseADVar.py) 使用 SciPy 特殊函數。兩者透過 [_numerics](../ADEngine/_numerics.py) 取得 aux1、aux2、bernoulli、expm1 的純量值與斜率，再各自乘上輸入導數。[舊版 ADVar](../ADEngine/ADVar.py) 含 Python 2 語法，現行入口未依賴它。驗證範圍見[進度](DEVELOPMENT_STATUS.md)。
 
+### 獨立電路
+
+[二端元件](../circuit/elements.py) → [Circuit](../circuit/solver.py) 編號、檢查拓撲 → 共用 Assembly → 稀疏 Newton → 工作點與暫態序列。MNA 以非接地節點電壓及理想電壓源支路電流為未知數。暫態採後向歐拉法，電容歷史來自上一步收斂解。參見[介面及範例](../README.md#電路-dc-與暫態)與 [TDR-0006](decisions/technical/TDR-0006-circuit.md)。
+
 ### 一維元件資料
 
 從 [device](../device/__init__.py) 匯入以下三個類別。[可執行範例](../README.md)示範兩條線段如何共用頂點。
@@ -66,7 +70,7 @@ Mixed-Mode Simulation
 | --- | --- | --- |
 | GUI | 選擇案例 → 編輯參數及單位 → 呼叫所選分支或耦合模擬 → 顯示結果與診斷 | 平台、框架、各分支的操作流程 |
 | 元件 | 物理設定 → 啟動求解時建網 → 配置場與邊界 → 離散方程 → 局部殘差與導數 → 全域組裝 → 求解 → 更新場 | [布點、網格細分與 GPU 策略](decisions/technical/TDR-0003-mesh.md) |
-| 電路 | 元件與拓撲 → 方程貢獻 → 全域組裝 → 電壓、電流 | 方程建構法，MNA 僅為候選 |
+| 電路 | 元件與拓撲 → 方程貢獻 → 全域組裝 → 電壓、電流 | 獨立版採 MNA，跨分支模型接入待定 |
 | 共用數學 | 自由度編號 → 局部微分 → 殘差與 Jacobian 組裝 → 線性或非線性求解 | [求解器、尺度化與索引契約](decisions/technical/TDR-0002-math.md) |
 | 模型與資料 | 製程參數 → 緊湊模型 → 樣本與偏壓資料 → 訓練與分布驗證 | [VAE 的表示方式](decisions/scientific/SDR-0003-variation.md) |
 | 耦合 | 電路電位 → 接觸邊界 → 元件端點電流及其導數 → 更新電路方程 | 符號、端點 API、耦合策略 |
