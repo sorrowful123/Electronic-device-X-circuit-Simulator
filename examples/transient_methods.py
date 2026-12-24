@@ -24,14 +24,17 @@ def rc(method, steps=40):
     return net.transient((.001 * k / steps for k in range(steps + 1)), method=method)
 
 
-def lc(method, steps=40):
+def tank():
     """One smooth excitation period followed by ten free oscillations."""
     def drive(t):
         return math.sin(math.pi * t / PERIOD)**2 if t < PERIOD else 0.
 
-    net = Circuit(VoltageSource("V", "in", "0", drive), Inductor("L", "in", "out", L),
-                  Capacitor("C", "out", "0", C))
-    return net.transient((PERIOD * k / steps for k in range(11 * steps + 1)), method=method)
+    return Circuit(VoltageSource("V", "in", "0", drive), Inductor("L", "in", "out", L),
+                   Capacitor("C", "out", "0", C))
+
+
+def lc(method, steps=40):
+    return tank().transient((PERIOD * k / steps for k in range(11 * steps + 1)), method=method)
 
 
 def lc_metrics(points):

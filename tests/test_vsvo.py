@@ -149,3 +149,31 @@ class AdaptiveTests(unittest.TestCase):
                       Resistor("R","b","0",1e9), Capacitor("C","b","0",1e-10))
         end = net.transient([0.,1e-5], method="vsvo")[-1]
         self.assertAlmostEqual(end.voltage["b"], 49.9975e-9, delta=1e-13)
+
+
+class AdaptiveExamples(unittest.TestCase):
+    def test_rectifier_reference_and_diode_kcl(self):
+        from examples.vsvo import rectifier_run, rectifier_errors
+        errors = []
+        for tol in (1e-4, 1e-5):
+            run = rectifier_run(tol, cycles=2)
+            self.assertEqual(len(run.points), 401)
+            self.assertGreater(run.rejected, 0)
+            self.assertLess(run.kcl_error, 1e-10)
+            for p in run.points:
+                i = p.current
+                self.assertAlmostEqual(i["D1"], i["R2"] + i["C1"], delta=1e-10)
+            dv, di = rectifier_errors(run)
+            errors.append(dv)
+            self.assertLess(di, 1e-4)
+        self.assertLess(errors[1], .001)
+        self.assertLess(errors[1], errors[0])
+
+    def test_lc_oscillation(self):
+        from examples.vsvo import tank_run
+        from examples.transient_methods import lc_metrics
+        run = tank_run(1e-5)
+        m = lc_metrics(run.points)
+        self.assertEqual(len(run.points), 441)
+        self.assertAlmostEqual(m["energy"], 1., delta=.01)
+        self.assertLess(abs(m["lag"]), 3.)

@@ -5,19 +5,23 @@ import math
 from circuit import Capacitor, Circuit, Diode, Resistor, VoltageSource
 
 
+def rectifier(filtered=True):
+    parts = [VoltageSource("V1", "in", "0", lambda t: 5 * math.sin(100 * math.pi * t)),
+             Resistor("R1", "in", "anode", 100), Diode("D1", "anode", "out"),
+             Resistor("R2", "out", "0", 1000)]
+    if filtered:
+        parts.append(Capacitor("C1", "out", "0", 47e-6))
+    return Circuit(*parts)
+
+
 def simulate(step_us=100, *, cycles=10, filtered=True, method="be"):
     """Run an integer number of 50 Hz periods, starting at the rising zero crossing."""
     if type(step_us) is not int or step_us <= 0 or 20000 % step_us:
         raise ValueError("step_us must divide 20000")
     if type(cycles) is not int or cycles < 1:
         raise ValueError("expected a positive cycle count")
-    parts = [VoltageSource("V1", "in", "0", lambda t: 5 * math.sin(100 * math.pi * t)),
-             Resistor("R1", "in", "anode", 100), Diode("D1", "anode", "out"),
-             Resistor("R2", "out", "0", 1000)]
-    if filtered:
-        parts.append(Capacitor("C1", "out", "0", 47e-6))
     times = (us / 1e6 for us in range(0, 20000 * cycles + 1, step_us))
-    return Circuit(*parts).transient(times, method=method)
+    return rectifier(filtered).transient(times, method=method)
 
 
 def metrics(points):
