@@ -1,7 +1,7 @@
 """Modified nodal analysis using the shared local residual/Jacobian assembler."""
 
 from collections.abc import Mapping, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from numbers import Integral
 from types import MappingProxyType
@@ -17,6 +17,8 @@ from .elements import (Amplifier, Capacitor, CurrentSource, Diode, Inductor,
 
 
 _AUXILIARY = (VoltageSource, Inductor, Amplifier)
+_GAMMA = 1. - math.sqrt(.5)  # L-stable, stiffly accurate two-stage SDIRK
+_METHODS = ("be", "trap", "bdf2", "sdirk2")
 
 
 class CircuitError(RuntimeError):
@@ -33,6 +35,27 @@ class Point:
     iterations: int
     kcl_error: float
     voltage_error: float
+    method: str = "dc"
+
+    @property
+    def linear_solves(self):
+        """Newton updates plus the final convergence check of each stage."""
+        return self.iterations + (2 if self.method == "sdirk2" else 1)
+
+    def _drop(self, element):
+        return self.voltage[element.p] - self.voltage[element.n]
+
+
+@dataclass(frozen=True)
+class _Companion:
+    """Current of a capacitor, or voltage of an inductor, at one stage."""
+
+    slope: float
+    old: float
+    history: float
+
+    def value(self, new):
+        return self.slope * (new - self.old) + self.history
 
 
 def _samples(values, label):
@@ -95,8 +118,14 @@ class Circuit:
         return tuple(self._solve(0., max_iterations, override={source: value})[0]
                      for value in _samples(values, "bias"))
 
-    def transient(self, times, *, max_iterations=80) -> tuple[Point, ...]:
-        """DC at the first time, then backward Euler on strictly increasing seconds."""
+    def transient(self, times, *, method="be", max_iterations=80) -> tuple[Point, ...]:
+        """DC at the first time, then be, trap, bdf2 or sdirk2 on supplied times (s).
+
+        BDF2 starts with BE. SDIRK2 also samples sources inside each interval.
+        max_iterations is per stage. Only step endpoints are returned.
+        """
+        if not isinstance(method, str) or method not in _METHODS:
+            raise ValueError(f"unknown transient method, choose from {_METHODS}")
         times = _samples(times, "time")
         steps = [b - a for a, b in zip(times, times[1:])]
         if not steps or any(dt <= 0 or not math.isfinite(dt) for dt in steps):
@@ -104,11 +133,58 @@ class Circuit:
         point, state = self._solve(times[0], max_iterations)
         points = [point]
         for time, dt in zip(times[1:], steps):
-            point, state = self._solve(time, max_iterations, previous=state, dt=dt)
-            points.append(point)
+            prev = points[-1]
+            scheme = "be" if method == "bdf2" and len(points) == 1 else method
+            extra_updates = 0
+            if scheme == "sdirk2":
+                h = _GAMMA * dt
+                mid = prev.time + h
+                if not prev.time < mid < time:
+                    raise ValueError("SDIRK2 stage time cannot be represented inside the interval")
+                stage, state = self._solve(mid, max_iterations, initial=state,
+                                           companions=self._companions(prev, h))
+                extra_updates = stage.iterations
+                # y2 - yn = h k2 + (dt - h) k1. Stage 1 is only a Newton
+                # guess for stage 2. The reference state remains the step start.
+                models = self._companions(prev, h, derivative=stage, weight=(1 - _GAMMA) / _GAMMA)
+            elif scheme == "bdf2":
+                models = self._companions(prev, dt, older=points[-2])
+            elif scheme == "trap":
+                models = self._companions(prev, dt/2, derivative=prev, weight=1.)
+            else:
+                models = self._companions(prev, dt)
+            point, state = self._solve(time, max_iterations, initial=state, companions=models)
+            points.append(replace(point, iterations=point.iterations + extra_updates, method=scheme))
         return tuple(points)
 
-    def _assemble(self, x, sources, previous, dt):
+    def _companions(self, prev, h, *, older=None, derivative=None, weight=0.):
+        """Freeze the history once per stage, outside the Newton iterations."""
+        if h <= 0.:
+            raise ValueError("stage interval is too small")
+        if older is not None:
+            # BDF2: (1+w) * new divided difference - w * old one.
+            last = prev.time - older.time
+            weight = h / (last + h)
+        models = {}
+        for e, _, _ in self._branches:
+            if not isinstance(e, (Capacitor, Inductor)):
+                continue
+            cap = isinstance(e, Capacitor)
+            size = float(e.capacitance if cap else e.inductance)
+            old = prev._drop(e) if cap else prev.current[e.name]
+            slope = size / h
+            history = 0.
+            if older is not None:
+                earlier = older._drop(e) if cap else older.current[e.name]
+                slope *= 1. + weight
+                history = -weight * (size / last) * (old - earlier)
+            elif derivative is not None:
+                rate = derivative.current[e.name] if cap else derivative._drop(e)
+                history = -weight * rate
+            models[e.name] = _Companion(slope, old, history)
+        return models
+
+    def _assemble(self, x, sources, companions):
         asm = Assembly(self._size)
         kcl = [[] for _ in self._nodes]
         currents = {}
@@ -127,10 +203,10 @@ class Circuit:
                     columns.extend([u, w])
                     slopes.extend([-gain, gain])
                 elif isinstance(e, Inductor):
-                    factor = 0. if previous is None else float(e.inductance) / dt
-                    target = 0. if previous is None else factor * (x[k] - previous[k])
+                    model = companions[e.name] if companions is not None else None
+                    target = model.value(x[k]) if model else 0.
                     columns.append(k)
-                    slopes.append(-factor)
+                    slopes.append(-model.slope if model else 0.)
                 else:
                     target = sources[e.name]
                 asm.add_block([k], columns, [v - target], [slopes])
@@ -142,12 +218,11 @@ class Circuit:
                 terms = (g * v,)
             elif isinstance(e, CurrentSource):
                 terms, g = (sources[e.name],), None
-            elif previous is None:  # DC capacitor
+            elif companions is None:  # DC capacitor
                 terms, g = (0.,), None
             else:
-                g = float(e.capacitance) / dt
-                old_v = float(previous[a] - previous[b])
-                terms = (g * (v - old_v),)
+                model = companions[e.name]
+                terms, g = (model.value(v),), model.slope
             if g is not None:
                 asm.add_block([a, b], [a, b], [0., 0.], [[g, -g], [-g, g]])
             i = math.fsum(terms)
@@ -172,7 +247,7 @@ class Circuit:
                     factor = min(factor, limit / dv)
         return factor
 
-    def _solve(self, time, max_iterations, *, override=None, previous=None, dt=None):
+    def _solve(self, time, max_iterations, *, override=None, initial=None, companions=None):
         if (isinstance(max_iterations, (bool, np.timedelta64))
                 or not isinstance(max_iterations, Integral) or max_iterations < 1):
             raise ValueError("max_iterations must be a positive integer")
@@ -180,7 +255,7 @@ class Circuit:
         override = override or {}
         sources = {name: override[name] if name in override else e.at(time)
                    for name, e in self._sources.items()}
-        x = np.zeros(self._size) if previous is None else previous.copy()
+        x = np.zeros(self._size) if initial is None else initial.copy()
         n = len(self._nodes)
         # KCL rows have units of A, voltage-source equations have units of V.
         atol = np.full(self._size, 1e-12)
@@ -191,7 +266,7 @@ class Circuit:
             with warnings.catch_warnings(), np.errstate(over="raise", invalid="raise"):
                 warnings.simplefilter("error", MatrixRankWarning)
                 try:
-                    r, j, scale, currents = self._assemble(x, sources, previous, dt)
+                    r, j, scale, currents = self._assemble(x, sources, companions)
                     # Keep ground in local stamps. Remove its row and column to fix V(0)=0.
                     step = np.zeros_like(x)
                     step[1:] = spsolve(j[1:, 1:], -r[1:])
