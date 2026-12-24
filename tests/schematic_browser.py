@@ -74,6 +74,8 @@ class EditorTests(unittest.TestCase):
         p.locator("#stop").blur()
         for method in ("be", "trap", "bdf2", "sdirk2"):
             p.select_option("#method", method)
+            if method == "trap":
+                expect(p.locator("#methodHint")).to_contain_text("BDF2", timeout=1000)
             expect(p.locator("#results")).to_be_hidden()
             p.click("#run")
             expect(p.locator("#results")).to_be_visible()

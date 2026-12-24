@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from circuit import (Capacitor, Circuit, CircuitError, Diode, Inductor,
+from circuit import (Capacitor, Circuit, CircuitError, CurrentSource, Diode, Inductor,
                      Resistor, VoltageSource)
 
 
@@ -11,6 +11,26 @@ def ramp(storage, source=lambda t: t):
 
 
 class TransientMethods(unittest.TestCase):
+    def test_bdf2_weights_are_invariant_to_time_scale(self):
+        for s in (1., 1e308):
+            net = Circuit(VoltageSource("V", "in", "0", lambda t: t/s + 1),
+                          Resistor("R", "in", "out", 1.), Capacitor("C", "out", "0", s))
+            y = net.transient([-s, 0., s], method="bdf2")[-1].voltage["out"]
+            self.assertAlmostEqual(y, 1.2)
+
+    def test_trap_starts_constrained_storage_without_alternating_dc_error(self):
+        omega = 100 * math.pi
+        for source, kind in ((VoltageSource, Capacitor), (CurrentSource, Inductor)):
+            with self.subTest(kind=kind):
+                net = Circuit(source("S", "a", "0", lambda t: math.sin(omega*t)),
+                              kind("X", "a", "0", 1e-6))
+                points = net.transient([k/5000 for k in range(101)], method="trap")
+                for p in points[1:]:
+                    y = p.current["X"] if kind is Capacitor else -p.voltage["a"]
+                    self.assertAlmostEqual(y, 1e-6*omega*math.cos(omega*p.time), delta=5e-7)
+                self.assertEqual([p.method for p in points[:3]], ["dc", "be", "trap"])
+        self.assertEqual(ramp(Capacitor).transient([0, 1], method="trap")[1].method, "trap")
+
     def test_default_and_bad_method(self):
         c = ramp(Capacitor)
         times = (0., 1., 3.)

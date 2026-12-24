@@ -121,7 +121,8 @@ class Circuit:
     def transient(self, times, *, method="be", max_iterations=80) -> tuple[Point, ...]:
         """DC at the first time, then be, trap, bdf2 or sdirk2 on supplied times (s).
 
-        BDF2 starts with BE. SDIRK2 also samples sources inside each interval.
+        BDF2 starts with BE, as does trap for ideal source/storage constraints.
+        SDIRK2 also samples sources inside each interval.
         max_iterations is per stage. Only step endpoints are returned.
         """
         if not isinstance(method, str) or method not in _METHODS:
@@ -130,11 +131,12 @@ class Circuit:
         steps = [b - a for a, b in zip(times, times[1:])]
         if not steps or any(dt <= 0 or not math.isfinite(dt) for dt in steps):
             raise ValueError("expected at least two times with positive, finite intervals")
+        start_be = method == "bdf2" or (method == "trap" and self._constrained_storage())
         point, state = self._solve(times[0], max_iterations)
         points = [point]
         for time, dt in zip(times[1:], steps):
             prev = points[-1]
-            scheme = "be" if method == "bdf2" and len(points) == 1 else method
+            scheme = "be" if start_be and len(points) == 1 else method
             extra_updates = 0
             if scheme == "sdirk2":
                 h = _GAMMA * dt
@@ -157,6 +159,26 @@ class Circuit:
             points.append(replace(point, iterations=point.iterations + extra_updates, method=scheme))
         return tuple(points)
 
+    def _constrained_storage(self):
+        """Detect C/voltage-source loops and L/current-source cutsets.
+
+        The DC derivative is zero but the ideal source can prescribe a
+        nonzero initial slope. Trap would propagate that mismatch with
+        alternating sign. Take one BE step to initialize the derivative.
+        """
+        nets = DisjointSet(self._nodes)
+        for e, _, _ in self._branches:
+            if isinstance(e, Capacitor):
+                nets.merge(e.p, e.n)
+        for e, _, _ in self._branches:
+            if isinstance(e, (VoltageSource, Amplifier)) and not nets.merge(e.p, e.n):
+                return True
+        for e, _, _ in self._branches:
+            if isinstance(e, (Resistor, Diode)):
+                nets.merge(e.p, e.n)
+        return any(isinstance(e, CurrentSource) and not nets.connected(e.p, e.n)
+                   for e, _, _ in self._branches)
+
     def _companions(self, prev, h, *, older=None, derivative=None, weight=0.):
         """Freeze the history once per stage, outside the Newton iterations."""
         if h <= 0.:
@@ -164,7 +186,9 @@ class Circuit:
         if older is not None:
             # BDF2: (1+w) * new divided difference - w * old one.
             last = prev.time - older.time
-            weight = h / (last + h)
+            # Compute h / (last + h) without overflowing the sum.
+            scale = max(last, h)
+            weight = (h / scale) / (last / scale + h / scale)
         models = {}
         for e, _, _ in self._branches:
             if not isinstance(e, (Capacitor, Inductor)):
