@@ -10,6 +10,21 @@
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
 
+## 一維 Poisson 與 Ghost Cell
+
+下載[互動圖解](prototypes/Device-Lab-ghost.html)後用瀏覽器開啟。每區選 4 點，按「寫回殘差」，比較 A 區的第 4 點與 B 區的第 5 點。橘色是鄰區的唯讀副本，紫色是接觸端。切換到 C 區看最後一區還有幾個有效頂點。再選「增加電荷」及「全域修正」，觀察第 5 點的電荷如何影響其他區塊。
+
+在 [Colab 開啟實驗](https://colab.research.google.com/github/sorrowful123/Electronic-device-X-circuit-Simulator/blob/device-solver/examples/M5-Poisson-Ghost.ipynb)，或下載[單檔筆記本](examples/M5-Poisson-Ghost.ipynb)到 Colab 選「檔案 → 上傳筆記本」。選「執行階段 → 變更執行階段類型 → GPU」，再「全部執行」。同一條線分成 65,536、262,144 和 1,048,576 段，每次解一個問題。筆記本內含圖解和原始碼。完成後取得 `m5-ghost.json`，重跑會加編號。
+
+也可在倉庫根目錄用 Python、NumPy 和 SciPy 重現。GPU 測試另需 NVIDIA CUDA 與相容的 CuPy。
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -m examples.poisson_benchmark --gpu off --out m5-cpu.json
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -m examples.poisson_benchmark --gpu required --out m5-ghost.json
+```
+
+第二條若無 GPU 或 CUDA 驗證失敗，保留可用結果並回傳狀態碼 2。只有 `gpu.status` 為 `measured` 才採用整份 GPU 比較。先看誤差，再分開比較 `stencils` 的局部殘差、`solve` 的純求解與 `total` 的含傳輸總時間。詳見[實驗與限制](docs/decisions/scientific/SDR-0010-poisson-gpu.md)。這條研究路徑獨立於正式 GUI。
+
 ## 二維靜電與 CAD
 
 在倉庫根目錄用 Python 3、NumPy、SciPy 執行 `python3 -B -m gui`，開啟 [二維靜電工作台](http://127.0.0.1:3000/plane)。建議先體驗一次改網實驗。

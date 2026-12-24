@@ -1,11 +1,17 @@
 # 最新交接
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
 >
-> **本輪從 `12e7dce` 接續**　M4 固定網格二維靜電與 CAD 首版完成。物理核心 `2cb2003`、轉換器 `8daa22c`、工作台及實體邊鏈 `c1e42a9`、獨立審查與回歸修正 `633bd6c`。收尾為文件，無待併入程式變更。用 `python3 -B -m gui` 開啟 [工作台](http://127.0.0.1:3000/plane)，比較整面與中央一半電極。見[操作](../README.md#二維靜電與-cad)及[驗證指令](DEVELOPMENT_STATUS.md#m4-固定網格二維靜電工作台)。工作區另有 Device-Lab-M4.zip 與畫面，未納入版本庫。
+> **M5 從 `3baff0f` 接續**　`23fb1f0` 新增[一維 Poisson 與 Ghost Cell](../README.md#一維-poisson-與-ghost-cell)獨立實驗。先解一個大型一維系統。每區最多 256 個內部頂點，左右各讀一個相鄰電位。只有殘差使用分區模板，初解與一次修正皆沿全線求解。[互動圖解](../prototypes/Device-Lab-ghost.html)和[Colab 筆記本](../examples/M5-Poisson-Ghost.ipynb)可獨立下載。工作區另存圖解、畫面、筆記本副本及 M5-CPU.json。收尾為文件，無待併入程式修改。
+>
+> **本輪驗證**　[219 項單元與 2 項瀏覽器測試](DEVELOPMENT_STATUS.md#m5-一維分區與-ghost-cell)通過。筆記本已跑完本機 CPU 路徑。[百萬段三對角初解](decisions/scientific/SDR-0010-poisson-gpu.md)逐列殘差通過，最大離散誤差仍達 6.46 × 10⁻⁷ V，一次修正後降至 4.65 × 10⁻¹³ V。兩版 CUDA 核心通過編譯。這台環境無 NVIDIA GPU，連往 Colab 收到 HTTP 403。裝置求解和加速比未驗證。
+>
+> **下一步**　在 Colab NVIDIA GPU 執行筆記本並檢查 `m5-ghost.json`。先核對指紋前綴 `be904e6d8a18`、`gpu.status`、三組單例的電位誤差與守恆，再比較同機 CPU、CUDA 直接讀取和 Ghost 版。分開檢查 128／256／512 點的局部計時與 256 點完整求解的純求解和含傳輸耗時。若失敗先看 `gpu.reason`。保留[後端選型與效能門檻](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗)待實測。
+>
+> **M4 基準**　從 `12e7dce` 接續。M4 固定網格二維靜電與 CAD 首版完成。物理核心 `2cb2003`、轉換器 `8daa22c`、工作台及實體邊鏈 `c1e42a9`、獨立審查與回歸修正 `633bd6c`。收尾為文件，無待併入程式變更。用 `python3 -B -m gui` 開啟 [工作台](http://127.0.0.1:3000/plane)，比較整面與中央一半電極。見[操作](../README.md#二維靜電與-cad)及[驗證指令](DEVELOPMENT_STATUS.md#m4-固定網格二維靜電工作台)。工作區另有 Device-Lab-M4.zip 與畫面，未納入版本庫。
 >
 > **驗證與限制**　205 項單元、9 項工作台、117 項原型瀏覽器及一維 Poisson 腳本通過。[末兩組改網](decisions/scientific/SDR-0005-rectangular-poisson.md#m4-固定網格與局部電極)電容相差 0.17%，探針場向量相差 0.51%。只支援矩形域，GUI 由水平垂直 CAD 建矩形網格。Python 已比較矩形、非鈍角三角形與帶電混合接縫。各自重建[約束邊鏈](decisions/technical/TDR-0003-mesh.md#m4-的實體線段和跨網格物理)，未決定通用三角化或動態改網法。
 >
-> **下一步**　無已知 M4 阻塞。[M5 先回到一維驗證 GPU](decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)。先核對可用實體 GPU、精度及求解後端，用一維 Poisson 對照單例與獨立批次的誤差和含傳輸耗時。硬體與門檻待定。一維速度不能判定二維三角化。未來[暫態優先驗證二層迭代](decisions/technical/TDR-0001-architecture.md#暫態耦合與改網)，保留全耦合。兩者都需保留已接受步的載子與電荷歷史。跨分支端點草案仍待另一分支審閱。
+> **後續**　一維速度不能判定二維三角化。未來[暫態優先驗證二層迭代](decisions/technical/TDR-0001-architecture.md#暫態耦合與改網)，保留全耦合。兩者都需保留已接受步的載子與電荷歷史。跨分支端點草案仍待另一分支審閱。
 >
 > **M3 基準**　從 `60fcfc8` 接續。M3 一維矽 PN 接面完成。[熱平衡](../device/pn.py) `f588ab4`、[正逆偏掃描](../device/pn_solver.py)與匯出 `6dc329b`、[工作台](../README.md#一維矽-pn-接面) `15d8046`、審查修正及加密驗收 `e148c80`。執行 `python3 -B -m gui`，開啟 `/pn`，點 −0.2 V，比較 SRH 開關對逆偏電流和淨產生的影響。既有電路的 [VSVO 驗證](DEVELOPMENT_STATUS.md#vsvo-自動步長與階數)仍適用。
 >
