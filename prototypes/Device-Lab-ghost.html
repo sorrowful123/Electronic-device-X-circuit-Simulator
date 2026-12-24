@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Device Lab · Ghost Cell 分區實驗</title>
+<style>
+:root{--ink:#143544;--muted:#526d7c;--bg:#f2f6f8;--rule:#d9e3ea;--green:#007667;--mint:#dcf5ed;--ghost:#9c4a0b;--peach:#fff0d8;--blue:#5940a6;--lav:#eeeaff;font:15px/1.55 system-ui,"Noto Sans CJK TC",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,p,pre{margin:0}button,select{font:inherit;font-size:14px;border-radius:8px;border:1px solid var(--rule);background:white;color:var(--ink);padding:7px 13px;font-weight:550;cursor:pointer}button:hover,select:hover{border-color:#58aa9c}button:focus-visible,select:focus-visible{outline:3px solid #73bfaf}button[aria-pressed=true]{background:var(--mint);border-color:#68ac9e;color:#046559}button:disabled{cursor:default;opacity:.6}
+header{background:#103541;color:white}header>div,main{width:min(1210px,95%);margin:auto}
+header>div,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header>div{height:66px}header strong{font:700 20px Arial;letter-spacing:-.6px}header svg{width:32px;height:32px}header span{color:#b9d2da;font-size:14px}header b{color:#8ae5cb;font:600 13px monospace}
+main{padding:22px 0 42px}.push{margin-left:auto}h1{font-size:25px}h2{font-size:17px}.muted,small{color:var(--muted);font-size:13px}p{font-size:14px}button.primary{background:var(--green);border-color:var(--green);color:white}.pill{border-radius:20px;padding:4px 11px;font-size:13px;background:var(--lav);color:var(--blue);font-weight:600}
+.mode{display:flex}.mode button:first-child{border-radius:8px 0 0 8px}.mode button+button{border-radius:0 8px 8px 0;margin-left:-1px}
+.panel{background:white;border:1px solid var(--rule);border-radius:15px;padding:19px;min-width:0}
+#steps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:19px 0 14px}#steps button{display:flex;align-items:center;gap:9px;justify-content:center;padding:10px 0}
+#steps b{border-radius:50%;background:#ebf0f5;display:grid;place-items:center;width:24px;height:24px;font:600 13px monospace}
+#steps [aria-pressed=true] b{background:var(--green);color:white}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}.key{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:5px}
+.own{background:var(--mint);color:var(--green);border:1px solid #50b297}.halo{background:var(--peach);color:var(--ghost);border:1px dashed #c97e32}.contact{background:var(--lav);color:var(--blue);border:1px solid #ae9deb}
+#blocks{display:flex;gap:5px}#blocks button{padding:4px 12px}#fields{position:relative;padding:10px 0 16px}#paths{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.name{font:600 12px/1.6 monospace;color:var(--muted);letter-spacing:.7px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:11px 0 9px}
+.strip{display:grid;gap:4px;grid-template-columns:repeat(12,minmax(0,1fr));position:relative}.strip>*{text-align:center;padding:8px 0;border-radius:7px;min-width:0;line-height:1.4}.strip b{font:600 16px/1.55 ui-monospace,monospace;display:block}.strip small{font:12px/1.4 ui-monospace,monospace;color:inherit}
+.idle,.inactive{background:#f2f5f8;color:#577180;border:1px solid #e2e9ed}.inactive{background:repeating-linear-gradient(-45deg,#eef2f5,#eef2f5 4px,#f7f9fa 4px,#f7f9fa 8px)}
+#tileBox{background:#f6fafb;border:1px solid var(--rule);padding:0 12px 11px;margin-top:58px;border-radius:11px}
+#tile{margin:auto;max-width:calc(var(--slots) * 98px);grid-template-columns:repeat(var(--slots),minmax(0,1fr))}
+#tile .active{background:var(--green);color:white;box-shadow:0 0 0 2px #fff,0 0 0 4px #45ac9b}
+#tile .neighbor{outline:2px solid currentColor;outline-offset:1px}
+.tagline{padding:10px 0 2px;text-align:center;color:#426372;font-size:13px}#writes{margin-bottom:13px}#writes>*{padding:4px 0}
+#note{background:#edf8f5;color:#20584f;border-radius:9px;padding:12px;min-height:68px;display:flex;align-items:center}
+#console{display:flex;flex-direction:column;gap:13px}#console .focus{background:#103541;color:white;border-radius:11px;padding:15px 14px}.focus .row{flex-wrap:nowrap;gap:5px;justify-content:space-between}.focus .row b{font:500 18px monospace;text-align:center}.focus small{display:block;color:#bad4da;font-size:12px}.focus em{color:#70dfc1;font-style:normal}
+#equation{font:14px/1.7 monospace;color:#cbe6e9;padding-top:10px;margin-top:12px;border-top:1px solid #38606d}#outcome{font:bold 24px/1.5 monospace;color:#82edd0}
+#cost{padding:11px 0;border-block:1px solid var(--rule)}#cost b{font:600 17px/1.6 monospace;color:var(--green)}
+#action{margin-top:auto;display:flex;gap:7px}#action .primary{flex:1}.lower{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:28px}.lower p{margin:7px 0 0}code{color:var(--green);font-weight:600}#finalError{font:600 14px monospace;color:var(--green)}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600}pre{font:13px/1.65 monospace;background:#123443;color:#e3f7f7;overflow:auto;border-radius:10px;padding:14px;margin-top:12px}
+@media(max-width:1030px){.grid,.lower{grid-template-columns:1fr}#console{display:grid;grid-template-columns:1fr 1fr}#console h2,#action{grid-column:1/-1}.focus{grid-row:span 3}.strip{gap:3px}}
+@media(max-width:690px){
+ header>div{height:54px}header span{display:none}main{padding-top:14px}h1{font-size:20px}h2{font-size:15px}.row{gap:7px}
+ #top .push{margin-left:0}#top h1{width:100%}#steps{gap:3px;margin-top:14px}#steps button{font-size:12px;flex-direction:column;gap:4px;padding:7px 0}
+ .panel{padding:12px}#legend{margin-left:0;width:100%}#blocks button{padding:4px 8px}.strip{gap:2px}.strip b{font-size:12px}.strip small{font-size:10px}#global small,#writes small{display:none}#tileBox{padding-inline:5px}
+ .strip>*{border-radius:5px}.name{font-size:11px;letter-spacing:0}#console{display:flex}#tile small{font-size:10px}#tileBox.wide #tile small{display:none}
+ .lower{gap:14px}.focus .row{justify-content:space-around}#top button,#top select{padding-inline:9px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><div><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5cdbbe"/><path d="M4 18h5c4 0 4-11 8-11s3 20 7 20 2-10 7-10" stroke="#103541" stroke-width="3" fill="none"/></svg>
+<strong>Device Lab</strong><span>／　元件模擬器</span><b class="push">M5　·　POISSON 1D</b></div></header>
+<main>
+ <div class="row" id="top">
+  <h1>Ghost Cell 如何跨區讀取鄰點？</h1>
+  <div class="mode push"><button id="shiftMode">電位擾動</button><button id="sourceMode">增加電荷</button></div>
+  <label>每區頂點 <select id="width"><option>2</option><option selected>4</option><option>8</option></select></label>
+ </div>
+ <div id="steps" aria-label="步驟"></div>
+ <div class="grid">
+  <section class="panel">
+   <div class="row"><h2>一個區塊的資料流</h2>
+    <div class="row push" id="legend"><small><i class="key own"></i>負責寫入</small><small><i class="key halo"></i>鄰區副本</small><small><i class="key contact"></i>實體接觸</small></div>
+   </div>
+   <div class="row" style="margin-top:12px"><small>選擇區塊</small><div id="blocks"></div><span class="pill push" id="tail"></span></div>
+   <div id="fields">
+    <div class="name"><span>GLOBAL　全域電位 φ⁰</span><span>V</span></div>
+    <div class="strip" id="global"></div>
+    <div id="tileBox">
+     <div class="name"><span id="blockLabel"></span><span id="barrier"></span></div>
+     <div class="strip" id="tile"></div>
+     <div class="tagline" id="tileHint"></div>
+    </div>
+    <svg id="paths" aria-hidden="true"></svg>
+   </div>
+   <div class="name"><span id="writeName"></span><span id="writeUnit"></span></div>
+   <div class="strip" id="writes"></div>
+   <p id="note" aria-live="polite"></p>
+  </section>
+  <section class="panel" id="console">
+   <div class="row"><h2>執行緒探針</h2><span class="pill push" id="thread"></span></div>
+   <div class="focus"><div id="values" class="row"></div>
+    <div id="equation"></div><div id="outcome"></div>
+   </div>
+   <p id="why"></p>
+   <div id="cost"></div>
+   <div id="action"><button id="previous">上一步</button><button id="next" class="primary">下一步 →</button></div>
+  </section>
+ </div>
+ <section class="panel lower">
+  <div><h2>試試第 5 點</h2><p id="experiment"></p><p class="muted">單位長度 1 m，ε = 1 F/m，11 段等距，兩端 0 V。初始參考解為 4x(1−x) V，ρ = 8 C/m³。這裡用可手算的輸入示範一次修正。</p></div>
+  <div><h2>放大到 1,048,576 段</h2><p>每區 256 個內部頂點，共 4,096 區。最後一區 255 點有效。每區暫存 258 個雙精度電位，占 2,064 bytes。Colab 另用正弦解析解對照。</p>
+  <p id="finalError"></p></div>
+ </section>
+ <details class="panel"><summary>查看 CUDA 偽程式與全域修正公式</summary>
+ <pre>start = blockIdx.x * B
+count = min(B, N - 1 - start)
+t = threadIdx.x
+i = start + t + 1
+if t &lt; count: tile[t+1] = phi[i]
+if t == 0:
+    tile[0]       = phi[start]
+    tile[count+1] = phi[start+count+1]
+__syncthreads()                  // 區塊內的所有執行緒先到此處
+if t &gt;= count: return
+F_left  = g[i-1] * (tile[t]   - tile[t+1])
+F_right = g[i]   * (tile[t+1] - tile[t+2])
+d[i] = q[i] - (F_right - F_left)   // 每列由單一執行緒寫入</pre>
+ <p>g = ε / h。第 i 點的控制長度乘 ρ 得到 qᵢ。所有區塊寫完後，在同一 CUDA stream 上用全域前綴和解 Aδφ = d。令 S₀ = 0，Sᵢ = Σⱼ₌₁ⁱ dⱼ，則 F₀ = −Σᵢ(Sᵢ/gᵢ) / Σᵢ(1/gᵢ)。從 δφ₀ = 0 累積每段的 −(F₀ + Sᵢ) / gᵢ，得到修正電位，兩端的修正均為零。</p>
+ </details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const titles=['載入電位','區內同步','計算通量','寫回殘差','全域修正'];
+const N=11, h=1/N, cells=Array.from({length:N+1},(_,i)=>i);
+let B=4, block=0, focusPoint=4, step=1, source=false;
+const fmt=(v,n=4)=>(Math.abs(v)<.5*10**-n?0:v).toFixed(n).replace('-','−');
+const label=k=>String.fromCharCode(65+k);
+const press=(id,value)=>$(id).setAttribute('aria-pressed',value);
+const kind=(i,lo,hi)=> i===0 || i===N ? 'contact' : i>=lo && i<=hi?'own':i===lo-1 || i===hi+1?'halo':'idle';
+function arrows(){
+ const r=$('fields').getBoundingClientRect();
+ const paths=[];
+ for (const slot of $('tile').querySelectorAll('[data-index]')) {
+  const a=$('g'+slot.dataset.index).getBoundingClientRect(),b=slot.getBoundingClientRect();
+  const x=a.left+a.width/2-r.left, y=a.bottom-r.top+3, u=b.left+b.width/2-r.left, v=$('tileBox').offsetTop-2;
+  const color=slot.classList.contains('halo')?'#bf691e':slot.classList.contains('contact')?'#8672c3':'#369c89';
+  paths.push(`<path d="M${x},${y} C${x},${y+21} ${u},${v-21} ${u},${v}" stroke="${color}" stroke-width="1.6" fill="none" ${slot.classList.contains('halo')?'stroke-dasharray="4 3"':''}/><path d="M${u-4},${v-5}l4,5 4,-5" stroke="${color}" fill="none"/>`);
+ }
+ $('paths').innerHTML=paths.join('');
+}
+function render(){
+ const lo=1+B*block, hi=Math.min(N-1,lo+B-1), count=hi-lo+1;
+ const p=cells.map(i=>4*i*h*(1-i*h)+(!source && i===5 ? .02 : 0));
+ p[N]=0;
+ const q=cells.map(i=>8*h+(source && i===5 ? .4 : 0));
+ const flux=cells.slice(0,N).map(i=>(p[i]-p[i+1])/h);
+ const d=new Float64Array(N+1);
+ // Stage each block separately, then write only the owned rows into d.
+ for(let a=1;a<N;a+=B){
+  const b=Math.min(N-1,a+B-1), tile=p.slice(a-1,b+2);
+  for(let t=0;t<=b-a;t++) d[a+t]=q[a+t]-((tile[t+1]-tile[t+2])/h-(tile[t]-tile[t+1])/h);
+ }
+ let sum=0;
+ const S=cells.slice(0,N).map(i=>sum+=d[i]);
+ const f0=-S.reduce((a,b)=>a+b)/N, delta=[0];
+ for(const s of S) delta.push(delta.at(-1)-(s+f0)*h);
+ delta[N]=0;
+ const errors=cells.map(i=>Math.abs(p[i]+delta[i]-(4*i*h*(1-i*h)+(source ? .4*Math.min(i,5)*h*(1-Math.max(i,5)*h):0))));
+ const i=focusPoint;
+ press('sourceMode',source); press('shiftMode',!source);
+ $('steps').innerHTML=titles.map((title,j)=>`<button data-step="${j+1}" aria-pressed="${step===j+1}"><b>${j+1}</b>${title}</button>`).join('');
+ $('blocks').innerHTML=Array.from({length:Math.ceil((N-1)/B)},(_,j)=>`<button data-block="${j}" aria-pressed="${j===block}">${label(j)}</button>`).join('');
+ $('tail').textContent=count+' / '+B+' 有效';
+ $('global').innerHTML=cells.map(j=>`<div id="g${j}" class="${kind(j,lo,hi)}"><b>${j}</b><small>${fmt(p[j],3)}</small></div>`).join('');
+ $('tileBox').style.setProperty('--slots',B+2);
+ $('tileBox').classList.toggle('wide',B>4);
+ $('tile').innerHTML=cells.slice(lo-1,hi+2).map(j=>{
+   const owns=j>=lo && j<=hi,cls=kind(j,lo,hi);
+   const outline=j===i?'active':Math.abs(i-j)===1 && step>=3?'neighbor':'';
+   return `<button data-index="${j}" class="${cls} ${outline}" title="φ${j} = ${fmt(p[j])} V" ${owns?'':'disabled'}><b>${j}</b><small>${owns?'t'+(j-lo):cls==='halo'?'Ghost':'接觸'}</small></button>`;
+ }).join('')+Array(B-count).fill('<span class="inactive"><b>–</b><small>閒置</small></span>').join('');
+ $('blockLabel').textContent='SHARED　區塊 '+label(block);
+ $('barrier').textContent=step===1?'讀取 φ⁰':'已同步 ✓';
+ $('tileHint').textContent=step===2?'所有 '+B+' 條執行緒都通過 __syncthreads()，再讓閒置者退出。':'點選綠色頂點，查看對應執行緒';
+ $('writeName').textContent=step===5?'全域修正量 δφ':'輸出陣列 d = q − Aφ⁰';
+ $('writeUnit').textContent=step===5?'V':'C/m²';
+ $('writes').innerHTML=cells.map(j=>{
+   const show=step===5 || (step===4 && j>=lo && j<=hi), v=step===5?delta[j]:d[j];
+   return `<div data-index="${j}" data-value="${v}" class="${show?j===0||j===N?'contact':'own':'idle'}"><b>${j}</b><small>${show?fmt(v,3):'·'}</small></div>`;
+ }).join('');
+ $('note').textContent=[
+ '區塊 '+label(block)+' 讀入第 '+lo+' 至 '+hi+' 點。再把第 '+(lo-1)+' 和 '+(hi+1)+' 點放在兩側，作為唯讀資料。',
+ '同步只涵蓋一個區塊。不同區塊都從全域記憶體讀同一版 φ⁰，彼此不透過 shared memory 傳值。',
+ '第 '+i+' 點需要左、中、右三個電位。共用邊的通量在兩列中符號相反，內部相加時抵消。',
+ '每條有效執行緒只寫自己的一列。圖中標出區塊 '+label(block)+' 寫入的位置，其他區塊同時寫各自的範圍。',
+ '等整個 kernel 結束，所有區塊的 d 才一起交給全域前綴和。解出 δφ 後一次更新電位。'
+ ][step-1];
+ $('thread').textContent='t'+(i-lo)+' → 點 '+i;
+ $('values').innerHTML=[i-1,i,i+1].map(j=>`<b><small>φ${j}</small>${fmt(p[j],3)}</b>`).join('');
+ $('equation').innerHTML=`左通量 <em>${fmt(flux[i-1])}</em><br>右通量 <em>${fmt(flux[i])}</em><br>q = ${fmt(q[i])} C/m²<br>d = q − (右通量 − 左通量)`;
+ $('outcome').textContent=step===5?'δφ = '+fmt(delta[i])+' V':'d = '+fmt(d[i]);
+ $('why').textContent=step===5?'修正後 φ'+i+' = '+fmt(p[i]+delta[i],6)+' V。兩端接觸電位保持固定。':
+   [i-1,i+1].some(j=>kind(j,lo,hi)==='halo')?'這條執行緒讀到鄰區的 Ghost 副本。副本沒有自己的方程，也不增加未知數。':'這條執行緒可以從區內或實體接觸讀到完整的三點資料。';
+ $('cost').innerHTML=`<small>本區讀取全域電位的次數</small><br><b>${3*count} → ${count+2}</b>　<small>直接讀取 → 區內暫存</small><br><small>這是程式層的讀取次數。快取、同步與記憶體合併都會影響實際速度。</small>`;
+ $('experiment').textContent=source?'在第 5 點增加 0.4 C/m²。即使只有一列源項改變，電位修正也會傳到其他區塊。點「全域修正」觀察。':'將第 5 點電位提高 20 mV。每區 4 點時，第 4 點從 Ghost 讀到鄰區的變化。比較第 4、5、6 點的殘差。';
+ $('finalError').textContent=step===5?'修正後最大解析誤差 '+fmt(Math.max(...errors),6)+' V':'';
+ $('next').textContent=step===5?'重新示範 ↻':'下一步 →';
+ $('previous').disabled=step===1;
+ arrows();
+}
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b){step=+b.dataset.step;render();}};
+$('blocks').onclick=e=>{const b=e.target.closest('button');if(b){block=+b.dataset.block;focusPoint=1+block*B;render();}};
+$('tile').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){focusPoint=+b.dataset.index;render();}};
+$('width').onchange=e=>{B=+e.target.value;block=Math.floor((focusPoint-1)/B);render();};
+$('sourceMode').onclick=()=>{source=true;step=1;render();};
+$('shiftMode').onclick=()=>{source=false;step=1;render();};
+$('next').onclick=()=>{step=step%5+1;render();};
+$('previous').onclick=()=>{step=Math.max(1,step-1);render();};
+window.addEventListener('resize',arrows);
+render();
+document.fonts.ready.then(arrows);
+</script>
+</body></html>
