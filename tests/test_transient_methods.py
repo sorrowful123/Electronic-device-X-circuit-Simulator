@@ -68,3 +68,47 @@ class TransientMethods(unittest.TestCase):
     def test_sdirk_requires_representable_interior_time(self):
         with self.assertRaisesRegex(ValueError, "stage"):
             ramp(Capacitor).transient([1., math.nextafter(1., 2.)], method="sdirk2")
+
+
+class MethodComparison(unittest.TestCase):
+    def test_smooth_rc_order(self):
+        from examples.transient_methods import rc
+        for method in ("be", "trap", "bdf2", "sdirk2"):
+            with self.subTest(method=method):
+                errors = [abs(rc(method, n)[-1].voltage["out"] - math.exp(-1))
+                          for n in (20, 40, 80)]
+                for a, b in zip(errors, errors[1:]):
+                    self.assertAlmostEqual(a / b, 2 if method == "be" else 4, delta=.25)
+
+    def test_lossless_lc_energy_and_phase(self):
+        from examples.transient_methods import lc, lc_metrics
+        results = {}
+        for method in ("be", "trap", "bdf2", "sdirk2"):
+            points = lc(method)
+            self.assertEqual(len(points), 441)
+            self.assertLess(max(p.kcl_error for p in points), 1e-10)
+            results[method] = lc_metrics(points)
+        self.assertAlmostEqual(results["trap"]["energy"], 1., places=11)
+        self.assertAlmostEqual(results["trap"]["lag"], 7.37493, places=4)
+        self.assertAlmostEqual(results["be"]["energy"], 5.83058e-5, places=9)
+        self.assertTrue(.8 < results["bdf2"]["energy"] < .95)
+        self.assertTrue(.995 < results["sdirk2"]["energy"] < 1.)
+        self.assertLess(abs(results["sdirk2"]["lag"]), 4.)
+
+    def test_nonlinear_rectifier_against_reduced_ode(self):
+        from examples.transient_methods import rectifier_reference
+        from examples.rectifier import simulate, metrics
+        times = [i / 10000 for i in range(401)]
+        voltage, current = rectifier_reference(times)
+        diode = Diode("D", "a", "b")
+        for t, v, i in zip(times, voltage, current):
+            vd = 5 * math.sin(100 * math.pi * t) - v - 100 * i
+            self.assertAlmostEqual(diode.iv(vd)[0], i, delta=1e-12)
+        for method in ("be", "trap", "bdf2", "sdirk2"):
+            with self.subTest(method=method):
+                points = simulate(100, cycles=2, method=method)
+                self.assertEqual([p.time for p in points], times)
+                self.assertLess(max(abs(p.voltage["out"]-v) for p,v in zip(points, voltage)),
+                                .035 if method == "be" else .005)
+                self.assertLess(max(p.kcl_error for p in points), 1e-10)
+                self.assertEqual(metrics(points)["charge_error"] is None, method != "be")
