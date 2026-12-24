@@ -67,6 +67,32 @@ class EditorTests(unittest.TestCase):
         expect(p.locator("#results")).to_be_hidden()
         self.assertEqual(next(e["value"] for e in self.save()["parts"] if e["id"] == "R2"), 2000)
 
+    def test_integrator_selection_roundtrip_and_legacy(self):
+        p = self.p
+        self.assertEqual(p.locator("#method option").count(), 4)
+        p.fill("#stop", "2")
+        p.locator("#stop").blur()
+        for method in ("be", "trap", "bdf2", "sdirk2"):
+            p.select_option("#method", method)
+            expect(p.locator("#results")).to_be_hidden()
+            p.click("#run")
+            expect(p.locator("#results")).to_be_visible()
+            expect(p.locator("#status")).to_contain_text("線性求解")
+            self.assertEqual(self.save()["analysis"]["method"], method)
+        doc = self.save()
+        p.select_option("#mode", "dc")
+        expect(p.locator("#method")).to_be_hidden()
+        self.load(doc)
+        expect(p.locator("#method")).to_be_visible()
+        expect(p.locator("#method")).to_have_value("sdirk2")
+        del doc["analysis"]["method"]
+        self.load(doc)
+        expect(p.locator("#method")).to_have_value("be")
+        doc["analysis"]["method"] = "bogus"
+        self.load(doc)
+        expect(p.locator("#status")).to_contain_text("無法")
+        expect(p.locator("#method")).to_have_value("be")
+
     def test_draw_snap_move_rotate_delete_undo_and_import(self):
         p = self.p
         p.click("#clear")

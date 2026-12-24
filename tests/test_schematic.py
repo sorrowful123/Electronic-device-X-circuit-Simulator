@@ -22,6 +22,27 @@ def divider():
 
 
 class SchematicTests(unittest.TestCase):
+    def test_analysis_method_controls_the_actual_waveform(self):
+        case = dict(version=1, models=[], analysis=dict(mode="tran", stop=.002, step=.001),
+                    parts=[part("V1", 1., wave="sin", frequency=250, offset=0.),
+                           part("R1", 1000.), part("C1", 1e-6), part("G1")],
+                    wires=[["V1:0", "R1:0"], ["R1:1", "C1:0"],
+                           ["V1:1", "G1:0"], ["C1:1", "G1:0"]])
+        legacy = solve_schematic(case)
+        out = legacy["nodes"]["C1:0"]
+        self.assertAlmostEqual(legacy["voltage"][out][-1], .25)
+        for method, expected in (("be", .25), ("trap", 4/9), ("bdf2", .4)):
+            case["analysis"]["method"] = method
+            result = solve_schematic(case)
+            self.assertAlmostEqual(result["voltage"][out][-1], expected)
+            self.assertEqual(result["linear_solves"], 5)
+        case["analysis"]["method"] = "sdirk2"
+        self.assertEqual(solve_schematic(case)["linear_solves"], 9)
+        for invalid in (None, [], "bogus"):
+            case["analysis"]["method"] = invalid
+            with self.assertRaises(ValueError):
+                solve_schematic(case)
+
     def test_hidden_nodes_and_shared_ground_do_not_mix_instances(self):
         case = divider()
         body = case["models"][0]["body"]

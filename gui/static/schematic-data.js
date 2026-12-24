@@ -21,7 +21,7 @@ export function component(type,id,x,y,angle=0){
   return part;
 }
 export function rectifier(){
-  return {version:1,name:"半波整流與濾波",models:[],analysis:{mode:"tran",stop:.2,step:.0001},
+  return {version:1,name:"半波整流與濾波",models:[],analysis:{mode:"tran",method:"be",stop:.2,step:.0001},
     parts:[
       {...component("V","V1",120,240,1),value:5,wave:"sin"},
       {...component("R","R1",240,120),value:100},
@@ -80,5 +80,7 @@ export function checkDocument(data){
   graph(data,null);
   const a=data.analysis;
   check(["dc","tran"].includes(a.mode)&&Number.isFinite(a.stop)&&Number.isFinite(a.step)&&a.step>0&&a.stop>0);
+  if(!Object.hasOwn(a,"method")) a.method="be";
+  check(["be","trap","bdf2","sdirk2"].includes(a.method));
   return data;
 }

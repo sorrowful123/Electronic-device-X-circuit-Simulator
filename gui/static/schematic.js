@@ -90,11 +90,13 @@ function refresh(){
   $("preset").hidden=!!scope;
   $("custom").hidden=!!scope;
   $("mode").value=doc.analysis.mode;
+  $("method").value=doc.analysis.method;
+  $("methodHint").textContent=$("method").selectedOptions[0].dataset.hint;
   $("timing").hidden=doc.analysis.mode==="dc";
   $("stop").value=Number((doc.analysis.stop*1e3).toPrecision(12));
   $("step").value=Number((doc.analysis.step*1e6).toPrecision(12));
   for(const key of ["stop","step"]) $(key).setCustomValidity("");
-  for(const id of ["step","stop","mode"]) $(id).disabled=!!scope;
+  for(const id of ["step","stop","mode","method"]) $(id).disabled=!!scope;
   $("models").innerHTML=doc.models.map(m=>'<div class="row"><button data-place="'+m.id+'" title="'+esc(sources[m.source])+'">'+
     esc(m.label)+'</button>'+(m.source==="sub"?'<button data-edit="'+m.id+'">編輯</button>':'')+'</div>').join("");
   $("modelHint").textContent=scope?"把標示名稱的接腳接到內部元件，地為全電路共用。":
@@ -387,6 +389,7 @@ $("file").onchange=async e=>{
   }catch(err){status("無法載入。"+err.message,true)}
 };
 $("mode").onchange=e=>change(()=>doc.analysis.mode=e.target.value);
+$("method").onchange=e=>change(()=>doc.analysis.method=e.target.value);
 for(const [key,factor] of [["stop",1000],["step",1e6]]){
   monitor($(key),"時間",true);
   $(key).onchange=e=>{
@@ -405,7 +408,7 @@ $("run").onclick=async()=>{
     const data=await response.json();
     if(request!==revision)return;
     if(!response.ok)throw Error(data.error);
-    status("求解完成 · "+data.time.length+" 個工作點");
+    status("求解完成 · "+data.time.length+" 個工作點 · 線性求解 "+data.linear_solves+" 次");
     display(data);
   }catch(err){if(request===revision)status(err.message,true)}
   finally{busy=false;actions()}

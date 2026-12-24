@@ -156,8 +156,10 @@ def solve_schematic(data: dict) -> dict:
                "步長須為正，最多 4000 步且步數乘元件數不得超過 40000。")
         n = round(stop/step)
         _check(math.isclose(stop/step, n, rel_tol=1e-12), "結束時間須為步長的整數倍。")
-        points = circuit.transient(stop * (i/n) for i in range(n+1))
+        points = circuit.transient((stop * (i/n) for i in range(n+1)),
+                                   method=analysis.get("method", "be"))
     return dict(nodes=nodes, time=[p.time for p in points],
+                linear_solves=sum(p.linear_solves for p in points),
                 voltage={k: [p.voltage[k] for p in points] for k in dict.fromkeys(nodes.values())},
                 current={k: [p.current[k] for p in points] for k in points[0].current},
                 kcl=max(p.kcl_error for p in points))

@@ -58,6 +58,13 @@
     <h2>模擬設定</h2>
     <label>分析方式<select id="mode"><option value="dc">DC 工作點</option><option value="tran">暫態分析</option></select></label>
     <div id="timing">
+      <label>積分方法<select id="method" aria-describedby="methodHint">
+        <option value="be" data-hint="一階，適合初步檢查。可能過度衰減振盪。">後向歐拉 · BE</option>
+        <option value="trap" data-hint="二階，適合 LC 共振。突變後若出現交替振鈴，請縮小步長。">梯形法 · TR</option>
+        <option value="bdf2" data-hint="二階，適合剛性電路。第一步採用後向歐拉。">後向差分 · BDF2</option>
+        <option value="sdirk2" data-hint="二階，每步求解兩個階段。可抑制快速衰減的成分。">隱式 RK · SDIRK2</option>
+      </select></label>
+      <p id="methodHint"></p>
       <label>結束時間 (ms)<input id="stop" type="number" step="any" min="0"></label>
       <label>時間步長 (µs)<input id="step" type="number" step="any" min="0"></label>
     </div>
