@@ -12,7 +12,11 @@ from scipy.cluster.hierarchy import DisjointSet
 from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
 from assembly import Assembly
-from .elements import Capacitor, CurrentSource, Diode, Resistor, VoltageSource, _real
+from .elements import (Amplifier, Capacitor, CurrentSource, Diode, Inductor,
+                       Resistor, VoltageSource, _real)
+
+
+_AUXILIARY = (VoltageSource, Inductor, Amplifier)
 
 
 class CircuitError(RuntimeError):
@@ -41,7 +45,7 @@ def _samples(values, label):
 
 
 class Circuit:
-    """Two-terminal branches with a shared reference node '0'."""
+    """MNA branches with a shared reference node '0'."""
 
     def __init__(self, *elements):
         nodes = {"0": 0}
@@ -49,13 +53,16 @@ class Circuit:
         self._branches = []
         self._sources = {}
         for e in elements:
-            if not isinstance(e, (VoltageSource, CurrentSource, Resistor, Capacitor, Diode)):
+            if not isinstance(e, (*_AUXILIARY, CurrentSource, Resistor, Capacitor, Diode)):
                 raise TypeError("unsupported element")
             if e.name in names:
                 raise ValueError(f"duplicate element {e.name}")
             names.add(e.name)
             a = nodes.setdefault(e.p, len(nodes))
             b = nodes.setdefault(e.n, len(nodes))
+            if isinstance(e, Amplifier):
+                for node in (e.plus, e.minus):
+                    nodes.setdefault(node, len(nodes))
             self._branches.append((e, a, b))
             if isinstance(e, (VoltageSource, CurrentSource)):
                 self._sources[e.name] = e
@@ -64,8 +71,8 @@ class Circuit:
         # Check ideal constraints before finite precision can mask singularity.
         connected = DisjointSet(nodes)
         for e in elements:
-            if isinstance(e, VoltageSource) and not connected.merge(e.p, e.n):
-                raise CircuitError(f"loop of ideal voltage sources at {e.name}")
+            if isinstance(e, _AUXILIARY) and not connected.merge(e.p, e.n):
+                raise CircuitError(f"loop of ideal voltage constraints at {e.name}")
         for e in elements:
             if isinstance(e, (Resistor, Diode)):
                 connected.merge(e.p, e.n)
@@ -73,8 +80,8 @@ class Circuit:
             floating = nodes.keys() - connected.subset("0")
             raise CircuitError(f"no DC path to ground from {sorted(floating)}")
         self._nodes = nodes
-        self._aux = {name: len(nodes) + k for k, name in enumerate(
-            name for name, e in self._sources.items() if isinstance(e, VoltageSource))}
+        aux = (e.name for e in elements if isinstance(e, _AUXILIARY))
+        self._aux = {name: len(nodes) + k for k, name in enumerate(aux)}
         self._size = len(nodes) + len(self._aux)
 
     def dc(self, *, max_iterations=80) -> Point:
@@ -108,12 +115,26 @@ class Circuit:
         scale = np.zeros(self._size)
         for e, a, b in self._branches:
             v = float(x[a] - x[b])
-            if isinstance(e, VoltageSource):
+            if isinstance(e, _AUXILIARY):
                 k = self._aux[e.name]
                 terms, g = (float(x[k]),), None
-                asm.add_block([a, b, k], [a, b, k], [0., 0., v - sources[e.name]],
-                              [[0, 0, 1], [0, 0, -1], [1, -1, 0]])
-                scale[k] = abs(sources[e.name])
+                asm.add_block([a, b], [k], [0., 0.], [[1], [-1]])
+                columns, slopes = [a, b], [1., -1.]
+                if isinstance(e, Amplifier):
+                    u, w = self._nodes[e.plus], self._nodes[e.minus]
+                    gain = float(e.gain)
+                    target = gain * (x[u] - x[w])
+                    columns.extend([u, w])
+                    slopes.extend([-gain, gain])
+                elif isinstance(e, Inductor):
+                    factor = 0. if previous is None else float(e.inductance) / dt
+                    target = 0. if previous is None else factor * (x[k] - previous[k])
+                    columns.append(k)
+                    slopes.append(-factor)
+                else:
+                    target = sources[e.name]
+                asm.add_block([k], columns, [v - target], [slopes])
+                scale[k] = abs(target)
             elif isinstance(e, Diode):
                 terms, g = e._linearize(v)
             elif isinstance(e, Resistor):

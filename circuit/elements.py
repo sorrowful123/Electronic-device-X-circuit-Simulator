@@ -50,6 +50,30 @@ class Capacitor(_Branch):
 
 
 @dataclass(frozen=True)
+class Inductor(_Branch):
+    inductance: float
+
+    def __post_init__(self):
+        super().__post_init__()
+        _real(self.inductance, "inductance in H", positive=True)
+
+
+@dataclass(frozen=True)
+class Amplifier(_Branch):
+    """Ideal infinite input impedance, V(p)-V(n) = gain * (V(plus)-V(minus))."""
+
+    plus: str
+    minus: str
+    gain: float
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not all(isinstance(s, str) and s.strip() for s in (self.plus, self.minus)):
+            raise ValueError("amplifier control nodes must be nonempty strings")
+        _real(self.gain, "gain")
+
+
+@dataclass(frozen=True)
 class _Source(_Branch):
     value: float | Callable[[float], float]
 
