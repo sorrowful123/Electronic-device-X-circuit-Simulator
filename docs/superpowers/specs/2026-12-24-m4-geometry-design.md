@@ -1,6 +1,6 @@
 # M4 固定網格二維靜電與 CAD 幾何
 
-**待審設計 · 2026-12-24**　已確認[先 M4、M5 先驗一維 GPU](../../decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)。以下是 M4 第一個可操作版本的提案。既有[繪圖原型](../../../prototypes/Device-Lab-regions.html)與[平板驗證](../../../examples/parallel_plate.py)可各自繼續使用。
+**確認實作範圍 · 2026-12-24**　已確認[先 M4、M5 先驗一維 GPU](../../decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)。以下是 M4 第一個可操作版本的範圍，另以非鈍角三角形驗證跨網格介面。既有[繪圖原型](../../../prototypes/Device-Lab-regions.html)與[平板驗證](../../../examples/parallel_plate.py)可各自繼續使用。
 
 ## 目標與第一個實驗
 
