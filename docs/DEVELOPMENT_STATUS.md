@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-24。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-25。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -20,6 +20,16 @@
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## M5 一維分區與 Ghost Cell
+
+**2026-12-25 · 研究交接**　從 `device-solver@961c3a3` 接續，補充 [SDR-0011](decisions/scientific/SDR-0011-m5-solvers.md) 的操作數、局部迭代與介面消去推導。只改文件。重跑下方單元測試 219 項通過，無失敗或跳過。未新增 GPU 實測。
+
+**Proposed · 討論用編號**　以下為本輪提出的研究項目，順序與編號均待確認。正式里程碑仍為 M5。
+
+| 暫編 | 研究題目 |
+| --- | --- |
+| M5.1–M5.3 | 一維 Poisson 操作成本、GPU 分區與 Ghost Cell、局部矩陣與 Block Jacobi |
+| M5.4–M5.6 | Schur 補與 Cyclic Reduction、Krylov 預條件器、多重網格 |
+| M5.7–M5.9 | 一維動態改網與守恆轉移、非線性 PN 求解對照、端點縮減與電路耦合 |
 
 2026-12-24 · `device-solver@23fb1f0`　[操作](../README.md#一維-poisson-與-ghost-cell) · [區界歸屬](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗) · [守恆、數值誤差及 CPU 實測](decisions/scientific/SDR-0010-poisson-gpu.md)
 

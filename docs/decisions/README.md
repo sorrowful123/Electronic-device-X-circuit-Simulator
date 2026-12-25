@@ -22,6 +22,7 @@
 | [SDR-0008](scientific/SDR-0008-function-domains.md) | 函數加減取聯集、乘除與巢狀函數取座標交集。[選取手繪區域後截去區域外的貢獻](scientific/SDR-0008-function-domains.md#手繪區域與公式條件) | 區域與公式條件合用、嚴格代入值檢查、缺項和非法值的區分、物理單位與求積 |
 | [SDR-0009](scientific/SDR-0009-circuit.md) | 以簡化二極體做非線性驗證，另用 RC 解析解及[半波整流與濾波](scientific/SDR-0009-circuit.md#正弦半波整流與濾波)檢查暫態 | [積分法比較](scientific/SDR-0009-circuit.md#積分法比較)及 [VSVO 誤差控制](scientific/SDR-0009-circuit.md#vsvo-誤差控制)已有驗證，接面儲電和模型校準待定 |
 | [SDR-0010](scientific/SDR-0010-poisson-gpu.md) | M5 先驗單一大型一維案例。記錄跨區通量、百萬段初解誤差與全域修正 | Colab GPU 實測、區塊大小、傳輸與全域求解成本 |
+| [SDR-0011](scientific/SDR-0011-m5-solvers.md) | 以操作數比較一維分區。區分讀鄰點與局部求解 | Block Jacobi、Krylov、多重網格、Schur 補、改網及端點縮減均在研究中 |
 
 ## 更新方法
 

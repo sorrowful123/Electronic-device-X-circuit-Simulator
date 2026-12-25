@@ -1,4 +1,8 @@
 # 最新交接
+> **2026-12-25 · `device-solver` · M5 研究交接**　基準 `961c3a3`。本次將[一維分區、局部迭代、Schur 補與多重網格](decisions/scientific/SDR-0011-m5-solvers.md)整理成研究紀錄。只更新文件，沒有待併入的程式變更。[M5.1–M5.9](DEVELOPMENT_STATUS.md#m5-一維分區與-ghost-cell)仍是提案。現有核心每條執行緒算一列殘差，前綴和負責全域求解。每條執行緒處理多點與局部求解均未實作。
+>
+> **驗證與下一步**　重跑 `python3 -B -W error -m unittest discover -q`，219 項通過。建議下次先固定一維異質介電線，移動分區交界，按[操作數模型](decisions/scientific/SDR-0011-m5-solvers.md#一次殘差的操作數)核對共用邊、電位與守恆，再比較局部迭代和介面消去。此步可在沒有 GPU 的環境進行。實體 GPU 求解仍待驗證，端點介面仍是草案。
+>
 > **M5 範圍確認 · `ce25659` 後續**　目前只有元件模擬器需要[自訂 GPU 核心與分區](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗)。先以單一大型元件比較每條執行緒負責不同頂點數時的運算、記憶體存取和同步次數。每條執行緒處理多個頂點的方案仍在討論。本次只更新決策與交接，實機驗證進度不變。
 >
 > **2026-12-24 · `device-solver`**　由 `776d6ab` 分出，負責元件、電路兩個模擬器及 Mixed-Mode 耦合。此開發線僅推送至 `origin/device-solver`。緊湊模型與神經網路由 `compact-ml` 另行開發。見[分工規劃](decisions/technical/TDR-0004-handoff.md#元件與電路模擬器的分工)。
@@ -7,7 +11,7 @@
 >
 > **本輪驗證**　[219 項單元與 2 項瀏覽器測試](DEVELOPMENT_STATUS.md#m5-一維分區與-ghost-cell)通過。筆記本已跑完本機 CPU 路徑。[百萬段三對角初解](decisions/scientific/SDR-0010-poisson-gpu.md)逐列殘差通過，最大離散誤差仍達 6.46 × 10⁻⁷ V，一次修正後降至 4.65 × 10⁻¹³ V。兩版 CUDA 核心通過編譯。這台環境無 NVIDIA GPU，連往 Colab 收到 HTTP 403。裝置求解和加速比未驗證。
 >
-> **下一步**　在 Colab NVIDIA GPU 執行筆記本並檢查 `m5-ghost.json`。先核對指紋前綴 `be904e6d8a18`、`gpu.status`、三組單例的電位誤差與守恆，再比較同機 CPU、CUDA 直接讀取和 Ghost 版。分開檢查 128／256／512 點的局部計時與 256 點完整求解的純求解和含傳輸耗時。若失敗先看 `gpu.reason`。保留[後端選型與效能門檻](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗)待實測。
+> **實機驗證待辦**　在 Colab NVIDIA GPU 執行筆記本並檢查 `m5-ghost.json`。先核對指紋前綴 `be904e6d8a18`、`gpu.status`、三組單例的電位誤差與守恆，再比較同機 CPU、CUDA 直接讀取和 Ghost 版。分開檢查 128／256／512 點的局部計時與 256 點完整求解的純求解和含傳輸耗時。若失敗先看 `gpu.reason`。保留[後端選型與效能門檻](decisions/technical/TDR-0003-mesh.md#m5-一維分區實驗)待實測。
 >
 > **M4 基準**　從 `12e7dce` 接續。M4 固定網格二維靜電與 CAD 首版完成。物理核心 `2cb2003`、轉換器 `8daa22c`、工作台及實體邊鏈 `c1e42a9`、獨立審查與回歸修正 `633bd6c`。收尾為文件，無待併入程式變更。用 `python3 -B -m gui` 開啟 [工作台](http://127.0.0.1:3000/plane)，比較整面與中央一半電極。見[操作](../README.md#二維靜電與-cad)及[驗證指令](DEVELOPMENT_STATUS.md#m4-固定網格二維靜電工作台)。工作區另有 Device-Lab-M4.zip 與畫面，未納入版本庫。
 >
