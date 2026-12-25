@@ -2,6 +2,8 @@
 
 更新日期 2026-12-25。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
+**元件求解方法查表**　[28 個求解步驟](DEVICE_SOLVER_GUIDE.md)與 [18 則注意事項](decisions/scientific/SDR-0012-device-checks.md)按編號對照。基準 `device-solver@fc823b8` 僅整理文件。重跑 `python3 -B -W error -m unittest discover -q`（219 項）及 `python3 -B -W error -m tests.pn_convergence`（1 項整合驗收，78 個目標點）均通過，無失敗或跳過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²，詳見 [M3 數值表](#m3-一維矽-pn-接面)。M5 實機狀態未變。
+
 ## 里程碑
 
 目前 M 系列涵蓋共用數學核心與元件模擬器。[M4 與 M5 起點已確認](decisions/technical/TDR-0003-mesh.md#m4-與-m5-的順序)。後續工作尚未逐項編號。

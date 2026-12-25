@@ -6,6 +6,7 @@
 
 - [最新交接](docs/DEVELOPMENT_HANDOFF.md) · [里程碑](docs/DEVELOPMENT_STATUS.md#里程碑) · [M2 後續研究提案](docs/DEVELOPMENT_STATUS.md#m2-後續研究提案) · [進度與驗證指令](docs/DEVELOPMENT_STATUS.md)
 - [專案概觀](docs/PROJECT_OVERVIEW.md) · [架構](docs/ARCHITECTURE.md) · [技術與學術決策](docs/decisions/README.md)
+- [半導體元件求解流程與方法表](docs/DEVICE_SOLVER_GUIDE.md) · [注意事項與驗證紀錄](docs/decisions/scientific/SDR-0012-device-checks.md)
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。

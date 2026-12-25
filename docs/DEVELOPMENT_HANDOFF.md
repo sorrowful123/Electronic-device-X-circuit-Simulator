@@ -1,4 +1,6 @@
 # 最新交接
+> **2026-12-25 · `device-solver` · 元件求解方法與驗證紀錄**　自 `fc823b8` 接續。新增[流程與方法表](DEVICE_SOLVER_GUIDE.md)及 [SDR-0012 注意事項](decisions/scientific/SDR-0012-device-checks.md)，只改文件。重跑 [219 項單元測試與 PN 網格驗收](DEVELOPMENT_STATUS.md)，78 個偏壓目標點均通過。工作區另有 PDF 與 Excel 閱讀版，未納入版本庫。無待併入程式修改。二維流向對照仍是建議，元件暫態、端點介面與實體 GPU 驗證未完成。M5 下一步仍建議固定材料交界並移動計算分區，核對共用邊與全域誤差。
+>
 > **2026-12-25 · `device-solver` · M5 研究交接**　基準 `961c3a3`。本次將[一維分區、局部迭代、Schur 補與多重網格](decisions/scientific/SDR-0011-m5-solvers.md)整理成研究紀錄。只更新文件，沒有待併入的程式變更。[M5.1–M5.9](DEVELOPMENT_STATUS.md#m5-一維分區與-ghost-cell)仍是提案。現有核心每條執行緒算一列殘差，前綴和負責全域求解。每條執行緒處理多點與局部求解均未實作。
 >
 > **驗證與下一步**　重跑 `python3 -B -W error -m unittest discover -q`，219 項通過。建議下次先固定一維異質介電線，移動分區交界，按[操作數模型](decisions/scientific/SDR-0011-m5-solvers.md#一次殘差的操作數)核對共用邊、電位與守恆，再比較局部迭代和介面消去。此步可在沒有 GPU 的環境進行。實體 GPU 求解仍待驗證，端點介面仍是草案。
