@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 飽和交界的連續性
+
+2026-12-26 · `compact-ml`　以 `53e368f` 為基準，只更新文件。[SDR-0003](decisions/scientific/SDR-0003-variation.md#飽和交界與電路求解)確認優先研究連續輸運，式（344）留作參考。[試算筆記](compact-saturation.md)記錄式（351–358）、參數、數值檢查與失準案例。分離輸運與平滑對照各檢查 2,450 個偏壓和尺寸組合，兩者在原交界的左右曲率皆趨近有限值。舊式、平滑對照與分離輸運各自重新校準後，在 108 條曲線的高汲壓輸出電導誤差中位數分別為 20.10%、19.77%、20.56%，另 72 條為 21.75%、22.12%、22.92%。無一致改善。
+
+重跑[局部 AD 檢查](compact-saturation.md#可重跑的局部自動微分檢查)時，Dense 和 Sparse 各 120 組通過。既有回歸用 `python3 -B -W error -m unittest tests.test_bsim3_body tests.test_bsim3_dc tests.test_bsim3_compare tests.test_auxiliary tests.test_flux_math`，38 項通過、無失敗或跳過。這些既有測試不含新候選式。完整四端 AD、端點電荷、多節點及暫態未測，正式算例不變。
+
 ### 通道長度與低電流偏差
 
 2026-12-26 · `compact-ml`　[保留式（245）供後續比較](decisions/scientific/SDR-0003-variation.md#保留通道長度對基板效應的影響)。沿用下節 D-Avg 的參數與積分方式，在 $V_{GS}=0.6$ V、$V_{DS}=1.8$ V、$V_{SB}=0$、$W=20$ μm 核對。短通道（0.5 μm）的 BSIM3 與 D-Avg 分別為 8.53、26.36 nA，長通道（5 μm）為 14.43、2.31 nA。這些是原模型的比較結果，式（245）尚未校準或驗證。
