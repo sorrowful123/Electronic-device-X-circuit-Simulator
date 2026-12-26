@@ -1,4 +1,6 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 電極設定參考**　從 `bcc7db6` 接續。已記錄 [GSS 接觸設定](decisions/technical/TDR-0005-gui.md#gss-電極設定參考)，供後續 CAD 與載子方程整合時比較。未選定新格式。重讀 [nMOS 基板分流與 24 項回歸結果](DEVELOPMENT_STATUS.md#電極設定與基板分流)，現有基準仍為 v1。此輪只補文件，無已知技術阻塞。後續若掃汲壓，可用 0 與 50 mV 兩端核對原解，另查中間偏壓的正反掃描及端電流守恆。
+>
 > **2026-12-26 · `device-solver` · 二維 nMOS 低汲壓基準**　自 `3fc04fd` 接續，求解器、範例及凍結基準見 `eb467d4`。[216 點結果、335 項回歸、離線瀏覽器與 32 點換排序驗證](DEVELOPMENT_STATUS.md#二維-nmos)均通過。獨立審查發現接地背面右側的準費米參考偏差，已[修正並重算](decisions/scientific/SDR-0015-nmos.md)。請用 `tests/data/nmos-v1.json`，不要沿用修正前的試算。
 >
 > **重跑與後續候選**　[先跑 32 點再跑 200 點](../README.md#二維-nmos)。另交付工作區 `nmos.html`、`nMOS-Methods.pdf`、`nMOS-Results.csv` 和 `nMOS-Verification.zip`。壓縮檔附雙精度場量與比對腳本，產物留在版本庫外。無已知開發阻塞或待合併的程式變更。尚未接入 CAD、電路或 GPU。可先固定網格測另一種線性求解法，或在低場範圍補汲壓掃描，分辨通道和基板分流。高場模型待定。本次為本機功能增量，分支及推送狀態依 Git 查證。

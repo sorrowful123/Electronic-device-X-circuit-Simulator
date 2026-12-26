@@ -6,6 +6,12 @@
 
 **研究平台定位 · 2026-12-26**　已確認[研究者指定方法與保留失敗紀錄的原則](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)。既有 [Krylov 比較](#跨案例-krylov-比較)可分辨成功、不適用與未收斂。本次僅更新文件，重跑 `python3 -B -W error -m unittest tests.test_krylov_compare -v`，3 項通過，涵蓋失敗保留成本且不回退至直接法。通用實驗設定介面與自動選法仍待研究。
 
+## 電極設定與基板分流
+
+2026-12-26 · `device-solver@bcc7db6`。將 [GSS 的線段、電極區域與電源設定](decisions/technical/TDR-0005-gui.md#gss-電極設定參考)留作設計參考。沿用 CAD 吸附、局部電極與 nMOS 固定接觸，兩條求解路徑仍各自獨立。重跑 `python3 -B -W error -m unittest tests.test_plane tests.test_plane_api tests.plane_browser tests.test_nmos -q`，24 項通過，無失敗或跳過。
+
+從 [v1 資料](../tests/data/nmos-v1.json)選 `Vd=0.05` 的成功點，按閘壓排序，另看 `abs(Ib)` 和 `abs(Ib/Id)`。閘壓 0 至 0.30 V 間，第 2 級網格短閘的基板電流大小由 7.14 升至 8.85 pA/m，長閘由 7.78 升至 9.54 pA/m。汲電流成長更快，所以兩者的基板占比都下降。第 1、2 級首次觀察到占比低於 1% 的閘壓均為短閘 0.25 V、長閘 0.30 V。取樣間距 50 mV，這些數值僅代表取樣點，不能當成臨界電壓。此處僅重讀原掃描，未改動求解器或基準。
+
 ## 二維 nMOS
 
 2026-12-26 · `device-solver@eb467d4`。在 300 K 下使用顯式氧化層、矽內 Box / SG 與 SRH，採全耦合阻尼 Newton 和解析 Jacobian。[模型、準費米參考修正與容差](decisions/scientific/SDR-0015-nmos.md) · [呼叫方式](ARCHITECTURE.md#二維-nmos)。
