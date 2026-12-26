@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 局部斜率的積分成本
+
+2026-12-26 · `compact-ml`　以 `481015f` 為基準。[局部斜率算例](../examples/bsim3_compare/local_slope.py)保留原 `evaluate`，新增 32 點換元 `reduced` 與純直流 `dc`。見[式（410–413）、誤差圖、計時與重跑方式](compact-quadrature.md)及[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。
+
+從倉庫根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_quadrature -v`，新增 6 項通過。`python3 -B -W error -m unittest discover -v` 共 175 項通過，無失敗或跳過。以原 192 點為對照，2,450 組固定偏壓及另取的 2,048 個 Sobol 點中，32 點換元的電流、電流偏導、電荷及電荷偏導最大絕對差依次約為 $1.02\times10^{-16}$ A、$2.87\times10^{-16}$ S、$2.22\times10^{-27}$ C、$3.28\times10^{-27}$ F。各 360 次電阻負載線求解皆收斂。兩輪單顆元件計時均見直流耗時下降，幅度隨微分模式而異。完整電路與暫態未測。
+
 ### 割線與局部耗盡斜率的電性比較
 
 2026-12-26 · `compact-ml`　以 `cafc289` 為基準。[局部斜率算例](../examples/bsim3_compare/local_slope.py)與割線共用端點、D-Avg 與 $F=1$，另以相同積分節點重現割線結果。見[式（404–409）、圖及重跑程式](compact-local-slope.md)與[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。未修改共用核心、GUI、跨模組介面或既有直流模型的預設行為。

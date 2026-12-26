@@ -1,5 +1,7 @@
 # 割線和局部耗盡斜率會讓電路結果差多少
 
+後續的[局部式積分成本](compact-quadrature.md)以式（410–413）比較 32 點換元與原 192 點積分，另列純直流及端點偏導的實測耗時。
+
 **Researching · 2026-12-26 · `compact-ml`**　接續[分離輸運與 Ward–Dutton](compact-ward-dutton.md)，基準 `cafc289`。保留均勻摻雜、相同端點、D-Avg 遷移率、速度飽和、DIBL 及 $F=1$。沒有重估參數。比較[原割線算例](../examples/bsim3_compare/separated.py)與[局部斜率算例](../examples/bsim3_compare/local_slope.py)，只改沿通道的耗盡斜率及其偏導。
 
 **建議優先用局部斜率作物理對照，保留割線作直流計算成本的基準。** 上一輪的 23.50 mV 是同一反轉電荷下兩種表面電位的最大差值。要判斷它對電路的影響，還要看電流斜率、電荷偏導和實際偏壓點。兩種近似都沒有製程量測可供定案。
