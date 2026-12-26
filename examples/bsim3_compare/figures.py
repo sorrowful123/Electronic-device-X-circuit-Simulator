@@ -6,6 +6,8 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.ticker import LogLocator
 
+from . import reference as ref
+
 NAVY, TEAL, ORANGE = "#15334b", "#007a74", "#c34f22"
 
 
@@ -187,3 +189,29 @@ def draw_dc(out, data, models):
                 _tail(ax)
             ax.set_ylim(bottom=0)
         _save(fig, out/"dc_effects.png")
+
+
+def draw_body(out, panels):
+    with _style():
+        legend = [(NAVY, "-", "BSIM3"), (ORANGE, ":", "B   固定斜率"),
+                  (TEAL, "--", "C   平方根")]
+        fig, axes = _dc_page("基板反偏    /    汲壓 0.05 V", 2, 2, legend)
+        for row, (length, bulk, left) in enumerate(((5e-6, -3.3, 1.), (.5e-6, -.5, 0.))):
+            series = panels[length, bulk]
+            x = series["bsim"]["vg"]
+            for ax, field in zip(axes[row], ("id", "gmb")):
+                title = f"L = {length*1e6:g} μm，基板反偏 {abs(bulk):g} V"
+                _axes(ax, title, "$I_D L/W$ (A)" if field == "id" else "$g_{mb}$ (μS)")
+                for name, (color, style, _) in zip(("bsim", "b", "c"), legend):
+                    scale = length/ref.WIDTH if field == "id" else 1e6
+                    ax.plot(x, series[name][field]*scale, color=color, ls=style, lw=2.5)
+                if field == "id":
+                    ax.set_yscale("log")
+                    ax.axhspan(1e-12, 1e-9, color="#d6e9f4", alpha=.60, zorder=-1)
+                    ax.set_ylim(1e-15, 1e-4)
+                    ax.set_xlim(left, left+1.8)
+                    ax.set_xticks(left+np.arange(7)*.3)
+                    ax.yaxis.set_major_locator(LogLocator(base=10, numticks=7))
+                else:
+                    ax.set_ylim(bottom=0)
+        _save(fig, out/"body.png")

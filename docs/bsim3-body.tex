@@ -1,0 +1,212 @@
+\RequirePackage{fix-cm}
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=20mm,top=22mm,bottom=21mm,headheight=22pt,headsep=6pt,footskip=29pt]{geometry}
+\usepackage{graphicx,fontspec,amsmath,amssymb,booktabs,tikz,array,tabularx,fancyhdr}
+\usepackage[table]{xcolor}
+\usepackage{hyperref,bookmark}
+\setmainfont{Noto Sans CJK TC}[BoldFont=Noto Sans CJK TC Bold]
+\newfontfamily\ser{Noto Serif CJK TC}[BoldFont=Noto Serif CJK TC Bold]
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip = 0pt plus 0.8pt
+\definecolor{ink}{HTML}{182F47}
+\definecolor{deep}{HTML}{102C44}
+\definecolor{teal}{HTML}{007772}
+\definecolor{fog}{HTML}{EDF5F5}
+\definecolor{grey}{HTML}{496478}
+\definecolor{line}{HTML}{C7D9DC}
+\definecolor{warm}{HTML}{FFF2E7}
+\hypersetup{unicode=true,colorlinks=true,linkcolor=teal,urlcolor=teal,pdftitle={MOSFET 緊湊模型筆記｜非線性基板效應與直流工作點},pdfauthor={Electronic Device × Circuit Simulator / compact-ml},pdfsubject={耗盡電荷、弱反轉、基板跨導與負載線},pdfdisplaydoctitle=true,bookmarksopen=true}
+\setlength\parindent{0pt}\setlength\parskip{5pt}
+\setlength\tabcolsep{6pt}
+\setlength\abovedisplayskip{5pt}\setlength\belowdisplayskip{5pt}
+\setlength\abovedisplayshortskip{3pt}\setlength\belowdisplayshortskip{4pt}
+\renewcommand\arraystretch{1.4}
+\renewcommand\baselinestretch{1.20}
+\setlength\emergencystretch{1em}
+\raggedbottom\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\color{teal}\fontsize{8.4}{11}\selectfont\bfseries COMPACT MODEL \ \ / \ \ MOSFET 研究筆記}
+\fancyhead[R]{\fontsize{8.4}{11}\selectfont\hyperlink{toc}{回到目錄}\quad\textcolor{grey}{compact-ml \enspace · \enspace Vol. 5}}
+\fancyfoot[L]{\color{grey}\fontsize{8.6}{10}\selectfont NMOS \quad / \quad 基板反偏與小訊號 \quad · \quad 2026.12.26}
+\fancyfoot[R]{\color{teal}\small\bfseries \ifnum\value{page}<10 0\fi\thepage\enspace / \enspace \pageref*{last}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .5pt\hfill}}
+\newcommand{\hd}[3]{\clearpage\pdfbookmark[0]{#2}{#1}\hypertarget{#1}{}{\color{teal}\bfseries\fontsize{9.4}{12}\selectfont #3\par}\vspace{1mm}{\ser\color{deep}\bfseries\fontsize{20.7}{27}\selectfont #2\par}\vspace{1mm}}
+\newcommand{\sub}[1]{\par\vspace{2mm}{\color{teal}\bfseries\fontsize{13.4}{17}\selectfont #1\par}\nopagebreak}
+\newcommand{\capn}[1]{{\par\color{grey}\fontsize{9.4}{12.8}\selectfont #1\par}}
+\newcommand{\tip}[3][fog]{\par\vspace{2mm}\begingroup\setlength\fboxsep{10pt}\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-20pt\relax}\fontsize{10.4}{14.6}\selectfont\textcolor{deep}{\bfseries #2}\quad #3\end{minipage}}\par\endgroup}
+\newcommand{\num}[2]{\begin{equation}\label{#1}#2\end{equation}}
+\newcommand{\key}[2]{\begin{equation}\label{#1}\color{teal}\boxed{\displaystyle #2}\end{equation}}
+\newcommand{\eqn}[1]{式\,\eqref{#1}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\co}{C_{\rm ox}}
+\newcommand{\Is}{I_{\rm spec}}
+\newcommand{\tabhead}{\rowcolor{fog}}
+\newcommand{\fig}[1]{\par\vspace{2mm}\noindent\makebox[\linewidth][c]{#1}\par}
+\newcommand{\smalltxt}{\fontsize{10}{13.3}\selectfont}
+\newcommand{\route}[3]{\vspace{1.35mm}\hyperlink{#1}{\textbf{#2}\hspace{5mm}\textcolor{ink}{#3}}\par}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}\color{ink}
+
+\setcounter{equation}{148}
+\newcommand{\chart}[1]{\fig{\includegraphics[width=\linewidth]{figures/bsim3-body/#1.png}}}
+\newcommand{\um}{\,\mu{\rm m}}
+\newcommand{\us}{\,\mu{\rm S}}
+\newcommand{\ua}{\,\mu{\rm A}}
+\newcommand{\gds}{g_{\rm ds}}
+\newcommand{\vds}{V_{\rm DS}}
+\newcommand{\vg}{V_{\rm GS}}
+\newcommand{\rules}{\arrayrulecolor{line}}
+\newcommand{\pr}{\psi_r}
+\newcommand{\vsb}{V_{\rm SB}}
+\newcommand{\gmb}{g_{\rm mb}}
+\definecolor{rust}{HTML}{BD491E}
+
+\hd{toc}{基板反偏，為什麼不能一直用直線？}{第五冊 \quad / \quad 接續第二冊式（94–97）與第四冊直流比較}
+把 NMOS 源極接地、基板往負電壓拉，表面附近的耗盡層會變寬。要維持相同的源端反轉電荷，閘壓就得提高。每增加一伏特反偏，閘壓都得補一樣多嗎？
+\sub{先看一組沒有拿來擬合的曲線}
+固定 $W=20\um$、$L=5\um$、$\vds=0.05$ V、$\vsb=3.3$ V。將閘壓從 0 掃到 3.3 V。下表比較各模型與 BSIM3 示範卡的差距，誤差越小越好。\par
+{\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 選擇 & 電流 & 基板跨導 & 低電流（dec）\\
+B \quad 第四冊的固定斜率 & 53.14\% & 253.83\% & 8.57\\\midrule
+只換成平方根，固定 B 的參數 & 15.55\% & 83.42\% & 3.94\\\midrule
+C \quad 平方根，重新校準 & 9.31\% & 48.48\% & 2.22\\\bottomrule
+\end{tabularx}}
+\capn{前兩欄是整條曲線的正規化均方根誤差。最後一欄只在低電流區計算電流比的常用對數均方根。差一個數量級記為 1 dec。選點方式見第 5 頁。}
+\sub{電路會看見什麼？}
+工作點附近的小訊號分析會用到基板跨導。固定閘極、汲極和源極電位，微調基板電位，有
+\key{gm}{\gmb=\frac{\partial I_D}{\partial V_B},\qquad
+\Delta I_D\simeq \gmb\,\Delta V_B}
+若電流曲線整體很接近，但隨基板電位改變的斜率不同，模擬出的基板耦合仍可能相差很大。
+\sub{閱讀路線 \quad / \quad 點選跳頁}
+\route{physics}{02}{固定電荷看閘壓，到底多補了多少？}
+\route{end}{03}{用同一條閘極方程解出兩端電荷}
+\route{integral}{04}{改變耗盡近似之後，如何重算電流及平均電荷？}
+\route{compare}{05}{反偏與基板接地的結果，分開看才看得出取捨}
+\route{load}{06}{讓負載電阻和 NMOS 一起決定汲極電位}
+\tip[warm]{先保留兩個版本}{反偏較大時，平方根模型能改善多項指標。基板接地時，原模型在不少曲線上仍較準。以下為研究用示範卡的比較，尚無相同製程的實測資料。}
+
+\hd{physics}{把電荷固定，看看閘壓要補多少}{01 \quad / \quad 基板效應 \qquad BODY EFFECT}
+令 $\vsb=V_S-V_B\ge 0$，取 $\vds=0$，避免混入汲端效應。把單位面積反轉電荷的大小除以氧化層單位面積電容，得到電壓 $h$。參考點在 $\vsb=0$ 時取 $h=h_0$，對應表面電位 $\pr$ 及閘壓 $V_R$。
+\num{scale}{h=\frac{|Q_{\rm inv}|}{\co},\qquad h_0=nU_T,\qquad
+q=\frac{h}{h_0},\qquad \gamma=2(n-1)\sqrt{\pr}}
+沿用固定電子層等效厚度的近似。第二冊式（58）在源端給出 $\psi_s=\pr+\vsb+U_T\ln q_s$。固定 $q_s=1$ 後，表面電位隨基板反偏等量增加。由閘極方程扣掉參考點，剩下耗盡電荷所需的額外閘壓。
+\key{shift}{\Delta\vg=\vg\big|_{q_s=1}-V_R
+=\gamma\left(\sqrt{\pr+\vsb}-\sqrt{\pr}\right)}
+\num{slope}{\frac{\dd\,\Delta\vg}{\dd \vsb}
+=\frac{\gamma}{2\sqrt{\pr+\vsb}},\qquad
+\left.\frac{\dd\,\Delta\vg}{\dd \vsb}\right|_{0}=n-1}
+\sub{兩者在原點有相同的斜率}
+\fig{\begin{tikzpicture}[x=3.45cm,y=2.55cm,font=\footnotesize]
+\foreach \y in {0,0.4,0.8,1.2} {
+\draw[line] (0,\y) -- (3.3,\y);
+\node[left,grey] at (0,\y) {\y};}
+\foreach \x in {0,0.5,1,1.5,2,2.5,3,3.3} {
+\draw[line] (\x,0)--(\x,1.4);
+\node[below,grey] at (\x,0) {\x};}
+\draw[grey] (0,1.4)--(0,0)--(3.3,0);
+\draw[rust,thick,dashed] (0,0)--(3.3,1.30278);
+\draw[teal,very thick] plot[domain=0:3.3,samples=60] (\x,{.7490457*(sqrt(.9+\x)-sqrt(.9))});
+\node[anchor=west] at (0,1.56) {額外閘壓 $\Delta\vg$（V）};
+\node[anchor=north] at (1.65,-.17) {基板反偏 $\vsb$（V）};
+\node[anchor=west,rust] at (3.31,1.30) {1.303 V};
+\node[anchor=west,teal] at (3.31,.824) {0.824 V};
+\node[rust] at (1.48,.91) {固定斜率};
+\node[teal] at (2.36,.40) {耗盡平方根};
+\end{tikzpicture}}
+\capn{圖 1　固定 B 的 $n=1.39478$，另取 $\pr=0.90$ V。只換曲率，在 3.3 V 反偏下，直線比平方根多補約 0.478 V。這是等電荷條件的推算，沒有從 BSIM3 抽取臨界電壓。}
+\tip{物理圖像}{耗盡層越寬，耗盡電容越小。再增加相同的反偏，新增的耗盡電荷會逐漸變少。若一直使用原點的斜率，就會高估需要補償的閘壓。}
+
+\hd{end}{一次只求一個端點}{02 \quad / \quad 非線性耗盡 \qquad ENDPOINTS}
+令 $v=V_j-V_B$，$j=S,D$。熱電壓為 $U_T$。以 $y=\sqrt{\psi}$ 為求解變數，保留第二冊以反轉電荷計算電流的架構。第四冊的 DIBL 透過等效閘壓位移 $n\eta w$ 進入同一條閘極方程。
+\num{gate}{K=V_G-V_B-V_R+\pr+\gamma\sqrt{\pr}+h_0+n\eta w,\quad
+ w=\sqrt{\vds^2+\delta^2}-\delta}
+\key{root}{F(y)=y^2+\gamma y+h-K=0,\qquad
+ h=h_0\exp\!\left(\frac{y^2-\pr-v}{U_T}\right)}
+\sub{牛頓法要從哪裡開始？}
+當 $K>0$ 且 $F(0)<0$，$F$ 在正半軸遞增且為凸函數，只有一個正根。若忽略 $h$，或只保留 $h$，各得一個根的上界。取兩者較小者，可以限制初始指數的大小。
+\num{newton}{y_0=\min\!\left\{\frac{2K}{\sqrt{\gamma^2+4K}+\gamma},
+\sqrt{\pr+v+U_T\ln(K/h_0)}\right\},\qquad
+y_{i+1}=y_i-\frac{F(y_i)}{F'(y_i)}}
+每端最多檢查 32 次殘差。若超出正表面電位的適用範圍或殘差未達標，算例會報錯。要處理一般電路迭代中跨入累積區的試探偏壓，還需要額外的物理模型或限制步長。
+\sub{如何取得端點電荷的偏導？}
+固定材料、幾何和溫度。將\eqn{root} 微分，令 $D_y=2y+\gamma+2yh/U_T$，整理後得到
+\num{partials}{\dd y=\frac{\dd K+(h/U_T)\,\dd v}{D_y},\qquad
+ \dd h=\frac{h\,[2y(\dd K-\dd v)-\gamma\,\dd v]}{U_T D_y}}
+例如只改變 $V_B$ 時，$\dd K=\dd v=-\dd V_B$。只改變 $V_D$ 時，兩端都要計入 DIBL 的作用，另有汲端的 $\dd v=\dd V_D$。
+\sub{這樣能看出基板跨導的差別嗎？}
+可以。暫時關閉四項輸運修正，將下一頁的\eqn{leibniz} 分別對閘極和基板微分，在 $g_m\ne 0$ 時得到
+\num{ratio}{\frac{\gmb}{g_m}=\frac{\gamma}{y_s+y_d}}
+固定斜率的模型 B 給出 $n-1$。在模型 C，這個比值會隨兩端表面電位改變。若同時打開遷移率退化或速度飽和，還必須計入這些項的偏導。
+\tip{模型分類}{B 可以消去表面電位，直接解正規化電荷。C 在內部先解表面電位的平方根，再用反轉電荷做輸運積分。兩者都沿用同一套電荷片近似。}
+
+\hd{integral}{源汲電壓接近零，如何保留精度？}{03 \quad / \quad 通道積分 \qquad CURRENT AND CHARGE}
+由\eqn{root} 可得 $\dd v=\dd\psi-U_T\,\dd h/h$。沿通道積分，先求沒有遷移率退化、長度調變及速度限制的電流 $I_*$。定義 $J_1,J_2$ 如下。
+\num{mom}{J_p=\int_{v_s}^{v_d} h^p\,\dd v
+=\int_{\psi_s}^{\psi_d}h^p\,\dd\psi+\frac{U_T}{p}(h_s^p-h_d^p),\qquad p=1,2}
+\key{transport}{I_*=\frac{\mu_0\co W}{L}J_1,\qquad
+\bar h=\frac{J_2}{J_1}\quad(\vds\ne 0)}
+由穩態電流連續，$\dd x/L=h\,\dd v/J_1$，所以 $\bar h$ 是沿長度平均的反轉電荷電壓。第四冊遷移率分母改為 $1+\theta\bar h$。速度上限沿用兩端電荷，長度調變沿用第四冊 B 的長度縮放。
+\sub{先消掉兩個積分共有的小量}
+令 $\Delta=h_s-h_d$、$T=y_s+y_d+\gamma$、$f=(y_s+y_d)/T$。兩端閘極方程相減得 $\psi_d-\psi_s=f\Delta$。以 $m=(h_s+h_d)/2$、$x=\frac12\ln(h_s/h_d)$ 定義對數平均 $\ell$。程式用兩個對數相減來求 $x$。
+\num{lm}{\vds=f\Delta+2U_T x,\qquad \ell=m\frac{\tanh x}{x},
+\qquad \Delta=\frac{\vds\,\ell}{U_T+f\ell}}
+$x=0$ 時取 $\ell=m$。即使兩個電荷的浮點數值已相同，最後一步仍保留外加的微小汲源電壓。把 $h=K-y^2-\gamma y$ 代入\eqn{mom}，以 $\dd\psi=2y\,\dd y$ 積分並約去 $\Delta$。
+\num{coeff}{d=\frac{\Delta}{T},\qquad e=\frac{\gamma d^2}{6T},\qquad A=U_T+fm-e}
+\key{average}{J_1=\Delta A,\qquad
+\bar h=m+\frac{f\Delta^2/12-e(m+d^2/5)}{A}}
+零汲源電壓時 $\Delta=d=e=0$，電流自然為零，平均值回到 $h_s=h_d$。電流偏導可直接用積分上下限和 $\partial h/\partial K=\partial\psi/\partial v$ 求得。
+\num{leibniz}{\dd J_1=f\Delta\,\dd K+h_d\,\dd v_d-h_s\,\dd v_s}
+\tip{驗算}{關閉四項修正後，第二冊第 13 頁算例得到 $1.495635\ua$。另用獨立求根和直接數值積分檢查兩個矩。$\bar h$ 只供直流遷移率使用，短通道的動態電荷仍須推導。}
+
+\hd{compare}{反偏改善，基板接地會怎樣？}{04 \quad / \quad 保留驗證 \qquad VALIDATION}
+沿用 ngspice 44.2 內建 BSIM3v3.3.0 與第四冊示範卡。B、C 各用同樣的 1,926 個電流點和 298 個輸出電導點估計七個參數。校準時源極及基板接地。C 另固定 $\pr=0.90$ V，取自教學算例，尚無對應的表面電位量測。
+\chart{body}
+\capn{圖 2　上排是大反偏的改善，下排是弱反轉誤差變大的例子。左欄陰影為 $10^{-12}\le I_{D,\rm ref}L/W\le10^{-9}$ A 的參考電流範圍。三組模型在相同閘壓點比較。右欄為基板跨導。}
+\sub{各條曲線算完誤差後，取中位數}
+{\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 12 條反偏轉移曲線 & B & 固定 B 參數換式 & C\\
+電流 & 14.75\% & 7.58\% & 6.45\%\\\midrule
+閘極跨導 & 36.47\% & 17.48\% & 12.63\%\\\midrule
+基板跨導 & 87.43\% & 31.69\% & 31.86\%\\\midrule
+低電流（dec） & 2.394 & 1.079 & 0.696\\\bottomrule
+\end{tabularx}}
+\capn{反偏 0.5、1、2、3.3 V，通道長度 5、1、0.5 $\mu$m。低電流區只作弱反轉的近似指標。\par 前三列為 $\mathrm{RMS}(y-y_{\rm ref})/\mathrm{RMS}(y_{\rm ref})$。最後一列用 $\mathrm{RMS}(\log_{10}(I_D/I_{D,\rm ref}))$。}
+\tip[warm]{保留 B 的理由}{另 12 條基板接地保留曲線上，電流誤差中位數由 B 的 13.01\% 升至 C 的 18.66\%。圖 2 下排的低電流誤差也由 0.492 升至 0.910 dec。}
+
+\hd{load}{一顆電晶體，一條負載線}{05 \quad / \quad 數值檢查 \qquad DC OPERATING POINT}
+\label{last}
+將電阻 $R$ 接在 $V_{\rm DD}=3.3$ V 與汲極之間，源極接地。電阻流下來的電流等於 NMOS 電流時，就找到直流工作點。令未知的汲極電位為 $u$。
+\fig{\begin{tikzpicture}[x=1cm,y=1cm,draw=ink,line width=.8pt,font=\small]
+\draw (-.32,1.95)--(.32,1.95) node[right] {$V_{\rm DD}$};
+\draw (0,1.95)--(0,1.70)--(-.14,1.60)--(.14,1.43)--(-.14,1.26)--(.14,1.09)--(0,.99)--(0,.49)--(-.45,.49)--(-.45,.29);
+\node[right] at (.16,1.37) {$R$};
+\fill[teal] (0,.72) circle (2pt) node[right,teal] {$u$};
+\draw (-.45,.34)--(-.45,-.42)--(0,-.42)--(0,-.84);
+\draw (-.62,.34)--(-.62,-.42) (-.62,-.04)--(-1.12,-.04) node[left] {$V_G$};
+\draw (-.45,-.04)--(.22,-.04) node[right] {$V_B$};
+\draw (-.27,-.84)--(.27,-.84) (-.18,-.94)--(.18,-.94) (-.09,-1.04)--(.09,-1.04);
+\begin{scope}[shift={(3,-.93)},x=1.38cm,y=1cm]
+\draw[->,grey] (0,0)--(4,0) node[right] {$u$};
+\draw[->,grey] (0,0)--(0,2.97) node[above] {$I$};
+\draw[thick,rust] (0,2.6)--(3.6,0) node[below,grey] {$V_{\rm DD}$};
+\draw[very thick,teal] (0,0) .. controls (.53,1.52) and (.85,1.38) .. (1.63,1.423) -- (3.6,1.53);
+\fill[ink] (1.63,1.423) circle (2.2pt);
+\draw[grey,dashed] (1.63,1.423)--(1.63,0) node[below] {工作點};
+\node[rust,anchor=west] at (.93,2.50) {電阻電流 $(V_{\rm DD}-u)/R$};
+\node[teal,anchor=west] at (2.35,1.83) {汲極電流};
+\end{scope}
+\end{tikzpicture}}
+\capn{圖 3　四端接法與負載線交點示意。每次迭代用當前偏壓的電流及輸出電導更新汲極電位。}
+\key{newtonload}{r(u)=u-V_{\rm DD}+R I_D(u),\qquad
+u_{\rm next}=u-\frac{r(u)}{1+R\gds(u)}}
+保留異號區間，試探值越界或停滯時改取中點。容許落在端點，因為元件近乎關斷時，最接近解的浮點數可能就是電源電壓。以 $|r|\le 10^{-9}$ V 判定收斂。
+\sub{改變起點，會回到同一個汲極電位嗎？}
+選三種長度、五種基板偏壓、四種閘壓、三種電阻，組成 180 個工作點。每個從 0 及 3.3 V 各解一次。兩個起點所得解的最大差值如下。\par
+{\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 模型 & 收斂次數 & 步數中位數／最多 & 兩解最大差值\\
+B \quad 固定斜率 & 360 / 360 & 3 / 10 & 0.818 nV\\\midrule
+C \quad 非線性耗盡 & 360 / 360 & 3 / 10 & 0.902 nV\\\bottomrule
+\end{tabularx}}
+\sub{這項檢查能說明什麼？}
+兩個模型在這組單節點直流測試都能使用解析偏導找到工作點。表內步數只計算外層迭代。C 每次求值還要解兩個端點，步數相同無法推出耗時相同。
+\tip[warm]{下一步}{分開檢查電子層等效厚度假設與跨尺寸校準造成的誤差。一般電路的多節點收斂、動態端點電荷與暫態守恆仍待驗證。重跑方法見 docs/bsim3-body.md。}
+\end{document}

@@ -38,7 +38,7 @@ def local_lambda(params, length):
     return params["lam_1um"] * 1e-6 / length
 
 
-def predict(s, p, params, disabled=()):
+def predict(s, p, params, disabled=(), *, psi_ref=None):
     """Use local lambda in the book equations. Only the B fit scales it with L."""
     if "lam_1um" in params:
         params = dict(params, lam=local_lambda(params, s.length))
@@ -48,10 +48,10 @@ def predict(s, p, params, disabled=()):
         c = model.Corrections().without(*model.EFFECTS)
     return model.dc(p["vg"], p["vd"], p["vb"], length=s.length, width=ref.WIDTH,
                     vr=params["vr"], n=params["n"], mu=params["mu"], cox=compare.COX,
-                    ut=compare.UT, corrections=c.without(*disabled))
+                    ut=compare.UT, corrections=c.without(*disabled), psi_ref=psi_ref)
 
 
-def calibrate(data):
+def calibrate(data, *, psi_ref=None):
     """Matched A/B loss. Retain two controls to separate slope and length effects."""
     blocks = []
     for s in SWEEPS:
@@ -69,12 +69,12 @@ def calibrate(data):
             raise ValueError(f"Invalid training conductance: {s.name}")
         blocks.append((s, bias, target, compare.rms(target), tail, slopes))
 
-    def solve(names, with_slopes=True):
+    def solve(names, with_slopes=True, reference_potential=None):
         def residual(x):
             params = dict(zip(names, x))
             errors = []
             for s, bias, target, rms, tail, slopes in blocks:
-                y = predict(s, bias, params)
+                y = predict(s, bias, params, psi_ref=reference_potential)
                 errors.extend((np.log10(y["id"]/target), (y["id"]-target)/rms))
                 if with_slopes and slopes.size:
                     errors.append((y["gds"][tail]-slopes)/compare.rms(slopes))
@@ -91,12 +91,16 @@ def calibrate(data):
                     objective_rms=compare.rms(result.fun),
                     at_bounds=[name for name, side in zip(names, result.active_mask) if side])
 
-    return {
+    scaled = ("vr", "n", "mu", "eta", "lam_1um", "theta", "vsat")
+    fits = {
         "a": solve(("vr", "n", "mu")),
-        "b": solve(("vr", "n", "mu", "eta", "lam_1um", "theta", "vsat")),
+        "b": solve(scaled),
         "current_only": solve(tuple(BOUNDS), with_slopes=False),
         "shared": solve(tuple(BOUNDS)),
     }
+    if psi_ref is not None:
+        fits["c"] = dict(solve(scaled, reference_potential=psi_ref), psi_ref_V=psi_ref)
+    return fits
 
 
 UNITS = {"id": "A", "gm": "S", "gds": "S"}
@@ -130,6 +134,8 @@ def _validation(curves, fits):
 
 def export(out, version, data, fits, disabled=()):
     """Record matched refits and changes at frozen B parameters, in SI."""
+    # Volume 5 has its own export including the extra reference potential.
+    fits = {k: fits[k] for k in ("a", "b", "current_only", "shared")}
     out.mkdir(exist_ok=True, parents=True)
     settings = model.Corrections()
     info = {

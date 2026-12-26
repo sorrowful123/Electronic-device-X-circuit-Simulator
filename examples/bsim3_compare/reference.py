@@ -54,7 +54,18 @@ DC_EXTRA = (
     Sweep("mid_out12", 1e-6, "vd", 1.2),
     Sweep("mid_out33", 1e-6, "vd", 3.3),
 )
+BODY_EXTRA = tuple(
+    Sweep(f"{label}_body{round(-10*vb)}", length, "vg", .05, vb)
+    for label, length in (("long", 5e-6), ("mid", 1e-6), ("short", .5e-6))
+    for vb in (-.5, -2.)
+) + (Sweep("mid_body1", 1e-6, "vg", .05, -1.),
+     Sweep("mid_body33", 1e-6, "vg", .05, -3.3))
 VECTORS = ("vg", "vd", "vb", "id", "gm", "gds", "qg", "qb", "qd", "cgg", "cgd", "cdg")
+
+
+def _scans(dc, body):
+    scans = SWEEPS + (DC_EXTRA if dc or body else ())
+    return (scans + BODY_EXTRA, VECTORS + ("gmbs",)) if body else (scans, VECTORS)
 
 
 def check_slope(f, derivative, label):
@@ -68,11 +79,13 @@ def check_slope(f, derivative, label):
     return error
 
 
-def validate(sweep, rows):
+def validate(sweep, rows, vectors=VECTORS):
     """Do not accept stale plots, failed sweeps, or silently truncated vectors."""
-    if rows.shape != (len(GRID), len(VECTORS)+1) or not np.isfinite(rows).all():
+    if rows.shape != (len(GRID), len(vectors)+1) or not np.isfinite(rows).all():
         raise ValueError(f"Invalid data in {sweep.name}: {rows.shape}")
-    p = dict(zip(VECTORS, rows[:, 1:].T))
+    p = dict(zip(vectors, rows[:, 1:].T))
+    if "gmbs" in p:
+        p["gmb"] = p.pop("gmbs")
     other = "vg" if sweep.axis == "vd" else "vd"
     for value, expected in [(rows[:, 0], GRID), (p[sweep.axis], GRID),
                             (p[other], sweep.fixed), (p["vb"], sweep.vb)]:
@@ -113,7 +126,7 @@ def deck(sweep):
     ]
 
 
-def _worker(scans):
+def _worker(scans, vectors):
     # ngspice keeps process-global state and may create b3v33check.log.
     lib = ct.CDLL(find_library("ngspice"))
     messages = []
@@ -146,7 +159,7 @@ def _worker(scans):
     print(version.group())
     command("set numdgt=17")
     command("set wr_singlescale")
-    signals = "v(g) v(d) v(b) " + " ".join(f"@m1[{v}]" for v in VECTORS[3:])
+    signals = "v(g) v(d) v(b) " + " ".join(f"@m1[{v}]" for v in vectors[3:])
     for s in scans:
         lines = deck(s)
         circuit = (ct.c_char_p * (len(lines)+1))(*(line.encode("ascii") for line in lines))
@@ -164,7 +177,7 @@ def _worker(scans):
         command("remcirc")
 
 
-def simulate(*, include_dc=False):
+def simulate(*, include_dc=False, include_body=False):
     if not find_library("ngspice"):
         raise RuntimeError("Missing libngspice (Debian: libngspice0). No fallback data.")
     with TemporaryDirectory(prefix="bsim3-") as tmp:
@@ -175,15 +188,17 @@ def simulate(*, include_dc=False):
         command = [sys.executable, str(Path(__file__).resolve())]
         if include_dc:
             command.append("--dc")
+        if include_body:
+            command.append("--body")
         result = subprocess.run(command,
                                 cwd=tmp, env=env, capture_output=True, text=True, timeout=90)
         if result.returncode:
             raise RuntimeError(f"ngspice worker exited {result.returncode}: {result.stderr}")
-        scans = SWEEPS + DC_EXTRA if include_dc else SWEEPS
+        scans, vectors = _scans(include_dc, include_body)
         return result.stdout.strip(), {
-            s.name: validate(s, np.loadtxt(Path(tmp) / (s.name + ".dat"))) for s in scans
+            s.name: validate(s, np.loadtxt(Path(tmp) / (s.name + ".dat")), vectors) for s in scans
         }
 
 
 if __name__ == "__main__":
-    _worker(SWEEPS + DC_EXTRA if "--dc" in sys.argv else SWEEPS)
+    _worker(*_scans("--dc" in sys.argv, "--body" in sys.argv))

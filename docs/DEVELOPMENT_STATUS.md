@@ -19,6 +19,11 @@
 
 ## 緊湊模型與神經網路
 
+2026-12-26 · `compact-ml`　[第 5 冊](../參考用/other/MOSFET-compact-model-notes-05.pdf)式（149–164）與[非線性耗盡研究](bsim3-body.md)在第 4 冊 B 之外新增 C。改用平方根耗盡關係，重新積分電流與遷移率所用的平均電荷。保留 B 和固定參數換式的對照。電路檢查限定於獨立的單節點直流算例。
+
+- `python3 -B -W error -m examples.bsim3_compare --body --output /tmp/bsim3-body`。新增 [30 條曲線的統計](figures/bsim3-body/metrics.json)及[圖](figures/bsim3-body/body.png)。12 條反偏曲線的電流正規化 RMSE 中位數由 14.75% 降至 6.45%，低電流由 2.394 降至 0.696 dec。另 12 條基板接地保留曲線的電流指標由 13.01% 升至 18.66%。未更換預設公式。
+- [新增 9 項測試](../tests/test_bsim3_body.py)。以 1 μV 中央差分檢查 C 的 9,930 點四端偏導，相對容差 10⁻⁶ 加絕對容差 2 × 10⁻¹¹ S。電阻負載測試每個模型各有 180 組條件、兩種起點，均在 10 步內達到 1 nV 的電壓殘差要求。`python3 -B -W error -m unittest discover` 通過 153 項，`python3 -B -m unittest -v tests.compact_model_browser` 通過 5 項，無失敗或跳過。
+
 2026-12-26 · `compact-ml`　記錄[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)，沿用現行直流公式。取汲源電壓 $v=10^{-10}$ V、$\delta=0.025$ V，令 $h=\mathrm{hypot}(v,\delta)$。以 Python 雙精度直接算 $h-\delta$ 得 0，改算 $v(v/(h+\delta))$ 得約 $2\times10^{-19}$ V，與 60 位十進位參考值的相對誤差低於 $10^{-15}$。此例只檢查浮點相消。
 
 2026-12-26 · `compact-ml`　[第 4 冊](../參考用/other/MOSFET-compact-model-notes-04.pdf)式（140–148）和[直流實驗](bsim3-dc.md)接回第 2 冊第 15 頁四項修正。保留第 3 冊全部輸出。新實驗以同組 1,926 個電流點和 298 個輸出電導點重估 A、B。B 的 λ 隨長度反比縮放，另保留兩組共用 λ 的對照，均屬[研究選項](decisions/scientific/SDR-0003-variation.md)。未加入修正後的動態電荷。

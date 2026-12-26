@@ -2,11 +2,9 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
-在 `f813d84` 的直流模型基礎上，已確認[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)。下次比較候選公式時，請說明物理依據或對電路模擬的具體數值好處。這次僅更新文件，電路收斂性仍待實測。
+接續 `b524ee9` 的[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)。先讀[第 5 冊](../參考用/other/MOSFET-compact-model-notes-05.pdf)第 2、5、6 頁與[實驗報告](bsim3-body.md)。保留[長通道 A](bsim3-comparison.md)及[四項直流修正 B](bsim3-dc.md)，新增可選的非線性耗盡模型 C，含四端電流偏導。以 `python3 -B -W error -m examples.bsim3_compare --body --output /tmp/bsim3-body` 重跑。新資料在 `body/`，原輸出及 `dc/` 保留。第 3 冊的電荷分配比仍要篩選 `bsim_partition_resolved`。測試 153 項及互動圖 5 項通過，詳見[進度](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。無已知待併入變更，提交與推送狀態以 Git 為準。
 
-接續 `54bb48f` 的[第 3 冊長通道基準](bsim3-comparison.md)。先看[第 4 冊](../參考用/other/MOSFET-compact-model-notes-04.pdf)第 4–5 頁的斜率及開關比較，再查[實驗報告](bsim3-dc.md)。獨立算例已接回第 2 冊式（102–105）的 CLM、DIBL、遷移率退化及速度飽和，含四端電流偏導。以 `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study` 產生兩冊結果。新比較在 `dc/`，可加入 `--disable clm velocity` 匯出自選組合。第 3 冊原有檔案重跑結果相同，電荷分配比仍須依 `bsim_partition_resolved` 篩選。[驗證紀錄](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)列出 144 項自動測試及 5 項互動測試。無已知待併入變更，最新提交及推送狀態以 Git 為準。
-
-B 相較重估的 A，8 條保留輸出曲線的高汲壓電導誤差均降低。跨長度共用 λ 時，擬合結果接近零，DIBL 仍可產生斜率。B 試用 λ 與長度成反比，部分短通道工作點改善，但四個總體誤差中位數都比納入電導的共用 λ 對照高。建議下一步在額外長度及弱反轉偏壓比較兩種假設，檢查 DIBL 與 CLM 能否分辨，特別留意 `short_out6` 和 `mid_high`。目前只對照 ngspice 44.2 內建 BSIM3v3.3.0 的示範卡，仍缺手冊對應製程卡和原始量測。修正後的四端電荷、暫態和電路整合尚未完成。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意待釐清。
+C 對大反偏較準，但基板接地時多數保留曲線的電流誤差增加。建議下一步用第二冊第 20 頁的垂直靜電基準，分開檢查等效厚度與參考表面電位，保留小反偏和基板接地曲線以衡量代價。B 的 CLM 長度縮放與 DIBL 可辨識性仍待驗證。現有比較限 ngspice 44.2 內建 BSIM3v3.3.0 示範卡，缺少對應量測。負載線是單節點直流檢查。C 限正表面電位，修正後的動態電荷、多節點及暫態尚未驗證。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意仍待釐清。
 
 只在 `compact-ml` 提交及推送。元件求解器由 `device-solver` 另行開發，修改共用數學核心、GUI 或跨模組介面前先與負責人討論。以下為原開發線的歷史交接。
 

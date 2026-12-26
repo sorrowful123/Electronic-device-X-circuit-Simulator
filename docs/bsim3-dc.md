@@ -1,5 +1,7 @@
 # 四項直流修正如何改變 NMOS 的飽和區斜率
 
+後續的[第 5 冊](bsim3-body.md)保留本冊的 B，另測非線性基板效應、弱反轉電流與電阻負載下的直流工作點。
+
 [第 4 冊 PDF，式（140–148）](../參考用/other/MOSFET-compact-model-notes-04.pdf) · [第 2 冊原式，第 15 頁](../參考用/other/MOSFET-compact-model-notes-02.pdf) · [第 3 冊對照](bsim3-comparison.md) · [逐條指標與參數](figures/bsim3-dc/metrics.json) · [研究決策](decisions/scientific/SDR-0003-variation.md)
 
 **開啟通道長度調變（CLM）後，飽和區電流會繼續隨汲極電壓上升。** 斜率大小要看 $g_{ds}=\partial I_D/\partial V_D$。下圖上排看電流，下排放大高汲壓區的電導。三欄使用不同縱軸量程。源極與基板接地，$V_{GS}=1.2$ V，三條輸出曲線都未參與校準。

@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.special import wrightomega
 
+from . import body
+
 
 def _channel(vp, vsb, vdb, ut):
     qs = wrightomega(1 + (vp - vsb) / ut)
@@ -81,9 +83,11 @@ class Corrections:
         return replace(self, **{EFFECTS[e]: None if e == "velocity" else 0. for e in effects})
 
 
-def dc(vg, vd, vb, *, vr, n, mu, ut, cox, width, length, vs=0., corrections=Corrections()):
+def dc(vg, vd, vb, *, vr, n, mu, ut, cox, width, length, vs=0.,
+       corrections=Corrections(), psi_ref=None):
     """Equations (102–105). Return signed ID and its G, D, S and B partials.
 
+    Supply psi_ref in volts for square-root depletion (94–97).
     M0 is an input to mobility. No dynamic charge law is inferred from it.
     """
     c = corrections
@@ -92,10 +96,15 @@ def dc(vg, vd, vb, *, vr, n, mu, ut, cox, width, length, vs=0., corrections=Corr
     h = np.hypot(vds, c.delta)
     w = vds * (vds / (h + c.delta))  # h - delta without cancellation
     k = w*w / (w + c.vk)
-    vp = (vg - vb - vr)/n + c.eta*w
-    qs, qd, a, r, z, m0 = _channel(vp, vs - vb, vd - vb, ut)
-    ispec = .5 * mu * n * cox * width / length * ut**2
-    star = ispec * (qs-qd) * (2+qs+qd)
+    if psi_ref is None:
+        vp = (vg - vb - vr)/n + c.eta*w
+        qs, qd, a, r, z, m0 = _channel(vp, vs - vb, vd - vb, ut)
+        ispec = .5 * mu * n * cox * width / length * ut**2
+        star = ispec * (qs-qd) * (2+qs+qd)
+    else:
+        gate = vg - vb - vr + n*c.eta*w
+        qs, qd, m0, star, partials = body.channel(
+            gate, vs-vb, vd-vb, vds, psi_ref, n, ut, mu*cox*width/length)
     den = 1 + c.theta*n*ut*m0
     factor = (1 + c.lam*k) / den
     ib = factor * star
@@ -113,11 +122,14 @@ def dc(vg, vd, vb, *, vr, n, mu, ut, cox, width, length, vs=0., corrections=Corr
     def slope(dg, dd, ds, db):
         dw = vds/h * (dd-ds)
         dk = w*(w+2*c.vk)/(w+c.vk)**2 * dw
-        dp = (dg-db)/n + db + c.eta*dw
-        dqs = qs/((1+qs)*ut) * (dp-ds)
-        dqd = qd/((1+qd)*ut) * (dp-dd)
-        dm0, _ = _moment_derivatives(a, r, z, dqs, dqd)
-        dstar = 2*ispec/ut * ((qs-qd)*dp - qs*ds + qd*dd)
+        if psi_ref is None:
+            dp = (dg-db)/n + db + c.eta*dw
+            dqs = qs/((1+qs)*ut) * (dp-ds)
+            dqd = qd/((1+qd)*ut) * (dp-dd)
+            dm0, _ = _moment_derivatives(a, r, z, dqs, dqd)
+            dstar = 2*ispec/ut * ((qs-qd)*dp - qs*ds + qd*dd)
+        else:
+            dqs, dqd, dm0, dstar = partials(dg-db+n*c.eta*dw, ds-db, dd-db)
         dib = factor*dstar + ib*(c.lam*dk/(1+c.lam*k) - c.theta*n*ut*dm0/den)
         if c.vsat is None:
             return dib
