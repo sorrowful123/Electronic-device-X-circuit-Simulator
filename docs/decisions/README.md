@@ -24,6 +24,7 @@
 | [SDR-0010](scientific/SDR-0010-poisson-gpu.md) | M5 先驗單一大型一維案例。記錄跨區通量、百萬段初解誤差與全域修正 | Colab GPU 實測、區塊大小、傳輸與全域求解成本 |
 | [SDR-0011](scientific/SDR-0011-m5-solvers.md) | 以操作數比較一維分區，另做[二維靜電與一維 PN 交叉比較](scientific/SDR-0011-m5-solvers.md#二維靜電與一維-pn-交叉比較) | [FGMRES 與 Block Jacobi 重用](scientific/SDR-0011-m5-solvers.md#colab-t4-驗收與掃描順序)已做 CPU 與 T4 數值驗證。[尺度化、殘差修正與乘積捨入](scientific/SDR-0011-m5-solvers.md#尺度化殘差修正與乘積捨入)已做 CPU 對照。重建準則、加速比、多重網格、Schur 補、改網及端點縮減待驗 |
 | [SDR-0012](scientific/SDR-0012-device-checks.md) | 對照[求解流程與方法表](../DEVICE_SOLVER_GUIDE.md)，按步驟查閱幾何、源項、迭代與守恆的驗證紀錄 | 研究整理。二維輸運的旋轉試驗、跨材料轉移與端點驗證仍待實作 |
+| [SDR-0013](scientific/SDR-0013-mos.md) | 理想一維 MOS 的閘極、矽側半格電荷、準靜態微分電容與半解析對照 | 已確認一維範例和交叉驗證，已做四級加密。二維與非理想模型待研究 |
 
 ## 更新方法
 

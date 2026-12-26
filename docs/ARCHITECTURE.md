@@ -118,6 +118,29 @@ print(solver.iterations, solver.matvecs, solver.applications)
 
 [資料格式](../device/pn_data.py)供 [CPU 算例](../examples/pn.py)與 [GUI 轉換器](../gui/pn.py)共用。瀏覽器的 `/pn` 以 `POST /api/pn` 提交 `na`、`nd`（m⁻³）、`segments`、`srh`。掃描結果以偏壓排序，只有成功點帶數值剖面。尚無跨分支端點模型依賴。見[使用說明](../README.md#一維矽-pn-接面)。
 
+### 一維 MOS 電容
+
+[`MOSCapacitor`](../device/mos.py) 在 `Mesh1D` 上只解熱平衡電位。x 自閘極往矽背面增加，氧化層與矽共用 x = 0 的頂點。預設 5 段氧化層和 512 段矽。設 `oxide_cells=0` 時，網格從矽表面開始，閘極經等效電容連至該點。兩種情況都消去固定電位，沿用 PN 的阻尼 Newton 與 `assembly.solve_linear`。每次收斂後以解析三對角 Jacobian 計算閘壓靈敏度。失敗時拋出 `ConvergenceError`，由 `solver_trial` 回復既有的預條件器。
+
+```python
+from device.mos import MOSCapacitor, reference
+
+d = MOSCapacitor()
+p = d.solve(.9, previous=d.solve(0.))
+print(p.surface, p.charge, p.capacitance, reference(.9))
+print(p.charge + p.silicon_charge + p.back_charge)
+```
+
+| 場值 | 座標與單位 |
+| --- | --- |
+| `p.psi` | `d.mesh.x` 各頂點的電位（V），背面為零 |
+| `p.field` | 各邊的電場（V/m），正向朝矽內部 |
+| `p.n, p.p` | `d.mesh.x[d.oxide_cells:]` 的電子、電洞濃度（m⁻³），含介面與背面 |
+| `p.charge, p.silicon_charge, p.back_charge` | 閘極、矽、背電極的帶號面電荷（C/m²） |
+| `p.capacitance` | 同一工作點的 dQɢ/dVɢ（F/m²） |
+
+[`scan`](../examples/mos.py) 只用同一模型的成功點暖啟動下一點。離線圖按 `asinh(x / 5 nm)` 展開矽側深度，氧化層另用線性刻度。各偏壓獨立滿足熱平衡，沒有時間步。詳見[離散、符號及基準](decisions/scientific/SDR-0013-mos.md)。
+
 ### 二維矽漂移擴散
 
 [`Silicon2D`](../device/dd2d.py) 接收 M4 的 `Mesh2D`（m）、每區有正負號的淨摻雜（m⁻³）、兩條不共用頂點的外邊界格邊鏈及 `srh`。頂點的控制面積按區域積分摻雜。只保留正對偶長度的邊，方向由較小頂點編號指向較大編號。外加電壓施於第一條接觸，第二條接地。其餘外邊無通量。不同區域都採用相同矽參數。

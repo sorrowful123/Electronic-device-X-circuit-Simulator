@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一維 MOS 電容 · 閘壓掃描</title>
+<style>
+:root{--ink:#152d40;--dim:#51687a;--rule:#d8e2e6;--green:#007565;--blue:#255cbc;--warm:#bd4e22}
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f5;color:var(--ink);font:15px/1.5 system-ui,"Noto Sans CJK TC",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1184px,96%);margin:22px auto 48px}
+header,.row,nav,.tags{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,32px);letter-spacing:.02em}
+h2{font-size:18px}
+small,.note{font-size:13px;color:var(--dim)}
+.kicker{color:var(--green);font-size:12px;letter-spacing:.16em;font-weight:750}
+.tags span{padding:4px 10px;border:1px solid #ccdadd;border-radius:6px;font-size:13px;background:#fafcfc}
+section,article{background:white;border:1px solid var(--rule);border-radius:14px;padding:17px 21px}
+section,.charts{margin-top:14px}
+.steering{display:grid;grid-template-columns:165px 1fr auto;align-items:center;gap:22px}
+#volts{font-size:29px;font-weight:680;color:var(--green)}
+#regime{font-size:14px;background:#dcf6eb;color:#005f4d;border-radius:6px;padding:4px 9px;font-weight:650}
+input{width:100%;accent-color:var(--green);margin:0;display:block;cursor:ew-resize;height:26px}
+button{font:inherit;color:var(--ink);background:#f6f9f9;border:1px solid var(--rule);padding:6px 11px;cursor:pointer;border-radius:7px;font-size:14px}
+button:hover{background:#e5f4f0}
+button[aria-pressed=true]{background:#076e62;border-color:#076e62;color:white}
+nav{gap:6px}
+#story{margin-top:10px;display:flex;align-items:center;gap:12px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}
+.metrics>div+div{border-left:1px solid var(--rule);padding-left:20px}
+.metrics strong{font-weight:640;font-size:22px}
+.metrics span{display:block;color:var(--dim);font-size:13px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{padding:15px 17px 11px}
+.chart{display:block;width:100%;font:13px system-ui,"Noto Sans CJK TC",sans-serif;fill:var(--dim)}
+.interactive{cursor:crosshair}
+.legend{font-size:13px;display:flex;align-items:center;gap:14px}
+.legend b{font-weight:600}
+.legend b::before{content:"";display:inline-block;width:15px;border-top:3px solid;margin:0 5px 3px 0}
+.legend .ref::before{border-top:2px dashed}
+.green{color:var(--green)}.blue{color:var(--blue)}.warm,.ref{color:var(--warm)}
+article nav button{font-size:13px;padding:2px 12px}
+article .note{padding-left:6px}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;text-align:right;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left}
+th{font-weight:500;color:var(--dim);font-size:13px}
+caption{font-weight:650;text-align:left;padding-bottom:6px}
+tr.active{background:#ebf8f5}
+footer{padding:14px 2px;color:var(--dim);font-size:13px}
+@media(max-width:960px){
+ .steering{grid-template-columns:140px 1fr;gap:10px}nav#presets{grid-column:1/-1}
+ .tables,.charts{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+ main{width:96%;margin-top:12px}
+ section,article{padding:12px 9px}
+ .tags{gap:5px}.tags span{font-size:12px;padding:3px 6px}
+ .metrics{grid-template-columns:1fr 1fr;row-gap:10px}
+ .metrics>div:nth-child(3){border:0;padding:0}.metrics>div+div{padding-left:10px}
+ .metrics strong{font-size:18px}
+ #story{font-size:13px}#regime{white-space:nowrap}
+ h2{font-size:16px}.row{gap:6px}
+ #volts{font-size:23px}.steering{grid-template-columns:110px 1fr}
+ .chart{font-size:17px}button{padding:5px 7px;font-size:13px}
+ table,th{font-size:12px}.tables{gap:16px}
+ .legend{gap:8px;font-size:12px}.note{font-size:12px}
+}
+</style>
+<main>
+<header>
+  <div><div class="kicker">DEVICE LAB &nbsp;/&nbsp; MOS · 1D</div><h1>一維 MOS 電容</h1></div>
+  <div class="tags"><span>SiO₂　5 nm</span><span>P 型矽　10¹⁶ cm⁻³</span><span>300 K</span><span>準靜態</span></div>
+</header>
+<section>
+  <div class="steering">
+    <div><label for="bias">閘極電壓 Vɢ</label><div id="volts"></div></div>
+    <div><input id="bias" type="range" min="0" max="68" step="1" value="56">
+      <div class="row note"><span>−0.50 V</span><span>每格 25 mV</span><span>+1.20 V</span></div></div>
+    <nav aria-label="代表偏壓" id="presets">
+      <button data-i="4">累積</button><button data-i="20">平帶</button><button data-i="32">空乏</button>
+      <button data-i="44">弱反轉</button><button data-i="56">強反轉</button>
+    </nav>
+  </div>
+  <div id="story" aria-live="polite"><span id="regime"></span><span id="explain"></span></div>
+  <div class="metrics">
+    <div><span>表面電位 ψₛ</span><strong id="surface"></strong> <small>V</small></div>
+    <div><span>氧化層壓降</span><strong id="drop"></strong> <small>V</small></div>
+    <div><span>閘極面電荷 Qɢ</span><strong id="charge"></strong> <small>mC/m²</small></div>
+    <div><span>微分電容 C</span><strong id="cap"></strong> <small>µF/cm²</small></div>
+  </div>
+</section>
+<div class="charts">
+  <article>
+    <div class="row"><h2>準靜態 C–V</h2><div class="legend"><b class="green">完整網格</b><b class="ref">半解析</b></div></div>
+    <svg viewBox="0 0 540 217" class="chart interactive" id="cv" role="img" aria-label="電容與氧化層電容之比對閘壓"></svg>
+    <p class="note">點選曲線可切換閘壓。C 由閘極電荷對閘壓微分求得。</p>
+  </article>
+  <article>
+    <div class="row"><h2>表面電位與閘壓</h2><div class="legend"><b class="green">完整網格</b><b class="ref">半解析</b></div></div>
+    <svg viewBox="0 0 540 217" class="chart interactive" id="sv" role="img" aria-label="表面電位對閘壓"></svg>
+    <p class="note">水平虛線為 2φꜰ。表面電位達 0.714 V 時進入強反轉。</p>
+  </article>
+  <article>
+    <div class="row"><h2>矽內載子分布</h2><div class="legend"><b class="blue">電子 n</b><b class="warm">電洞 p</b></div></div>
+    <svg viewBox="0 0 540 217" class="chart" id="np" role="img" aria-label="載子濃度對矽內深度"></svg>
+    <p id="density" class="note"></p>
+  </article>
+  <article>
+    <div class="row"><h2>氧化層與矽剖面</h2><nav id="profile" aria-label="剖面物理量"><button aria-pressed="true">電位</button><button aria-pressed="false">電場</button></nav></div>
+    <svg viewBox="0 0 540 217" class="chart" id="depth" role="img" aria-label="電位或電場對深度"></svg>
+    <p class="note">0 nm 為介面，負值為氧化層。兩張剖面圖都放大了矽表面附近的距離。</p>
+  </article>
+</div>
+<section>
+  <div class="row"><h2>三種解的交叉驗證</h2><span class="note" id="count"></span></div>
+  <div class="tables">
+    <table><caption id="compare"></caption>
+      <thead><tr><th>方法</th><th>ψₛ (V)</th><th>Qɢ (mC/m²)</th><th>C (µF/cm²)</th></tr></thead>
+      <tbody id="values"></tbody></table>
+    <table><caption>全掃描相對半解析解的最大絕對誤差</caption>
+      <thead><tr><th>矽段數</th><th>|Δψₛ| (µV)</th><th>|ΔQɢ| (nC/m²)</th><th>|ΔC| / Cₒₓ</th></tr></thead>
+      <tbody id="refine"></tbody></table>
+  </div>
+  <p class="note" id="check"></p>
+  <p class="note">等效邊界與完整網格共用相同的矽離散。半解析解假設矽延伸至無窮遠。誤差表每列均比較完整網格與半解析解。</p>
+</section>
+<footer>理想金屬閘極 · 平帶電壓 0 V · 2 µm 矽背面接地 · Boltzmann 統計 · 完全游離 · 無介面陷阱與氧化層固定電荷。各偏壓均達熱平衡，高頻響應需另行求解。</footer>
+</main>
+<script type="application/json" id="data">@DATA@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("data").textContent);
+const {rows, x, oxide_cells: m, cox, phi_f: phi} = data;
+const ok = r => r.status === "ok";
+const voltage = v => (v > 0 ? "+" : "") + v.toFixed(3) + " V";
+const left = 54, right = 522, topY = 26, bottom = 177;
+const fmt = v => v.toFixed(2);
+const segment = (x1,y1,x2,y2,color,style="") =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" ${style}/>`;
+const label = (a,b,t,anchor="middle",style="") =>
+  `<text x="${a}" y="${b}" text-anchor="${anchor}" ${style}>${t}</text>`;
+const dot = (a,b,color) => `<circle cx="${a}" cy="${b}" r="5.5" fill="${color}" stroke="white" stroke-width="2"/>`;
+function axes(X,Y,xt,yt,xName,yName,yText=String) {
+  let s = label(left,17,yName,"start") + label((left+right)/2,214,xName);
+  for (const v of xt) {
+    s += segment(X(v),topY,X(v),bottom,v===0?"#afc2cb":"#e9eeef");
+    s += label(X(v),bottom+17,v);
+  }
+  for (const v of yt) {
+    s += segment(left,Y(v),right,Y(v),v===0?"#afc2cb":"#e2e9ec");
+    s += label(left-8,Y(v)+4,yText(v),"end");
+  }
+  return s;
+}
+function curve(pairs,color,style="") {
+  let d = "", move = true;
+  for (const pt of pairs) {
+    if (!pt) { move=true; continue; }
+    d += (move?"M":"L") + fmt(pt[0]) + "," + fmt(pt[1]);
+    move=false;
+  }
+  return `<path d="${d}" stroke="${color}" stroke-width="2.8" stroke-linejoin="round" fill="none" ${style}/>`;
+}
+const gx = v => left+(right-left)*(v+.5)/1.7;
+const yScale = (lo,hi) => v => bottom-(bottom-topY)*(v-lo)/(hi-lo);
+function sweep(id,cap) {
+  const Y = cap ? yScale(0,1) : yScale(-.25,1);
+  const value = r => cap ? r.capacitance/cox : r.surface;
+  let s = axes(gx,Y,[-.5,0,.4,.8,1.2],cap?[0,.25,.5,.75,1]:[-.25,0,.25,.5,.75,1],
+               "閘極電壓 (V)",cap?"C / Cₒₓ":"ψₛ (V)");
+  if (!cap) s += segment(left,Y(2*phi),right,Y(2*phi),"#759097",'stroke-dasharray="4 5"');
+  s += curve(rows.map(r => ok(r)?[gx(r.gate),Y(value(r))]:null),"var(--green)");
+  s += curve(rows.map(r => ok(r)?[gx(r.gate),Y(value(r.reference))]:null),"var(--warm)",
+             'stroke-dasharray="5 8" style="stroke-width:1.8"');
+  $(id).addEventListener("click", e => {
+    const px = new DOMPoint(e.clientX,e.clientY).matrixTransform($(id).getScreenCTM().inverse()).x;
+    choose(Math.round((px-left)/(right-left)*(rows.length-1)));
+  });
+  return r => {
+    const a = gx(r.gate);
+    $(id).innerHTML = s + segment(a,topY,a,bottom,"#385468",'stroke-dasharray="3 3"') +
+      (ok(r) ? dot(a,Y(value(r)),"var(--green)") : "");
+  };
+}
+const drawC = sweep("cv",true), drawS = sweep("sv",false);
+const depths = x.map(v=>v*1e9);
+const siX = (v,start=left) => start+(right-start)*Math.asinh(v/5)/Math.asinh(400);
+const depthTicks = [0,5,20,100,500,2000];
+const superscript = v => String(v).split("").map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join("");
+function carriers(r) {
+  const X = v => siX(v), Y = yScale(0,20);
+  let s = axes(X,Y,depthTicks,[0,4,8,12,16,20],"矽內深度 (nm)","濃度 (cm⁻³)",v=>"10"+superscript(v));
+  for (const [a,color] of [[r.n,"var(--blue)"],[r.p,"var(--warm)"]]) {
+    const pairs = a.map((n,i)=>[X(depths[i+m]),Y(Math.log10(n*1e-6))]);
+    s += curve(pairs,color)+dot(...pairs[0],color);
+  }
+  $("np").innerHTML=s;
+  const density = v => (v*1e-6).toExponential(2);
+  $("density").textContent = "介面濃度　n = "+density(r.n[0])+"　p = "+density(r.p[0])+" cm⁻³";
+}
+let field = false;
+function profile(r) {
+  const split = left+80;
+  const X = v => v<0 ? split+16*v : siX(v,split);
+  const ticks = field ? [-80,-40,0,40,80] : [-.5,0,.5,1,1.25];
+  const Y = yScale(ticks[0],ticks.at(-1));
+  let s = `<rect x="${left}" y="${topY}" width="80" height="${bottom-topY}" fill="#fff2d9"/>`;
+  s += axes(X,Y,[-5,...depthTicks],ticks,"位置 (nm)",field?"電場 (MV/m)":"電位 (V)");
+  s += label((split+left)/2,topY+18,"SiO₂")+label(right-18,topY+18,"Si");
+  // Each field sample belongs to an edge. Preserve the jump at the interface.
+  const points = field ? r.field.flatMap((f,i) =>
+      [[X(depths[i]),Y(f/1e6)],[X(depths[i+1]),Y(f/1e6)]]) :
+      r.psi.map((v,i)=>[X(depths[i]),Y(v)]);
+  $("depth").innerHTML = s + curve(points,"var(--blue)") +
+    (field?"":dot(split,Y(r.surface),"var(--blue)"));
+}
+const states = [
+  ["累積","負閘壓吸引電洞，表面電洞濃度高於矽內部。"],
+  ["平帶","理想平帶時，矽內電場與淨電荷為零。微小擾動仍會改變電荷，因此電容有限。"],
+  ["空乏","正閘壓排斥電洞，留下帶負電的游離受體。空乏層隨閘壓增加而加深。"],
+  ["弱反轉","介面電子已多於電洞，但電子濃度仍低於中性矽中的電洞濃度。"],
+  ["強反轉","介面電子濃度已達到或超過背面電洞濃度，反轉層的電荷響應使準靜態電容回升。"]
+];
+const cells = parts => "<tr>"+parts.map(t=>"<td>"+t+"</td>").join("")+"</tr>";
+const level = data.refinement.find(a=>a.segments===512);
+$("count").textContent = "512 段矽 · 5 段氧化層　"+level.ok+" 成功 / "+level.failed+" 失敗 / "+level.skipped+" 跳過";
+$("refine").innerHTML = data.refinement.map(a=>a.ok===rows.length ?
+  cells([a.segments,(a.surface*1e6).toFixed(3),(a.charge*1e9).toFixed(2),(a.capacitance/cox).toExponential(2)]) :
+  cells([a.segments,a.ok+" 成功",a.failed+" 失敗",a.skipped+" 跳過"])).join("");
+function choose(i) {
+  i = Math.min(rows.length-1,Math.max(0,i));
+  const r = rows[i];
+  $("bias").value=i;
+  $("bias").setAttribute("aria-valuetext",voltage(r.gate));
+  $("volts").textContent=voltage(r.gate);
+  $("compare").textContent=voltage(r.gate)+" 的工作點";
+  drawC(r); drawS(r);
+  const state = !ok(r)? -1 : r.surface<0?0:r.surface===0?1:r.surface<phi?2:r.surface<2*phi?3:4;
+  document.querySelectorAll("#presets button").forEach((btn,j)=>btn.setAttribute("aria-pressed",state===j));
+  if (!ok(r)) {
+    $("regime").textContent=r.status==="skipped"?"跳過":"未收斂";
+    $("explain").textContent=r.reason;
+    for (const k of ["surface","drop","charge","cap"]) $(k).textContent="—";
+    for (const k of ["np","depth","density","values","check"]) $(k).replaceChildren();
+    return;
+  }
+  [$("regime").textContent,$("explain").textContent] = states[state];
+  $("surface").textContent=r.surface.toFixed(5);
+  $("drop").textContent=(r.gate-r.surface).toFixed(5);
+  $("charge").textContent=(r.charge*1000).toFixed(5);
+  $("cap").textContent=(r.capacitance*100).toFixed(5);
+  carriers(r); profile(r);
+  $("values").innerHTML = [["完整網格",r],["等效邊界",r.reduced],["半解析",r.reference]].map(([name,p])=>
+    cells([name,p.surface.toFixed(7),(p.charge*1000).toFixed(7),(p.capacitance*100).toFixed(7)])).join("");
+  const balance = Math.abs(r.charge+r.silicon_charge+r.back_charge);
+  $("check").textContent="Newton 更新 "+r.iterations+" 次　·　|閘極 + 矽 + 背面電荷| = "+balance.toExponential(2)+" C/m²　·　Cₒₓ = "+(100*cox).toFixed(5)+" µF/cm²";
+}
+$("bias").oninput=e=>choose(+e.target.value);
+for (const btn of $("presets").children) btn.onclick=()=>choose(+btn.dataset.i);
+Array.from($("profile").children).forEach((btn,i)=>btn.onclick=()=>{
+  field = i===1;
+  for (const other of $("profile").children) other.setAttribute("aria-pressed",other===btn);
+  choose(+$("bias").value);
+});
+choose(+$("bias").value);
+</script>
+</html>
