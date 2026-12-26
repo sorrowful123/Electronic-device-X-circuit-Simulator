@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ColabTests(unittest.TestCase):
-    def test_notebook_embeds_current_sources_and_has_no_saved_runs(self):
-        path = ROOT / 'examples/M5-Poisson-Ghost.ipynb'
+    def check_notebook(self, name, required):
+        path = ROOT/'examples'/name
         self.assertTrue(path.is_file())
         notebook = json.loads(path.read_text(encoding='utf-8'))
         self.assertEqual(notebook['metadata']['accelerator'], 'GPU')
@@ -32,7 +32,14 @@ class ColabTests(unittest.TestCase):
                 self.assertEqual(ast.literal_eval(assign.value),
                                  (ROOT/name).read_text(encoding='utf-8'), name)
                 embedded.add(name)
-        self.assertEqual(embedded, {
+        self.assertEqual(embedded, required)
+
+    def test_reuse_experiment_is_self_contained(self):
+        from examples.poisson_reuse import SOURCES
+        self.check_notebook('M5-Krylov-Reuse.ipynb', set(SOURCES))
+
+    def test_notebook_embeds_current_sources_and_has_no_saved_runs(self):
+        self.check_notebook('M5-Poisson-Ghost.ipynb', {
             'device/mesh.py', 'device/poisson_scan.py', 'device/poisson_ghost.cu',
             'examples/poisson_cuda.py', 'examples/poisson_benchmark.py',
             'prototypes/Device-Lab-ghost.html',

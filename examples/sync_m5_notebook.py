@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 
-def sync():
-    path = Path(__file__).with_name('M5-Poisson-Ghost.ipynb')
+def sync(notebook_name='M5-Poisson-Ghost.ipynb'):
+    path = Path(__file__).with_name(notebook_name)
     notebook = json.loads(path.read_text(encoding='utf-8'))
     for cell in notebook['cells']:
         name = cell['metadata'].get('m5_source')
@@ -22,3 +22,4 @@ def sync():
 
 if __name__ == '__main__':
     sync()
+    sync('M5-Krylov-Reuse.ipynb')

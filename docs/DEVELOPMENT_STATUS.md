@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-25。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-26。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 **元件求解方法查表**　[28 個求解步驟](DEVICE_SOLVER_GUIDE.md)與 [18 則注意事項](decisions/scientific/SDR-0012-device-checks.md)按編號對照。基準 `device-solver@fc823b8` 僅整理文件。重跑 `python3 -B -W error -m unittest discover -q`（219 項）及 `python3 -B -W error -m tests.pn_convergence`（1 項整合驗收，78 個目標點）均通過，無失敗或跳過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²，詳見 [M3 數值表](#m3-一維矽-pn-接面)。M5 實機狀態未變。
 
@@ -15,11 +15,25 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 正式 AD 效能未定，獨立分區實驗見 M5 |
 | M3 一維 PN 接面漂移擴散 | 已完成 · [熱平衡、正逆偏掃描、SRH、守恆和網格驗收](#m3-一維矽-pn-接面) | [基準假設](decisions/scientific/SDR-0002-pn.md)未用量測校準，尚未接入電路 |
 | M4 固定網格二維靜電與 CAD | 首版完成 · [直邊 CAD、固定體電荷、局部電極、面電荷與重建網格](#m4-固定網格二維靜電工作台) | GUI 尚未接曲邊、斜邊、取樣手繪或三角建網 |
-| M5 先驗一維 GPU 加速 | 進行中 · [百萬段 CPU 基準、分區、Ghost Cell 圖解與 Colab](#m5-一維分區與-ghost-cell) | CUDA 核心已編譯，尚需在實體 GPU 完整求解並計時 |
+| M5 先驗一維 GPU 加速 | 進行中 · [百萬段 CPU 基準、分區、Ghost Cell 圖解與 Colab](#m5-一維分區與-ghost-cell)。[FGMRES 與 Block Jacobi](#m5-分區預條件器重用)已做 CPU 驗證 | CUDA 核心已編譯，尚需在實體 GPU 完整求解並計時 |
 | 二維後續 · 編號待定 | Python 已驗固定非鈍角三角形及一組混合接縫。[矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)仍在 MVP 範圍 | 動態細分、自動三角化及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
 | GUI 圖形使用者介面 | [PN 接面工作台](decisions/technical/TDR-0005-gui.md#一維-pn-接面工作台)、[一維 Poisson](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與對應的物理條件組裝，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## M5 分區預條件器重用
+
+**2026-12-26 · device-solver**　從 `c1fd805` 新增[可獨立執行的筆記本及命令列](../README.md#一維-fgmres-與預條件器重用)。比較相同線性系統由 FGMRES 套用每次重建、固定重用與按需更新的 Block Jacobi。完整求解不使用參考解作初值。原有 GUI、PN 與前綴和求解路徑未改。[SDR-0011](decisions/scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)記錄操作數與驗收條件。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m unittest tests.test_poisson_krylov tests.test_poisson_reuse tests.test_m5_notebook -q
+python3 -B -W error -m examples.poisson_reuse --edges 65536 --width 4096 --threshold 60 --gpu required --out m5-reuse.json
+python3 -B -W error -m examples.poisson_reuse --edges 65536 --width 4096 --threshold 50 --gpu off --out early.json
+```
+
+全套 236 項通過，含第二條的 18 項，無失敗或跳過。另以 nbformat 驗證並用 nbclient 執行筆記本，CPU 合計 18 個目標點通過。缺少 NVIDIA 裝置和 CuPy，第三條的 CPU 報告可用，狀態碼 2，未測 CUDA 路徑。門檻 50 的比較另以相同機器跑 CPU。區寬對照見 README。修改內嵌程式後以 `python3 -B -m examples.sync_m5_notebook` 同步兩份筆記本。
 
 ## M5 一維分區與 Ghost Cell
 

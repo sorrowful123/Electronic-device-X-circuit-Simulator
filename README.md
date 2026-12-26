@@ -11,6 +11,19 @@
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
 
+## 一維 FGMRES 與預條件器重用
+
+在 Colab 上傳[獨立筆記本](examples/M5-Krylov-Reuse.ipynb)，選 GPU 後「全部執行」。預設解一條 65,536 段的雙材料線，改變右半側介電率。圖上實心點是重建，空心點是重用。將 `threshold` 從 60 改為 50，觀察第 4 步是否提早重建，再看總迭代與正交化次數。無 GPU 時可完整跑 CPU 對照。
+
+在倉庫根目錄也可執行下列指令。第一組固定材料交界，將 `--width` 改成 255 或 257 即可移動計算分界。第二組重現筆記本的預設規模。
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B -m examples.poisson_reuse --edges 4096 --width 256 --gpu off --out partition.json
+OPENBLAS_NUM_THREADS=1 python3 -B -m examples.poisson_reuse --edges 65536 --width 4096 --threshold 60 --gpu auto --out m5-reuse.json
+```
+
+每組都用完整矩陣算通量，只有預條件器分區解局部問題。`always` 每步重建，`frozen` 僅建一次，`on_demand` 在上次迭代數達門檻時重建，重用失敗也會在當步重建重試一次。JSON 保留各次嘗試及失敗成本。未通過驗收回傳 1，指定 `--gpu required` 而無裝置時仍保存 CPU 報告並回傳 2。只有 `gpu.status` 為 `verified` 代表這組 GPU 結果全部通過。這個實驗以工作量比較，沒有量測加速比。詳見[數值與限制](docs/decisions/scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)。
+
 ## 一維 Poisson 與 Ghost Cell
 
 下載[互動圖解](prototypes/Device-Lab-ghost.html)後用瀏覽器開啟。每區選 4 點，按「寫回殘差」，比較 A 區的第 4 點與 B 區的第 5 點。橘色是鄰區的唯讀副本，紫色是接觸端。切換到 C 區看最後一區還有幾個有效頂點。再選「增加電荷」及「全域修正」，觀察第 5 點的電荷如何影響其他區塊。

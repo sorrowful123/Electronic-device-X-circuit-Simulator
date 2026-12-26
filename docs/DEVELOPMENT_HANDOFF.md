@@ -1,4 +1,8 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · M5 一維分區預條件器**　從 `c1fd805` 接續。新增 [FGMRES 與 Block Jacobi 的三種重建策略](../README.md#一維-fgmres-與預條件器重用)。[236 項測試與 CPU 筆記本](DEVELOPMENT_STATUS.md#m5-分區預條件器重用)通過。65,536 段的每步重建、全程沿用、按需門檻 60／50 共需 219、421、323、277 輪。僅比較工作量。[SDR-0011](decisions/scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)記錄限制。這是獨立線性實驗，尚未接入 PN。原有全域前綴和實驗保留。
+>
+> **待驗**　無 NVIDIA 裝置。可在 Colab 執行 [M5-Krylov-Reuse](../examples/M5-Krylov-Reuse.ipynb)，確認報告指紋前綴 `c04254f420e4`、`gpu.status` 為 `verified`，並核對電位誤差和電荷守恆。沒有 GPU 時可先調換右側材料係數突變順序，檢查按上一次迭代數決定重建的侷限。門檻與正式後端均未定案。
+>
 > **2026-12-25 · `device-solver` · 元件求解方法與驗證紀錄**　自 `fc823b8` 接續。新增[流程與方法表](DEVICE_SOLVER_GUIDE.md)及 [SDR-0012 注意事項](decisions/scientific/SDR-0012-device-checks.md)，只改文件。重跑 [219 項單元測試與 PN 網格驗收](DEVELOPMENT_STATUS.md)，78 個偏壓目標點均通過。工作區另有 PDF 與 Excel 閱讀版，未納入版本庫。無待併入程式修改。二維流向對照仍是建議，元件暫態、端點介面與實體 GPU 驗證未完成。M5 下一步仍建議固定材料交界並移動計算分區，核對共用邊與全域誤差。
 >
 > **2026-12-25 · `device-solver` · M5 研究交接**　基準 `961c3a3`。本次將[一維分區、局部迭代、Schur 補與多重網格](decisions/scientific/SDR-0011-m5-solvers.md)整理成研究紀錄。只更新文件，沒有待併入的程式變更。[M5.1–M5.9](DEVELOPMENT_STATUS.md#m5-一維分區與-ghost-cell)仍是提案。現有核心每條執行緒算一列殘差，前綴和負責全域求解。每條執行緒處理多點與局部求解均未實作。
