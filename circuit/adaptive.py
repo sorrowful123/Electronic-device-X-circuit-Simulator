@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import math
 from numbers import Integral
 
+from assembly import solver_trial
 from .elements import Capacitor, Inductor, _real
 from .solver import CircuitError, Point, _NewtonFailure, _samples
 
@@ -167,53 +168,57 @@ def integrate(net, times, *, rtol=1e-5, atol_v=1e-6, atol_i=1e-9,
             h = end - t
             older = history[-2] if order == 2 else None
             work = 0
-            try:
-                trial, candidate = advance(prev, state, end, older)
-                work += trial.linear_solves
-                halves = None
-                if storage and order == 1:
-                    mid = t + .5 * h
-                    if not t < mid < end:
-                        raise CircuitError(f"VSVO cannot resolve half-step time at {t:g} s")
-                    half, guess = advance(prev, state, mid)
-                    work += half.linear_solves
-                    refined, _ = advance(half, guess, end)
-                    work += refined.linear_solves
-                    halves = half, refined
-                e1, e2 = _errors(storage, history, trial, halves, rtol)
-                error = e1 if order == 1 else e2
-                reason = "accepted" if error <= 1. else "lte"
-            except _NewtonFailure:
-                work += int(max_iterations) + 1
-                error, reason = None, "newton"
-            log.append(Attempt(t, end, order, error, reason, work))
-            if reason != "accepted":
-                pending += work
-                if h <= lower * (1 + 1e-12):
-                    raise CircuitError(f"VSVO {reason} rejection at min_step at time {t:g} s")
-                if error is None or error > 8.:
-                    order = 1
-                shrink = .25 if error is None else min(.5, _factor(error, log[-1].order))
-                h = max(lower, h * shrink)
-                continue
+            with solver_trial(net._linear_solver) as scope:
+                try:
+                    trial, candidate = advance(prev, state, end, older)
+                    work += trial.linear_solves
+                    halves = None
+                    if storage and order == 1:
+                        mid = t + .5 * h
+                        if not t < mid < end:
+                            raise CircuitError(f"VSVO cannot resolve half-step time at {t:g} s")
+                        with solver_trial(net._linear_solver, temporary=True):
+                            half, guess = advance(prev, state, mid)
+                            work += half.linear_solves
+                            refined, _ = advance(half, guess, end)
+                            work += refined.linear_solves
+                            halves = half, refined
+                    e1, e2 = _errors(storage, history, trial, halves, rtol)
+                    error = e1 if order == 1 else e2
+                    reason = "accepted" if error <= 1. else "lte"
+                except _NewtonFailure:
+                    work += int(max_iterations) + 1
+                    error, reason = None, "newton"
+                log.append(Attempt(t, end, order, error, reason, work))
+                if reason != "accepted":
+                    scope.reject()
+                    pending += work
+                    if h <= lower * (1 + 1e-12):
+                        raise CircuitError(f"VSVO {reason} rejection at min_step at time {t:g} s")
+                    if error is None or error > 8.:
+                        order = 1
+                    shrink = .25 if error is None else min(.5, _factor(error, log[-1].order))
+                    h = max(lower, h * shrink)
+                    continue
 
-            # Off-grid probes solve the same MNA constraints on a shorter
-            # interval. Neither their solution nor their cost steers the driver.
-            name = "be" if order == 1 else "bdf2"
-            while times[len(output)] < end:
-                when = times[len(output)]
-                sample, _ = advance(prev, state, when, older, probe=True)
-                output.append(replace(sample, method=name, extra_solves=pending))
-                pending = 0
-                peak_kcl = max(peak_kcl, sample.kcl_error)
-            pending += work
-            if times[len(output)] == end:
-                output.append(replace(trial, method=name, extra_solves=pending-trial.linear_solves))
-                pending = 0
-            peak_kcl = max(peak_kcl, trial.kcl_error)
-            history.append(replace(trial, method=name))
-            state = candidate
-            carry = next_carry
+                # Off-grid probes solve the same MNA constraints on a shorter
+                # interval. Neither their solution nor their cost steers the driver.
+                name = "be" if order == 1 else "bdf2"
+                while times[len(output)] < end:
+                    when = times[len(output)]
+                    with solver_trial(net._linear_solver, temporary=True):
+                        sample, _ = advance(prev, state, when, older, probe=True)
+                    output.append(replace(sample, method=name, extra_solves=pending))
+                    pending = 0
+                    peak_kcl = max(peak_kcl, sample.kcl_error)
+                pending += work
+                if times[len(output)] == end:
+                    output.append(replace(trial, method=name, extra_solves=pending-trial.linear_solves))
+                    pending = 0
+                peak_kcl = max(peak_kcl, trial.kcl_error)
+                history.append(replace(trial, method=name))
+                state = candidate
+                carry = next_carry
 
             factor = _factor(error, order)
             if len(history) == 3:

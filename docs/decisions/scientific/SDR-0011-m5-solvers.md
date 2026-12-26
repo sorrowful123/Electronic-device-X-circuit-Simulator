@@ -122,3 +122,62 @@ for order in (SCHEDULE, (0., .01, .001, .5, .501, .51)):
 ```
 
 門檻 50 沒有預測到係數突變。下一步可比較本步邊係數與上次建立時的相對變化，並保留迭代超限或失敗重建作對照。需計入檢查成本，重建準則尚未定案。
+
+### 通量差與 CSR 乘積的對照
+
+**Researching · 2026-12-26**　[共用管理器的 CPU 對照](../../DEVELOPMENT_STATUS.md#共用預條件器與試步回復)發現，相同的三對角離散方程，矩陣乘法的求值方式會影響 FGMRES 收斂。對內點 i，通量差先算兩側電位差，再乘邊係數。CSR 則展開成對角與兩個相鄰項各乘一次再累加。兩種寫法在實數運算下等價。FP64 下，對角係數相加、乘法和相近項相減的捨入路徑不同。
+
+- 固定 65,536 段、區寬 4,096、α = 0.5，沿用 α = 0 的 Block Jacobi。對同一份 `reference(batch)[0, 1:-1]`，兩種乘積的差除以 ‖b‖₂ 為 1.66×10⁻⁹。略過管理器，直接以同一份分解、同一向量和相同參數呼叫 `fgmres`，只替換 `a.dot` 和 `lambda x: product(g, x)`。CSR 跑滿 128 輪，相對殘差 2.67×10⁻⁷。通量差在 94 輪達 4.78×10⁻⁹。可獨立重現乘積選擇的影響，尚未量化各個捨入來源的貢獻。
+- 針對這個失敗，把按需門檻設為迭代上限 128，對照失敗才重試和係數變化超過 10% 就重建。兩者都在突變步重建後用 62 輪通過，後者少做失敗的 128 輪。門檻 60 已在突變前頻繁觸發，加入變化判準不再節省迭代。結論限於本例，檢查 CSR 結構與變化也要遍歷資料。
+- 保留 M5 原通量差實驗與 10⁻⁸ 容差。在比較重建策略時固定矩陣乘積寫法，並另驗介面通量、總電荷與電位。後續可用相同精度及配置分開測試尺度化與殘差修正。
+
+<details>
+<summary>重跑 CPU 對照。使用開發進度記載的單執行緒設定，在倉庫根目錄執行下列 Python。</summary>
+
+```python
+from functools import partial
+import numpy as np
+from scipy.sparse import diags
+from scipy.sparse.linalg import LinearOperator
+from assembly import LinearSolveError, PreconditionedSolver, solve_linear
+from device.poisson_krylov import BlockJacobi, fgmres, product
+from examples.poisson_reuse import SCHEDULE, RTOL, line, reference, checks
+
+def compare(n, use_flux):
+    cases = {k: line(n, k) for k in SCHEDULE}
+    exact = {k: reference(batch) for k, batch in cases.items()}
+    op = LinearOperator((n-1, n-1), lambda x: product(g, x), dtype=float)
+    for order in (SCHEDULE, (0., .01, .001, .5, .501, .51)):
+        modes = [("always", 60, None), ("frozen", 60, None),
+                 ("on_demand", 60, None), ("on_demand", 50, None)]
+        if not use_flux:
+            modes.append(("on_demand", 60, .1))
+            if n == 65536:
+                modes.extend([("on_demand", 128, None), ("on_demand", 128, .1)])
+        for policy, limit, tol in modes:
+            solver = PreconditionedSolver(partial(fgmres, restart=112, maxiter=128),
+                lambda a: BlockJacobi(g, n//16), policy=policy, threshold=limit,
+                change_tol=tol, rtol=RTOL)
+            results, steps = [], []
+            for k in order:
+                batch = cases[k]
+                g = batch.g
+                off = -g[1:-1]
+                a = op if use_flux else diags((off, g[:-1]+g[1:], off), (-1, 0, 1), format="csr")
+                try:
+                    x = solve_linear(a, batch.q[0], solver=solver)
+                    results.append(checks(batch, np.pad(x, 1)[None, :], exact[k]))
+                except LinearSolveError as exc:
+                    print("failed", k, exc)
+                steps.extend((s.reason, s.iterations) for s in solver.last_attempts)
+            print(n, use_flux, order[1], policy, limit, tol, len(results), solver.builds,
+                  solver.iterations, solver.matvecs, solver.projection_pairs, steps,
+                  *(max(abs(r[key]) for r in results) for key in
+                    ("error_V", "host_relative_residual", "imbalance_C_m2")))
+
+compare(4096, False)
+compare(65536, True)
+compare(65536, False)
+```
+
+</details>

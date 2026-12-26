@@ -1,6 +1,7 @@
 """Per-solver CPU preconditioners. Always multiply by the current operator."""
 
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -145,3 +146,32 @@ class PreconditionedSolver:
             self.iterations += step.iterations
             self.matvecs += products
             self.projection_pairs += step.projection_pairs
+
+
+@dataclass
+class _Trial:
+    rejected: bool = False
+
+    def reject(self):
+        self.rejected = True
+
+
+@contextmanager
+def solver_trial(solver, *, temporary=False):
+    """Keep a setup only if its enclosing physical trial succeeds.
+
+    Snapshots share immutable factors. Rejection never erases attempted work.
+    Direct solves and ordinary callbacks have no setup managed here.
+    """
+    trial = _Trial()
+    if not isinstance(solver, PreconditionedSolver):
+        yield trial
+        return
+    saved = solver._cache
+    accepted = False
+    try:
+        yield trial
+        accepted = not (temporary or trial.rejected)
+    finally:
+        if not accepted:
+            solver._cache = saved

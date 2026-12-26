@@ -52,7 +52,7 @@ np.testing.assert_allclose(A @ x, b, atol=1e-10)
 
 **Interfaces:** `solver_trial(solver, *, temporary=False)` 可巢狀使用。正常返回保留結果，例外、`trial.reject()` 或暫用範圍回復進入時快取。普通回呼及直接法不需實作此介面。
 
-- [ ] 寫 `test_failed_bias`、`test_rejected_step`、`test_output_probes`；覆蓋 PN 失敗、VSVO 拒步、半步與額外取樣。
+- [x] 寫 `test_failed_bias`、`test_rejected_step`、`test_output_probes`；覆蓋 PN 失敗、VSVO 拒步、半步與額外取樣。
 
 ```python
 self.assertEqual(after_failure, "reuse")
@@ -61,6 +61,6 @@ self.assertEqual(dense.accepted, coarse.accepted)
 self.assertAlmostEqual(dense.points[-1].voltage["out"], coarse.points[-1].voltage["out"])
 ```
 
-- [ ] 重跑 Task 1 測試命令，確認試步失敗未回復。
-- [ ] 在物理驗收及電路時間步外圍使用試步範圍，SDIRK2 包住兩個階段，VSVO 的半步、取樣用暫用範圍。確認外層仍可獨立決定拒步。
-- [ ] 執行 `python3 -B -W error -m unittest discover -q` 與 `python3 -B -W error -m tests.pn_convergence`。比對 M5 的係數突變與換序案例，記錄建立次數、迭代及誤差於 `docs/DEVELOPMENT_STATUS.md`。更新架構、決策與交接，檢查差異後按路徑提交。
+- [x] 重跑 Task 1 測試命令，確認試步失敗未回復。
+- [x] 在物理驗收及電路時間步外圍使用試步範圍，SDIRK2 包住兩個階段，VSVO 的半步、取樣用暫用範圍。確認外層仍可獨立決定拒步。
+- [x] 執行 `python3 -B -W error -m unittest discover -q` 與 `python3 -B -W error -m tests.pn_convergence`。比對 M5 的係數突變與換序案例，記錄建立次數、迭代及誤差於 `docs/DEVELOPMENT_STATUS.md`。更新架構、決策與交接，檢查差異後按路徑提交。

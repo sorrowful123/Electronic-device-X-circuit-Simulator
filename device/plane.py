@@ -8,7 +8,7 @@ from numbers import Integral
 
 import numpy as np
 
-from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear, solver_trial
 from .mesh import is_real_scalar
 
 
@@ -269,7 +269,7 @@ def solve(mesh, epsilon, segments, charge=None, *, linear_solver: LinearSolver |
     for _, v, nodes in groups:
         free[nodes] = False
         phi[nodes] = v-ref
-    with np.errstate(over='raise', invalid='raise', divide='raise'):
+    with solver_trial(linear_solver), np.errstate(over='raise', invalid='raise', divide='raise'):
         if free.any():
             try:
                 phi[free] = solve_linear(matrix[free][:, free], (rhs - matrix @ phi)[free],

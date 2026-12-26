@@ -62,6 +62,24 @@ print(point.density, point.spread)  # A/m²
 
 回呼收到當次方程的稀疏矩陣與一維右端向量。上例每次都建立 ILU，需要實體矩陣。共用入口也接受 SciPy `LinearOperator` 搭配支援矩陣向量乘積的求解器，見[四節點案例](../tests/test_linear.py)。各呼叫端仍負責約束與物理驗收，詳見[介面約定](decisions/technical/TDR-0002-math.md#共用線性求解入口)。
 
+若要在同一次掃描中重用分解，沿用上例的匯入與 `j`，直接傳入 [`PreconditionedSolver`](../assembly/preconditioner.py) 實例。各次分析使用獨立實例。
+
+```python
+from assembly import PreconditionedSolver
+from device.pn_solver import sweep
+
+def build(A):
+    return spilu(A.tocsc(), drop_tol=1e-4, fill_factor=8).solve
+
+solver = PreconditionedSolver(fgmres, build, policy="on_demand", threshold=60, change_tol=.1)
+rows = sweep(j, linear_solver=solver)
+print(solver.builds, solver.reuses, solver.iterations, solver.matvecs, solver.projection_pairs)
+print(solver.last_attempts)
+```
+
+- 管理器預設 `always` 每次建立。`frozen` 在結構相符時固定沿用。`on_demand` 依上次成功的迭代數及選用的係數變化門檻決定，沿用失敗再重建一次。預設 `change_tol=None` 不追蹤係數。矩陣結構或純算子實例改變即重建，隱藏的節點重排需呼叫 `solver.invalidate()`。
+- 新流程可用 `with assembly.solver_trial(solver) as trial` 包住一次完整驗收。正常返回保留分解，拒步呼叫 `trial.reject()`。例外或 `temporary=True` 也會回復分解。各層仍累計實際工作量。普通回呼及直接法不受影響。詳見[試步約定](decisions/technical/TDR-0002-math.md#預條件器與試步回復)。
+
 **時間積分的範圍**　目前只有電路有暫態。電路先依積分公式和歷史值組裝電容與電感的等效支路，Newton 每次求修正量才呼叫上述線性求解器。PN 的上次偏壓解只用於預測穩態初值。元件的載子儲存項與 Mixed-Mode 的共同時間控制仍[待設計](decisions/technical/TDR-0002-math.md#共用線性求解入口)。
 
 ### 共用組裝器與一維 Poisson

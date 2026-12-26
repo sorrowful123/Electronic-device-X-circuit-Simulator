@@ -2,7 +2,7 @@
 
 from .core import Assembly
 from .linear import LinearSolveError, LinearSolver, solve_linear
-from .preconditioner import PreconditionedSolver
+from .preconditioner import PreconditionedSolver, solver_trial
 
 __all__ = ["Assembly", "LinearSolveError", "LinearSolver", "PreconditionedSolver",
-           "solve_linear"]
+           "solve_linear", "solver_trial"]

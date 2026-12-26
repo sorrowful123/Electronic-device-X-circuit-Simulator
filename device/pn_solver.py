@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.sparse import diags
 
-from assembly import LinearSolveError, LinearSolver, solve_linear
+from assembly import LinearSolveError, LinearSolver, solve_linear, solver_trial
 
 from .pn import EPS, NI, Q, VT
 
@@ -110,12 +110,13 @@ def equilibrium(junction, *, max_iterations=50, linear_solver: LinearSolver | No
                      [-1, 0, 1], format="csr")
 
     initial = np.linspace(*j.u0, j.mesh.n_vertices)
-    u, count, _, change = _newton(initial, residual, jacobian, max_iterations, linear_solver)
-    state = np.r_[u, np.zeros(2*len(u))]
-    error = _norm(j.residual(state, 0.))
-    if error > 1e-10:
-        raise ConvergenceError(f"equilibrium residual {error:g}")
-    return _point(j, 0., state, count, error, change)
+    with solver_trial(linear_solver):
+        u, count, _, change = _newton(initial, residual, jacobian, max_iterations, linear_solver)
+        state = np.r_[u, np.zeros(2*len(u))]
+        error = _norm(j.residual(state, 0.))
+        if error > 1e-10:
+            raise ConvergenceError(f"equilibrium residual {error:g}")
+        return _point(j, 0., state, count, error, change)
 
 
 @dataclass(frozen=True)
@@ -140,9 +141,10 @@ def solve_bias(junction, previous, bias, *, max_iterations=50, linear_solver: Li
     a -= fraction*delta
     b += (fraction - 1.)*delta
     initial.reshape(3, -1)[:, [0, -1]] = j.contacts(bias)
-    result = _newton(initial, lambda x: j.residual(x, bias),
-                     lambda x: j.assemble(x, bias)[1], max_iterations, linear_solver)
-    return _point(j, bias, *result)
+    with solver_trial(linear_solver):
+        result = _newton(initial, lambda x: j.residual(x, bias),
+                         lambda x: j.assemble(x, bias)[1], max_iterations, linear_solver)
+        return _point(j, bias, *result)
 
 
 def sweep(junction, *, max_iterations=50, linear_solver: LinearSolver | None = None):

@@ -9,7 +9,7 @@ from types import MappingProxyType
 import numpy as np
 from scipy.cluster.hierarchy import DisjointSet
 
-from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear, solver_trial
 from .elements import (Amplifier, Capacitor, CurrentSource, Diode, Inductor,
                        Resistor, VoltageSource, _real)
 
@@ -150,26 +150,27 @@ class Circuit:
         for time, dt in zip(times[1:], steps):
             prev = points[-1]
             scheme = "be" if start_be and len(points) == 1 else method
-            extra_updates = 0
-            if scheme == "sdirk2":
-                h = _GAMMA * dt
-                mid = prev.time + h
-                if not prev.time < mid < time:
-                    raise ValueError("SDIRK2 stage time cannot be represented inside the interval")
-                stage, state = self._solve(mid, max_iterations, initial=state,
-                                           companions=self._companions(prev, h))
-                extra_updates = stage.iterations
-                # y2 - yn = h k2 + (dt - h) k1. Stage 1 is only a Newton
-                # guess for stage 2. The reference state remains the step start.
-                models = self._companions(prev, h, derivative=stage, weight=(1 - _GAMMA) / _GAMMA)
-            elif scheme == "bdf2":
-                models = self._companions(prev, dt, older=points[-2])
-            elif scheme == "trap":
-                models = self._companions(prev, dt/2, derivative=prev, weight=1.)
-            else:
-                models = self._companions(prev, dt)
-            point, state = self._solve(time, max_iterations, initial=state, companions=models)
-            points.append(replace(point, iterations=point.iterations + extra_updates, method=scheme))
+            with solver_trial(self._linear_solver):
+                extra_updates = 0
+                if scheme == "sdirk2":
+                    h = _GAMMA * dt
+                    mid = prev.time + h
+                    if not prev.time < mid < time:
+                        raise ValueError("SDIRK2 stage time cannot be represented inside the interval")
+                    stage, state = self._solve(mid, max_iterations, initial=state,
+                                               companions=self._companions(prev, h))
+                    extra_updates = stage.iterations
+                    # y2 - yn = h k2 + (dt - h) k1. Stage 1 is only a Newton
+                    # guess for stage 2. The reference state remains the step start.
+                    models = self._companions(prev, h, derivative=stage, weight=(1 - _GAMMA) / _GAMMA)
+                elif scheme == "bdf2":
+                    models = self._companions(prev, dt, older=points[-2])
+                elif scheme == "trap":
+                    models = self._companions(prev, dt/2, derivative=prev, weight=1.)
+                else:
+                    models = self._companions(prev, dt)
+                point, state = self._solve(time, max_iterations, initial=state, companions=models)
+                points.append(replace(point, iterations=point.iterations + extra_updates, method=scheme))
         return tuple(points)
 
     def _constrained_storage(self):
@@ -306,34 +307,35 @@ class Circuit:
         atol[n:] = 1e-10
         step_atol = np.full(self._size, 1e-10)
         step_atol[n:] = 1e-12
-        for iteration in range(max_iterations + 1):
-            with np.errstate(over="raise", invalid="raise"):
-                try:
-                    r, j, scale, currents = self._assemble(x, sources, companions, increment)
-                    # Keep ground in local stamps. Remove its row and column to fix V(0)=0.
-                    step = np.zeros_like(x)
-                    step[1:] = solve_linear(j[1:, 1:], -r[1:], solver=self._linear_solver)
-                except LinearSolveError as exc:
-                    raise CircuitError(f"linear solve at t={time:g} s: {exc}") from exc
-                except (OverflowError, FloatingPointError, ValueError) as exc:
-                    raise CircuitError(f"invalid circuit arithmetic at t={time:g} s: {exc}") from exc
-                kcl = float(np.max(abs(r[1:n])))
-                voltage_error = float(np.max(abs(r[n:]), initial=0.))
-                # A small first correction can represent real charge injected on
-                # every step. Discarding it repeatedly would freeze the voltage.
-                if ((iteration or not step.any())
-                        and np.all(abs(r[1:]) <= (atol + 1e-10 * scale)[1:])
-                        and np.all(abs(step) <= step_atol + 1e-10 * abs(x))):
-                    volts = {name: float(x[k]) for name, k in self._nodes.items()}
-                    point = Point(time, MappingProxyType(volts), MappingProxyType(currents),
-                                  iteration, kcl, voltage_error)
-                    return point, x
-                if iteration < max_iterations:
-                    update = self._damping(x, step) * step
-                    if increment is None:
-                        x += update
-                    else:
-                        increment += update
-                        x = initial + increment
-        raise _NewtonFailure(f"Newton failed at t={time:g} s after {max_iterations} iterations "
-                             f"(KCL {kcl:g} A, voltage {voltage_error:g} V)")
+        with solver_trial(self._linear_solver):
+            for iteration in range(max_iterations + 1):
+                with np.errstate(over="raise", invalid="raise"):
+                    try:
+                        r, j, scale, currents = self._assemble(x, sources, companions, increment)
+                        # Keep ground in local stamps. Remove its row and column to fix V(0)=0.
+                        step = np.zeros_like(x)
+                        step[1:] = solve_linear(j[1:, 1:], -r[1:], solver=self._linear_solver)
+                    except LinearSolveError as exc:
+                        raise CircuitError(f"linear solve at t={time:g} s: {exc}") from exc
+                    except (OverflowError, FloatingPointError, ValueError) as exc:
+                        raise CircuitError(f"invalid circuit arithmetic at t={time:g} s: {exc}") from exc
+                    kcl = float(np.max(abs(r[1:n])))
+                    voltage_error = float(np.max(abs(r[n:]), initial=0.))
+                    # A small first correction can represent real charge injected on
+                    # every step. Discarding it repeatedly would freeze the voltage.
+                    if ((iteration or not step.any())
+                            and np.all(abs(r[1:]) <= (atol + 1e-10 * scale)[1:])
+                            and np.all(abs(step) <= step_atol + 1e-10 * abs(x))):
+                        volts = {name: float(x[k]) for name, k in self._nodes.items()}
+                        point = Point(time, MappingProxyType(volts), MappingProxyType(currents),
+                                      iteration, kcl, voltage_error)
+                        return point, x
+                    if iteration < max_iterations:
+                        update = self._damping(x, step) * step
+                        if increment is None:
+                            x += update
+                        else:
+                            increment += update
+                            x = initial + increment
+            raise _NewtonFailure(f"Newton failed at t={time:g} s after {max_iterations} iterations "
+                                 f"(KCL {kcl:g} A, voltage {voltage_error:g} V)")

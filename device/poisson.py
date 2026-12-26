@@ -7,7 +7,7 @@ import numpy as np
 from scipy.sparse import csr_matrix
 
 from ADEngine import ADContext
-from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear, solver_trial
 from assembly.ad import ADAdapter
 
 from .dof import DofMap
@@ -152,13 +152,14 @@ def solve_poisson(
     """
     problem = _Poisson1D(phi, epsilon, rho, boundary, mode)
     residual, jacobian = problem.assemble(phi.values)
-    try:
-        delta = solve_linear(jacobian, -residual, solver=linear_solver)
-    except LinearSolveError as exc:
-        raise ValueError(f"{exc} in Poisson system for {phi.name}") from exc
-    with np.errstate(over="ignore"):
-        candidate = phi.values + delta
-    _check_finite(candidate, phi.name)
-    updated_residual = problem.verify(candidate)
-    phi.assign(candidate)
-    return updated_residual
+    with solver_trial(linear_solver):
+        try:
+            delta = solve_linear(jacobian, -residual, solver=linear_solver)
+        except LinearSolveError as exc:
+            raise ValueError(f"{exc} in Poisson system for {phi.name}") from exc
+        with np.errstate(over="ignore"):
+            candidate = phi.values + delta
+        _check_finite(candidate, phi.name)
+        updated_residual = problem.verify(candidate)
+        phi.assign(candidate)
+        return updated_residual

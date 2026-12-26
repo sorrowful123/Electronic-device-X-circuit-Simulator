@@ -7,8 +7,15 @@ import numpy as np
 from scipy.sparse import csr_matrix, diags
 from scipy.sparse.linalg import LinearOperator, spilu
 
-from assembly import LinearSolveError, PreconditionedSolver, solve_linear
+from assembly import LinearSolveError, PreconditionedSolver, solve_linear, solver_trial
+from circuit import Capacitor, Circuit, CircuitError, CurrentSource, Diode, Resistor, VoltageSource
+from device import solve_poisson
+from device.plane import solve
+from device.pn import Junction
+from device.pn_solver import ConvergenceError, equilibrium, solve_bias
 from device.poisson_krylov import BlockJacobi, fgmres, product
+from tests.poisson_cases import fields
+from tests.test_plane import EPS, plates
 
 
 def ilu(a):
@@ -108,3 +115,127 @@ class PreconditionerTests(unittest.TestCase):
             with self.assertRaisesRegex(LinearSolveError, "residual"):
                 self.check_solve(solver, diags([1., 2.]))
             self.assertEqual(reasons(solver), ["initial"])
+
+
+class TrialTests(unittest.TestCase):
+    def setUp(self):
+        self.solver = PreconditionedSolver(fgmres, ilu, policy="on_demand", change_tol=.01)
+
+    def ramp(self, source=lambda t: t):
+        return Circuit(VoltageSource("V", "in", "0", source),
+                       Resistor("R", "in", "out", 1.), Capacitor("C", "out", "0", 1.),
+                       linear_solver=self.solver)
+
+    def check_cached(self, a):
+        solve_linear(a, np.ones(a.shape[0]), solver=self.solver)
+        self.assertEqual(reasons(self.solver), ["reuse"])
+
+    def test_failed_bias(self):
+        j = Junction(20, srh=True)
+        zero = equilibrium(j)
+
+        class BadOutput(Junction):
+            # Newton uses the unaltered equations. Introduce a 1 A/m²
+            # imbalance only in the independently checked final current.
+            residual = j.residual
+
+            def fields(self, state, bias):
+                fields = super().fields(state, bias)
+                fields[-1][0] += 1.
+                return fields
+
+        saved = diags([2., 3.])
+        solve_linear(saved, np.ones(2), solver=self.solver)
+        for junction, limit, error in ((j, 1, "iteration limit"),
+                                       (BadOutput(20, srh=True), 50, "current imbalance")):
+            with self.subTest(error=error):
+                before = self.solver.iterations
+                with self.assertRaisesRegex(ConvergenceError, error):
+                    solve_bias(junction, zero, .05, max_iterations=limit, linear_solver=self.solver)
+                self.assertGreater(self.solver.iterations, before)
+                self.check_cached(saved)
+        point = solve_bias(j, zero, .05, linear_solver=self.solver)
+        self.assertLessEqual(point.residual, 1e-10)
+        self.assertLess(point.spread, 1e-7 + 1e-5 * abs(point.density))
+
+    def test_rejected_step(self):
+        net = self.ramp()
+        with self.assertRaisesRegex(CircuitError, "max_attempts"):
+            net.vsvo((0., 1.), first_step=1., max_step=1., max_attempts=1)
+        self.assertGreater(self.solver.iterations, 0)
+        self.check_cached(csr_matrix([[1., -1., 1.], [-1., 1., 0.], [1., 0., 0.]]))
+
+    def test_failed_dc(self):
+        saved = diags([2., 3.])
+        solve_linear(saved, np.ones(2), solver=self.solver)
+        net = Circuit(Diode("D", "a", "0"), CurrentSource("I", "0", "a", .01),
+                      linear_solver=self.solver)
+        with self.assertRaisesRegex(CircuitError, "Newton failed"):
+            net.dc(max_iterations=1)
+        self.check_cached(saved)
+
+    def test_poisson_physical_rejection_and_plate_balance(self):
+        # A loose linear tolerance can pass a correction that violates a
+        # contact equation. The failed field must not replace the 2D setup.
+        def loose(matvec, b, apply, *, rtol):
+            x, stats = fgmres(matvec, b, apply, rtol=rtol)
+            if len(b) == 3:
+                x[0] += 1e-6
+            return x, stats
+
+        solver = PreconditionedSolver(loose, ilu, policy="frozen", rtol=.001)
+        grid, bc = plates(1)
+        first = solve(grid, EPS, bc, linear_solver=solver)
+        phi, eps, rho = fields()
+        with self.assertRaisesRegex(ValueError, "residual at row"):
+            solve_poisson(phi, eps, rho, (0, 9), mode="analytic", linear_solver=solver)
+        np.testing.assert_array_equal(phi.values, [2., 0., 4.])
+        second = solve(grid, EPS, bc, linear_solver=solver)
+        self.assertEqual(reasons(solver), ["reuse"])
+        self.assertLess(abs(second.balance), 1e-18)
+        self.assertEqual(first.capacitance, second.capacitance)
+
+    def test_output_probes(self):
+        # One accepted 1 s BE step. Its storage conductance is 1 S.
+        # The two half steps use 2 S and the probe at .17 s uses 1/.17 S.
+        for times in ((0., 1.), (0., .17, 1.)):
+            with self.subTest(times=times):
+                self.solver.invalidate()
+                run = self.ramp().vsvo(times, first_step=1., max_step=1., atol_v=1.)
+                self.assertEqual((run.accepted, run.rejected), (1, 0))
+                self.check_cached(csr_matrix([[1., -1., 1.], [-1., 2., 0.], [1., 0., 0.]]))
+
+    def test_adaptive_history_independent_of_samples(self):
+        options = dict(first_step=.25, max_step=.25, rtol=1e-4)
+        coarse = self.ramp().vsvo((0., 1.), **options)
+        self.solver.invalidate()
+        work = self.solver.builds + self.solver.reuses
+        dense = self.ramp().vsvo((0., .17, .34, 1.), **options)
+        self.assertGreater(dense.rejected, 0)
+        self.assertEqual(dense.attempts, coarse.attempts)
+        self.assertEqual(self.solver.builds + self.solver.reuses - work, dense.linear_solves)
+        self.assertAlmostEqual(dense.points[-1].voltage["out"], coarse.points[-1].voltage["out"])
+
+    def test_failed_second_stage(self):
+        net = self.ramp(lambda t: t if t < 1 else np.nan)
+        with self.assertRaises(ValueError):
+            net.transient((0., 1.), method="sdirk2")
+        self.assertGreater(self.solver.iterations, 0)
+        self.check_cached(csr_matrix([[1., -1., 1.], [-1., 1., 0.], [1., 0., 0.]]))
+
+    def test_nested_rollback_includes_iteration_threshold(self):
+        solver = PreconditionedSolver(fgmres, ilu, policy="on_demand", threshold=2)
+        a = diags([1., 1.])
+        solve_linear(a, np.ones(2), solver=solver)
+        with solver_trial(solver) as outer:
+            solve_linear(diags([1., 2.]), np.ones(2), solver=solver)
+            with solver_trial(solver, temporary=True):
+                solve_linear(a, np.ones(2), solver=solver)
+                self.assertEqual(reasons(solver), ["threshold"])
+            solve_linear(diags([1., 2.]), np.ones(2), solver=solver)
+            self.assertEqual(reasons(solver), ["threshold"])
+            outer.reject()
+        self.assertEqual((solver.builds, solver.reuses, solver.iterations), (3, 1, 5))
+        solve_linear(a, np.ones(2), solver=solver)
+        self.assertEqual(reasons(solver), ["reuse"])
+        self.assertEqual(solver.last_attempts[0].iterations, 1)
