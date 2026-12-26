@@ -80,6 +80,25 @@ print(solver.last_attempts)
 - 管理器預設 `always` 每次建立。`frozen` 在結構相符時固定沿用。`on_demand` 依上次成功的迭代數及選用的係數變化門檻決定，沿用失敗再重建一次。預設 `change_tol=None` 不追蹤係數。矩陣結構或純算子實例改變即重建，隱藏的節點重排需呼叫 `solver.invalidate()`。
 - 新流程可用 `with assembly.solver_trial(solver) as trial` 包住一次完整驗收。正常返回保留分解，拒步呼叫 `trial.reject()`。例外或 `temporary=True` 也會回復分解。各層仍累計實際工作量。普通回呼及直接法不受影響。詳見[試步約定](decisions/technical/TDR-0002-math.md#預條件器與試步回復)。
 
+**CPU 迭代法**　[CG 和 BiCGSTAB](../assembly/krylov.py) 沿用上述實例的使用方式。下例用二維靜電已消去電極的正定系統與一維 PN 接面，各自建立求解器。
+
+```python
+from assembly import BiCGSTAB, CG, ilu, jacobi
+from device.plane import Mesh2D, Segment, solve
+from device.pn import Junction
+from device.pn_solver import sweep
+
+grid = Mesh2D.rectangles([0., 1., 2.], [0., 1.], [["L", "H"]])
+bc = [Segment("left", "potential", 0., (0, 3)), Segment("right", "potential", 1., (2, 5))]
+field = solve(grid, {"L": 1., "H": 2.}, bc, linear_solver=CG(jacobi))
+solver = BiCGSTAB(ilu, maxiter=256, rtol=1e-10)
+points = sweep(Junction(20, srh=True), linear_solver=solver)
+print(field.capacitance, sum(p.point is not None and not p.auxiliary for p in points))
+print(solver.iterations, solver.matvecs, solver.applications)
+```
+
+`CG()` 與 `BiCGSTAB()` 預設不預條件化。兩者皆支援 `policy`、`threshold`、`change_tol` 及 `solver_trial`。CG 要求矩陣與固定預條件器對稱正定，使用者應先確認，尤其是只提供乘積的算子。內建 Jacobi 使用建立時的對角副本，遇到零對角即拒絕。一般 ILU 不保證對稱正定，限搭配合適的通用方法。[實驗](DEVELOPMENT_STATUS.md#跨案例-krylov-比較)對 PN 略過 CG，固定每次建立，以免混入跨 Newton 步重用的影響。
+
 **時間積分的範圍**　目前只有電路有暫態。電路先依積分公式和歷史值組裝電容與電感的等效支路，Newton 每次求修正量才呼叫上述線性求解器。PN 的上次偏壓解只用於預測穩態初值。元件的載子儲存項與 Mixed-Mode 的共同時間控制仍[待設計](decisions/technical/TDR-0002-math.md#共用線性求解入口)。
 
 ### 共用組裝器與一維 Poisson

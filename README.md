@@ -11,6 +11,16 @@
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
 
+## 二維靜電與一維 PN 的求解器比較
+
+在倉庫根目錄執行[跨案例 CPU 實驗](examples/krylov_compare.py)，比較直接法、CG、BiCGSTAB 與 FGMRES。預條件器可選無、Jacobi 或 ILU。四個案例包含完整電極、局部電極和兩種 PN 網格。
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -W error -m examples.krylov_compare > krylov-comparison.json
+```
+
+逐組讀取 `cases` 中的 `status`。只有 `ok` 通過整個案例。`failed` 保留未達標原因與工作量，`skipped` 列出不適用原因。先比較相同案例的物理結果，再看 `work.matvecs` 和 `work.applications`。不同預條件器的建立與套用成本不同。[實測表](docs/DEVELOPMENT_STATUS.md#跨案例-krylov-比較)和 [Python 介面](docs/ARCHITECTURE.md#共用線性求解與時間積分)列出限制。GUI 與預設直接法維持原有行為。
+
 ## 一維 FGMRES 與預條件器重用
 
 在 Colab 上傳[獨立筆記本](examples/M5-Krylov-Reuse.ipynb)，選 GPU 後「全部執行」。預設解一條 65,536 段的雙材料線，改變右半側介電率。圖上實心點是重建，空心點是重用。將 `threshold` 從 60 改為 50，觀察第 4 步是否提早重建，再看總迭代與正交化次數。無 GPU 時可完整跑 CPU 對照。

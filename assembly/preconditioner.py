@@ -19,6 +19,7 @@ class Attempt:
     matvecs: int
     projection_pairs: int
     failed: bool
+    applications: int = 0
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,7 @@ class PreconditionedSolver:
         self.policy, self.threshold = policy, threshold
         self.change_tol, self.rtol = change_tol, rtol
         self.builds = self.reuses = self.iterations = 0
-        self.matvecs = self.projection_pairs = 0
+        self.matvecs = self.projection_pairs = self.applications = 0
         self.last_attempts = ()
         self._cache = None
 
@@ -110,7 +111,7 @@ class PreconditionedSolver:
             return self._attempt(a, b, "retry")
 
     def _attempt(self, a, b, reason):
-        products = 0
+        products = applications = 0
         stats = {}
         failed = True
 
@@ -119,6 +120,11 @@ class PreconditionedSolver:
             products += 1
             return a @ x
 
+        def apply(r):
+            nonlocal applications
+            applications += 1
+            return setup.apply(r)
+
         try:
             if reason == "reuse":
                 self.reuses += 1
@@ -126,12 +132,13 @@ class PreconditionedSolver:
             else:
                 self.builds += 1
                 setup = self._setup(a)
-            x, stats = self.iterate(matvec, b, setup.apply, rtol=self.rtol)
+            x, stats = self.iterate(matvec, b, apply, rtol=self.rtol)
             x = _solution_vector(x, b.shape)
             residual = b - matvec(x)
             target = self.rtol * norm(b)
             if not np.isfinite(target) or not np.isfinite(residual).all() or norm(residual) > target:
-                raise LinearSolveError("true residual exceeds tolerance")
+                prefix = "iteration limit reached, " if stats.get("limit_reached") else ""
+                raise LinearSolveError(prefix + "true residual exceeds tolerance")
             self._cache = replace(setup, iterations=stats["iterations"])
             failed = False
             return x
@@ -141,10 +148,11 @@ class PreconditionedSolver:
             raise LinearSolveError(str(exc)) from exc
         finally:
             step = Attempt(reason, stats.get("iterations", 0), products,
-                           stats.get("projection_pairs", 0), failed)
+                           stats.get("projection_pairs", 0), failed, applications)
             self.last_attempts += (step,)
             self.iterations += step.iterations
             self.matvecs += products
+            self.applications += applications
             self.projection_pairs += step.projection_pairs
 
 

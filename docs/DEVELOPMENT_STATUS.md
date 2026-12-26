@@ -21,6 +21,38 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## 跨案例 Krylov 比較
+
+**2026-12-26 · `device-solver@04005d6` 後續**　[實驗](../examples/krylov_compare.py)用同一個 [CPU 線性入口](ARCHITECTURE.md#共用線性求解與時間積分)，比較直接法、CG、BiCGSTAB 和 FGMRES。四個案例各列十組。29 組通過（含四組直接法）、3 組未完成、8 組因 CG 適用條件略過。[方法與限制](decisions/scientific/SDR-0011-m5-solvers.md#二維靜電與一維-pn-交叉比較)。
+
+下表列出**矩陣向量乘法次數**，含迭代器與共用入口的殘差驗算、未完成嘗試。每個 PN 欄位累計整份掃描，未完成者標出實際通過點數。直接法只作基準，沒有把它的分解工作換算成乘法次數。
+
+| 方法 | 預條件器 | 完整電極 | 半寬電極 | PN 20 段 | PN 40 段 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| CG | 無 | 87 | 92 | 略過 | 略過 |
+| CG | Jacobi | 19 | 77 | 略過 | 略過 |
+| CG | ILU | 略過 | 略過 | 略過 | 略過 |
+| BiCGSTAB | 無 | 127 | 133 | 9,364（1/13） | 9,494（1/13） |
+| BiCGSTAB | Jacobi | 38 | 118 | 5,588 | 11,096 |
+| BiCGSTAB | ILU | 5 | 4 | 416 | 436 |
+| FGMRES | 無 | 89 | 130 | 7,473 | 4,836（1/13） |
+| FGMRES | Jacobi | 20 | 105 | 3,721 | 7,689 |
+| FGMRES | ILU | 5 | 5 | 529 | 548 |
+
+- 完整與半寬電極的全部適用組合通過。每米電容相對誤差 ≤ 1.74×10⁻⁹，電荷不平衡絕對值 ≤ 2.52×10⁻¹⁹ C/m，與直接法的電位差 ≤ 6.18×10⁻¹⁰ V。完整電極的電容比解析解，半寬電極比同網格直接法。
+- 完成 13 點的 PN 組合中，最大無因次殘差 ≤ 2.47×10⁻¹⁶，總電流密度峰對峰差 ≤ 5.69×10⁻¹³ A/m²，與直接法的電流密度最大差 ≤ 6.26×10⁻¹³ A/m²。三組失敗都只完成平衡點，正反向偏壓重試合計各 18 次，降至最小步距仍無法前進。
+- `cases` 中每列的 `work` 提供 `iterations`、`matvecs`、`applications`、`builds` 和 `projection_pairs`。無預條件器時套用的是恆等函數。先核對 `status` 與 `accepted_targets`，失敗案例的誤差只涵蓋有解的目標點。詳見 `failed_targets` 和 `retries`。本輪沒有估算耗時或 GPU 加速比。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B -W error -m examples.krylov_compare > krylov-comparison.json
+python3 -B -W error -m unittest tests.test_krylov tests.test_krylov_compare -v
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m tests.pn_convergence
+```
+
+Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。新增 11 項測試，全套 282 項通過，無失敗或跳過。另用原預設直接法跑 PN 整合驗收，200、400、800 段分別開關 SRH，78 個目標點通過。獨立審查後補測自訂預條件器失敗時的計數、CG 拒絕非對稱矩陣後的紀錄與快取。修正前後的四案例 JSON 逐位元組相同。
+
 ## M5 尺度化與殘差修正
 
 **2026-12-26 · `device-solver@97ef630` 後續**　[CPU 研究範例](../examples/poisson_scaling.py)重現 65,536 段一維 Poisson 的三個係數突變點。固定 α = 0 的 Block Jacobi，分別解 α = 0.5、0.501、0.51。每一點從零開始，表中迭代次數依此順序排列。最終驗收同時核對未縮放 CSR 與物理通量差，詳見 [SDR-0011 的推導與限制](decisions/scientific/SDR-0011-m5-solvers.md#尺度化殘差修正與乘積捨入)。

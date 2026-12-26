@@ -1,4 +1,8 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 跨案例 Krylov 比較**　從 `04005d6` 接續。Python 共用入口已接上 [CG、BiCGSTAB 與 Jacobi](ARCHITECTURE.md#共用線性求解與時間積分)，沿用預設直接法。完整與半寬電極、兩種 PN 網格共 40 組，29 組通過、3 組未完成偏壓掃描、8 組不適用。獨立審查後補正預條件器失敗時的迭代計數及 CG 拒絕輸入後的紀錄，重跑結果一致。[實驗表與驗證](DEVELOPMENT_STATUS.md#跨案例-krylov-比較)列出操作次數及物理誤差。
+>
+> **後續候選**　三組未完成的 PN 掃描都沒用預條件器。可固定相同的 PN Jacobian 及右端，分開比較線性成本與 Newton 路徑。參考[研究限制](decisions/scientific/SDR-0011-m5-solvers.md#二維靜電與一維-pn-交叉比較)。工作區根目錄的 `M5-Krylov-Comparison.json` 可由範例重建。未改 GUI，未測 GPU 或耗時。無已知開發阻塞，提交與遠端狀態由 Git 核對。
+>
 > **2026-12-26 · `device-solver` · M5 尺度化與殘差修正**　從 `97ef630` 接續。新增[獨立 CPU 研究範例](../examples/poisson_scaling.py)，未改正式求解器。65,536 段三個突變點固定重用舊分解時，對稱對角尺度化和一次外部修正均未在 128 輪內達標。改用 FP64 通量差並補回已儲存的對角差額，三點均以 94 輪通過。較寬的 256 輪對照發現縮放後的停止判準可能提前退出。詳見[60 次對照與 271 項測試](DEVELOPMENT_STATUS.md#m5-尺度化與殘差修正)和[實驗推導](decisions/scientific/SDR-0011-m5-solvers.md#尺度化殘差修正與乘積捨入)。
 >
 > **後續候選**　固定相同的殘差驗收，在非均勻網格與不同介電率跳躍複驗。尚未選定新預設或測試 GPU。工作區根目錄另存 `M5-Scaling-CPU.json`，報告可由範例重建。無已知開發阻塞，提交與遠端狀態由 Git 核對。
