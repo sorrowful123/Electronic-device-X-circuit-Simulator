@@ -49,6 +49,16 @@ class MOSReportTests(unittest.TestCase):
             self.assertNotIn("@DATA@", html)
             self.assertNotIn("@MAPS@", html)
 
+    def test_identify_which_solve_stopped_the_pair(self):
+        data, maps = scan(2, max_iterations=4)
+        for case, source in zip(data["cases"], ("2D", "2D", "1D")):
+            failed = case["rows"][54]
+            self.assertEqual(failed["gate"], .85)
+            self.assertEqual(failed["status"], "failed")
+            self.assertTrue(failed["reason"].startswith(source), failed["reason"])
+            self.assertTrue(all(r["status"] == "skipped" for r in case["rows"][55:]))
+            self.assertIn(case["rows"][53]["key"], maps)
+
     def test_edge_observables_are_distinct(self):
         levels = refinement((2, 4))
         self.assertEqual(len(levels), 2)

@@ -337,7 +337,7 @@ $("surface").onclick=e=>{$("zoom").selectedIndex=0;setPosition(scale(51,528,-100
 $("cap").onclick=e=>setBias(Math.round(scale(51,478,0,68)(svgX("cap",e))));
 for(const box of document.querySelectorAll(".lengths")) box.innerHTML=cases.map((c,i)=>`<span style="color:${color[i]}">${lengthText(c)}</span>`).join("");
 const all=cases.flatMap(c=>c.rows);
-$("count").textContent=(nx-1)+" × "+(y.length-1)+" 格　·　"+all.filter(ok).length+" / "+all.length+" 點成功";
+$("count").textContent=(nx-1)+" × "+(y.length-1)+" 格　·　"+all.filter(ok).length+" / "+all.length+" 點一維與二維均成功";
 $("study").hidden=!data.refinement.length;
 $("levels").innerHTML=data.refinement.map(r=>tr([r.nx+" × "+r.ny,...(ok(r)?
   [format(r.capacitance*1e9,6),format(r.center,6),format(r.lateral*1e-6),format(r.peak*1e-6)]:["失敗","—","—","—"])])).join("");

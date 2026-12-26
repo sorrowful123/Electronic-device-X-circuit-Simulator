@@ -141,6 +141,26 @@ print(p.charge + p.silicon_charge + p.back_charge)
 
 [`scan`](../examples/mos.py) 只用同一模型的成功點暖啟動下一點。離線圖按 `asinh(x / 5 nm)` 展開矽側深度，氧化層另用線性刻度。各偏壓獨立滿足熱平衡，沒有時間步。詳見[離散、符號及基準](decisions/scientific/SDR-0013-mos.md)。
 
+### 二維 MOS 電容
+
+[`MOS2D(mesh, gate, back)`](../device/mos2d.py) 接收 M4 的 `Mesh2D` 與兩條外邊界頂點鏈。區域 ID 固定為 `oxide`、`silicon`。閘極頂點只能接觸氧化層，背電極頂點只能接觸矽，其餘邊界自然滿足零法向通量。電位共用全域頂點，矽的體電荷僅依矽側對偶面積積分。材料參數、近平帶尺度與 [一維 MOS](#一維-mos-電容) 一致。沿用阻尼 Newton、`solver_trial` 與可選的 `linear_solver`。每次只從同一元件的有效工作點或平帶出發。
+
+```python
+from examples.mos2d import stack
+from device.mos2d import MOS2D
+
+x, y, line, mesh = stack(12)
+gate = mesh.edge_chain((x[36], y[0]), (x[-37], y[0]))
+back = mesh.edge_chain((x[0], y[-1]), (x[-1], y[-1]))
+d = MOS2D(mesh, gate, back)
+p = d.solve(.9)
+print(p.charge, p.capacitance, p.capacitance/d.gate_length)
+```
+
+`p.psi` 依 `mesh.points` 排列，`p.n` 和 `p.p` 只對應 `d.silicon`，含介面和背面。閘極、矽與背電極的電荷是 C/m，`p.capacitance` 為 F/m，分母是出平面深度。除以 `d.gate_length` 得到每平方米的值。參見[電極反應與微分](decisions/scientific/SDR-0014-mos2d.md)。
+
+[範例](../examples/mos2d.py)沿 x 向右、y 由閘極向矽內增加。成功列 `r` 的二維電位可用 `np.load("profiles.npz")[r["key"]]` 取得，索引為 [y, x]。JSON 的 `interface` 是 y = 0 的列號。`line_psi` 是同深度格線的一維電位。`max_dpsi` 比較所有頂點，只在全覆蓋時可解讀為降維一致性誤差。`peak` 與 `lateral` 分別為氧化層頂邊和矽表面各橫向格邊的最大 |Eₓ|（V/m）。原始資料及指標用雙精度。HTML 的場圖用單精度電位副本，按實體格距內插，載子濃度由平衡分布求得。
+
 ### 二維矽漂移擴散
 
 [`Silicon2D`](../device/dd2d.py) 接收 M4 的 `Mesh2D`（m）、每區有正負號的淨摻雜（m⁻³）、兩條不共用頂點的外邊界格邊鏈及 `srh`。頂點的控制面積按區域積分摻雜。只保留正對偶長度的邊，方向由較小頂點編號指向較大編號。外加電壓施於第一條接觸，第二條接地。其餘外邊無通量。不同區域都採用相同矽參數。

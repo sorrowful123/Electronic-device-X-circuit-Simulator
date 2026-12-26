@@ -66,9 +66,13 @@ def scan(resolution=12, *, max_iterations=50):
                 return None
             try:
                 pt = device.solve(gate, previous[0], max_iterations=max_iterations)
+            except ConvergenceError as exc:
+                rows.append(dict(gate=gate, status="failed", reason=f"2D MOS: {exc}"))
+                return None
+            try:
                 ref = line.solve(gate, previous[1], max_iterations=max_iterations)
             except ConvergenceError as exc:
-                rows.append(dict(gate=gate, status="failed", reason=str(exc)))
+                rows.append(dict(gate=gate, status="failed", reason=f"1D reference: {exc}"))
                 return None
             key = f"g{case}_{i+20:02d}"
             psi = pt.psi.reshape(len(y), len(x))
