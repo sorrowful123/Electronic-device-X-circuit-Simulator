@@ -29,6 +29,34 @@ class BrowserTests(unittest.TestCase):
     def ready(self):
         expect(self.p.locator("#status")).to_contain_text("已收斂", timeout=15000)
 
+    def test_map_picks_only_visible_vertices(self):
+        p = self.p
+        p.locator("#zoom").select_option(label="右端放大")
+        width = p.locator("#map").bounding_box()["width"]
+        for left in (50, width-24):
+            with self.subTest(x=left):
+                p.locator("#map").click(position={"x": left, "y": 100})
+                selected = float(p.locator("#readout").text_content().split()[2])
+                self.assertTrue(150 <= selected <= 350, selected)
+
+    def test_flatband_explains_zero_updates(self):
+        p = self.p
+        p.locator("#flat").click()
+        self.ready()
+        p.locator("#chapters button").filter(has_text="修正電位").click()
+        expect(p.locator("#next")).to_be_disabled()
+        self.assertIn("初值已收斂", p.locator("#worked").text_content())
+
+    def test_main_thread_fallback_finishes_sweep(self):
+        p = self.p
+        p.goto("about:blank")
+        p.evaluate("window.Worker=undefined")
+        p.set_content(page())
+        self.ready()
+        expect(p.locator("#sweepInfo")).to_contain_text("35 / 35", timeout=30000)
+        self.assertTrue(p.locator("#progress").is_hidden())
+        self.assertEqual(p.locator("#sweep").text_content(), "掃描 35 點")
+
     def test_replay_probe_code_and_verification(self):
         p = self.p
         expect(p.locator("#sweepInfo")).to_contain_text("35 / 35", timeout=30000)

@@ -240,8 +240,13 @@ function launch(kind,receive,fail) {
     const task=jobs[kind]={terminate(){}};
     setTimeout(()=>{
       if(jobs[kind]!==task) return;
-      try {workerTask(msg,receive);}catch(e){fail(e.message);}
-      if(jobs[kind]===task) stop(kind);
+      try {
+        workerTask(msg,r=>{
+          if(jobs[kind]!==task) return;
+          if(r.done) stop(kind);
+          receive(r);
+        });
+      } catch(e) {stop(kind);fail(e.message);}
     },0);
   } finally {if(url) URL.revokeObjectURL(url);}
 }
@@ -252,9 +257,13 @@ function group(id,i,action){
   select(id,i);
   Array.from($(id).children).forEach((b,j)=>b.onclick=()=>{select(id,j);action(j);});
 }
-function nearest(a,v) {
-  let j=0;
-  for(let i=1;i<a.length;i++) if(Math.abs(a[i]-v)<Math.abs(a[j]-v)) j=i;
+function nearest(a,v,lo=-Infinity,hi=Infinity) {
+  let best=Infinity,j=0;
+  for(let i=0;i<a.length;i++){
+    if(a[i]<lo-1e-14||a[i]>hi+1e-14) continue;
+    const diff=Math.abs(a[i]-v);
+    if(diff<best){best=diff;j=i;}
+  }
   return j;
 }
 function status(t,kind=""){
@@ -517,7 +526,7 @@ function drawMap(){
 }
 $("map").onclick=e=>{
   const [lo,hi]=bounds();
-  setProbe(nearest(d.x,Math.max(lo,Math.min(hi,scale(47,$("map").clientWidth-22,lo,hi)(e.offsetX)))));
+  setProbe(nearest(d.x,scale(47,$("map").clientWidth-22,lo,hi)(e.offsetX),lo,hi));
 };
 window.addEventListener("resize",drawMap);
 
@@ -555,12 +564,16 @@ function explain(){
   const work=[
     pair("頂點數",nx+" × "+ny+" = "+size)+pair("自由電位",free)+
     pair("矽側面積",sci(area[k])+" m²")+pair("介面下第一格",F(y[m+1]*1e9,3)+" nm")+
-    "<p>勾「格線」可查看閘極端點與介面的加密。</p>",
+    (d.margin?pair("閘端兩側格距",F((x[d.margin]-x[d.margin-1])*1e9,2)+" / "+
+      F((x[d.margin+1]-x[d.margin])*1e9,2)+" nm"):"")+
+    "<p>勾「格線」可查看介面附近的加密。"+(lengthUM===.75?
+    "這個閘長會重新分配格點，讓兩端 ±375 nm 附近更密。":"")+"</p>",
     pair("局部電位 ψᵢ",F(v[k],6)+" V")+pair("電荷密度 ρᵢ",sci(rho)+" C/m³")+
     pair("各邊通量合計",sci(response)+" C/m")+pair("矽側電荷",sci(area[k]*rho)+" C/m")+
     pair("局部殘差 Rᵢ",sci(response-area[k]*rho)+" C/m")+
     "<p>上圖用全域最大 |Rᵢ| 除以 Cₒₓ Lɢ V*。電壓尺度 V* = "+F(unit,6)+" V。</p>",
     matrixText,
+    p.frames.length===1?"<p>平帶的初值已收斂。電場與淨電荷均為零，無需修正電位。計算電容仍要解一次靈敏度方程。</p>":
     (previous?pair("前一步最大殘差",sci(previous.err))+trial.join("")+
     pair("此點實際修正",sci(v[k]-previous.v[k])+" V"):"<p>目前是初值。按下一步，觀察求解器試過哪些步長。</p>")+
     "<p>用上方迭代滑桿切換步數。線性系統使用帶狀 LDLᵀ 分解。</p>",

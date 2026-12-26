@@ -9,6 +9,19 @@ import numpy as np
 
 from examples.mos2d import stack, _device
 from examples.mos_live import page
+from device.plane import Mesh2D
+
+
+def reference_grid(s, length):
+    x, y, line, mesh = stack(s)
+    if length == .75:
+        # Reflect each adjacent interval to cluster its vertices at the tip.
+        for start in (5*s, 6*s):
+            part = x[start:start+s+1]
+            part[1:-1] = part[0]+part[-1]-part[-2:0:-1]
+        x[:4*s] = -x[:4*s:-1]
+        mesh = Mesh2D.rectangles(x, y, [[r]*(len(x)-1) for r in line.mesh.regions])
+    return x, y, mesh
 
 
 def run(js):
@@ -25,7 +38,7 @@ def run(js):
 class LiveSolverTests(unittest.TestCase):
     def test_field_charge_and_derivative(self):
         for s, length, margin in [(4, 2, 0), (6, 1, 6), (8, .75, 16), (12, .5, 36)]:
-            x, y, _, mesh = stack(s)
+            x, y, mesh = reference_grid(s, length)
             device = _device(mesh, len(x), margin)
             results = run(f"const mesh = build({s},{length});" + """
                 console.log(JSON.stringify([-.5,0,.003,.693,.9,1.2].map(gate=>{
@@ -48,6 +61,17 @@ class LiveSolverTests(unittest.TestCase):
                     for a, b in zip(trace, trace[1:]):
                         self.assertTrue(0 < b[2] <= 1)
                         self.assertLessEqual(b[0], max(a[0], 1e-10))
+
+    def test_short_gate_resolves_both_sides_of_its_tips(self):
+        levels = run("""
+          console.log(JSON.stringify([6,12].map(s=>{
+            const d=build(s,.75), i=d.margin;
+            return [d.x[i]-d.x[i-1],d.x[i+1]-d.x[i],solve(d,.9).cap/d.width];
+          })));
+        """)
+        for left, right, cap in levels:
+            self.assertLess(max(left, right), 2.3e-9)
+        self.assertLess(abs(levels[0][2]/levels[1][2]-1), .002)
 
     def test_gate_sensitivity_and_charge_check(self):
         cases = run("""

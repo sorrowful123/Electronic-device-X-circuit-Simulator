@@ -1,4 +1,8 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 可離線求解的 MOS 展示**　從 `201c924` 接續。執行 `python3 -B -m examples.mos_live /tmp/MOS-Solver.html` 可重建。工作區另存 `/workspace/MOS-Solver.html`、同名預覽 PNG 及只含 HTML 的 ZIP。[回歸 323 項、跨語言 224 組、離線操作 5 項](DEVELOPMENT_STATUS.md#瀏覽器內的-mos-求解展示)均通過。受管瀏覽器限制本機檔案網址，測試直接載入文件內容。未變更正式求解器，無已知開發阻塞。此次為本機功能增量，分支與推送狀態以 Git 查證。
+>
+> **後續候選**　獨立審查發現[閘端附近的格距會影響電容](decisions/scientific/SDR-0014-mos2d.md#閘極端點對齊格點後還要檢查兩側格距)。展示頁的 0.75 µm 閘極已改用局部加密格點，跨閘長比較前應檢查取樣位置。若繼續 MOSFET，可先驗證源汲極接觸在零偏壓的平衡電流。此展示尚未包含源汲極傳輸。
+>
 > **2026-12-26 · `device-solver` · 二維理想 MOS 電容**　從 `c555bc2` 接續。[全覆蓋及有限閘極](DEVELOPMENT_STATUS.md#二維-mos-電容)三種閘長共 207 組成功。318 項回歸及 2 項獨立驗收通過。獨立審查後已標示失敗來源並驗證頂面電極兩端的橫向通量。執行 `python3 -B -m examples.mos2d /tmp/mos2d --refine` 可重建報告。工作區另存 `MOS2D-Lab.html`、`MOS2D-Lab.png` 和 `MOS2D-Lab.zip`。無已知阻塞，版本與遠端以 Git 核對。
 >
 > **研究發現與後續候選**　[電荷分區檢查](decisions/scientific/SDR-0014-mos2d.md)顯示有限閘極的面電容差異隨閘壓改變方向。端點最大橫向場仍隨加密上升。若往 MOSFET 延伸，可先在矽內加入源汲極摻雜與接觸，驗證零汲極偏壓熱平衡及接觸電流，再測小汲極偏壓。此次只有電容的熱平衡電位與準靜態響應，未接入正式 GUI、電路或 GPU。

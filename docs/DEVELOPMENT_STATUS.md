@@ -6,6 +6,21 @@
 
 **研究平台定位 · 2026-12-26**　已確認[研究者指定方法與保留失敗紀錄的原則](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)。既有 [Krylov 比較](#跨案例-krylov-比較)可分辨成功、不適用與未收斂。本次僅更新文件，重跑 `python3 -B -W error -m unittest tests.test_krylov_compare -v`，3 項通過，涵蓋失敗保留成本且不回退至直接法。通用實驗設定介面與自動選法仍待研究。
 
+## 瀏覽器內的 MOS 求解展示
+
+2026-12-26，基準 `device-solver@201c924`。新增[單檔產生器](../examples/mos_live.py)與[求解核心](../examples/mos_live.js)。可離線調整閘壓（−0.500 至 +1.200 V，步距 1 mV）、四種閘長和四級網格，重播 Newton，取樣節點、展開程式、重算 C–V 與下載 JSON。範圍限於二維理想 MOS 電容的熱平衡與準靜態靈敏度。既有 207 組報告和 Python 正式求解器保持原樣。
+
+```sh
+python3 -B -m examples.mos_live /tmp/MOS-Solver.html
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m tests.mos_live_comparison -v
+python3 -B -W error -m tests.mos_live_browser -v
+```
+
+- 完整回歸 323 項通過，無跳過。內含 [5 項核心測試](../tests/test_mos_live.py)，涵蓋逐點電位、電荷守恆、靈敏度、回溯、格距和失敗處理。缺少 Node.js 時這 5 項會跳過，跨語言驗收也需要 Node.js。
+- [跨語言驗收](../tests/mos_live_comparison.py) 1 項通過。每種閘長在標準網格全掃 35 點，其餘三級各取 7 點，共 224 組。與相同網格的 Python 解相比，最大閘電荷差 1.05×10⁻²² C/m，微分電容最大相對差 3.10×10⁻¹³ 以下，中央表面電位差 2.06×10⁻¹⁴ V 以下。同網格對照只能驗證實作一致性。[獨立的格距檢查](decisions/scientific/SDR-0014-mos2d.md#閘極端點對齊格點後還要檢查兩側格距)促成 0.75 µm 閘極的局部加密。
+- [離線操作驗收](../tests/mos_live_browser.py) 5 項通過，需要 Playwright 與 Chromium。含快速切換、回溯重播、電荷差分驗算、下載、窄螢幕，並覆蓋獨立審查後修正的放大取樣、平帶說明和無 Worker 掃描狀態。此環境管理政策封鎖 `file://`，驗收由 `set_content` 直接載入相同 HTML，瀏覽器設為離線。未驗證其他瀏覽器或從檔案總管啟動的路徑。
+
 ## 二維 MOS 電容
 
 2026-12-26，基準 `device-solver@c555bc2`。沿用[一維理想電容](#一維-mos-電容)參數，橫向 2 µm、背接地、兩側和未覆蓋的氧化層頂面為零法向通量。三種閘長各 69 點，在同一張非均勻矩形網格計算。解析度參數 s = 12，橫向 8s 段，矽在深度方向 10s 段，氧化層 s/2 段。x = ±250、±500 nm 均為實際格線。靠近端點和矽表面加密。

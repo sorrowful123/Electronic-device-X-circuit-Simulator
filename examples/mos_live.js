@@ -9,8 +9,12 @@ function build(s, length) {
   const x=new Float64Array(nx), y=new Float64Array(ny);
   const r=k=>Math.expm1(4*k/s)/Math.expm1(4);
   for (let k=0;k<=4*s;k++) {
-    const nm=k<=s ? 250*(1-r(s-k)) : k<=2*s ? 250+125*r(k-s) :
-             k<=3*s ? 500-125*r(3*s-k) : 500+500*r(k-3*s);
+    let nm;
+    if (k<=s) nm=250*(1-r(s-k));
+    else if (k>=3*s) nm=500+500*r(k-3*s);
+    // The 750 nm gate needs fine cells around ±375 nm instead of ±250 and ±500 nm.
+    else if (length===.75) nm=k<=2*s ? 375-125*r(2*s-k) : 375+125*r(k-2*s);
+    else nm=k<=2*s ? 250+125*r(k-s) : 500-125*r(3*s-k);
     x[4*s+k]=nm*1e-9;
     x[4*s-k]=-nm*1e-9;
   }
