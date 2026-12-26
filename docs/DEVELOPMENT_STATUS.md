@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 局部高場擴散與汲端電場
+
+2026-12-26 · `compact-ml`　以 `a83577d` 為基準。[局部斜率研究算例](../examples/bsim3_compare/local_slope.py)新增選用的場相依擴散，原預設不變。見[式（414–419）、電場圖及重跑程式](compact-diffusion.md)和[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。
+
+從倉庫根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_diffusion -v`，新增 8 項通過。`python3 -B -W error -m unittest discover -v` 共 183 項通過，無失敗或跳過。兩組場相依試算各掃描 2,450 組固定偏壓及 2,048 個 Sobol 點。48 點換元對 384 點原座標，電流偏導及電荷偏導最大絕對差約 $1.42\times10^{-16}$ S、$5.56\times10^{-27}$ F。各 360 次負載線求解皆收斂。完整電路及暫態未測，極短區段的場缺少獨立物理驗證。
+
 ### 局部斜率的積分成本
 
 2026-12-26 · `compact-ml`　以 `481015f` 為基準。[局部斜率算例](../examples/bsim3_compare/local_slope.py)保留原 `evaluate`，新增 32 點換元 `reduced` 與純直流 `dc`。見[式（410–413）、誤差圖、計時與重跑方式](compact-quadrature.md)及[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。
