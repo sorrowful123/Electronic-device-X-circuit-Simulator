@@ -1,4 +1,6 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 研究平台定位**　基準 `6681fb5`。已確認[數值方法研究平台](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)的方向。比較實驗保留研究者的選法與失敗紀錄。自適應策略可由研究者指定，依網格或矩陣自動選法仍待研究。只改文件，[3 項比較測試](DEVELOPMENT_STATUS.md#開發進度)通過，無已知阻塞。下方固定 PN 線性系統的實驗仍是候選，未指定新的開發順序。
+>
 > **2026-12-26 · `device-solver` · 跨案例 Krylov 比較**　從 `04005d6` 接續。Python 共用入口已接上 [CG、BiCGSTAB 與 Jacobi](ARCHITECTURE.md#共用線性求解與時間積分)，沿用預設直接法。完整與半寬電極、兩種 PN 網格共 40 組，29 組通過、3 組未完成偏壓掃描、8 組不適用。獨立審查後補正預條件器失敗時的迭代計數及 CG 拒絕輸入後的紀錄，重跑結果一致。[實驗表與驗證](DEVELOPMENT_STATUS.md#跨案例-krylov-比較)列出操作次數及物理誤差。
 >
 > **後續候選**　三組未完成的 PN 掃描都沒用預條件器。可固定相同的 PN Jacobian 及右端，分開比較線性成本與 Newton 路徑。參考[研究限制](decisions/scientific/SDR-0011-m5-solvers.md#二維靜電與一維-pn-交叉比較)。工作區根目錄的 `M5-Krylov-Comparison.json` 可由範例重建。未改 GUI，未測 GPU 或耗時。無已知開發阻塞，提交與遠端狀態由 Git 核對。
