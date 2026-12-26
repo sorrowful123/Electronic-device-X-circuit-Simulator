@@ -21,9 +21,9 @@
 
 2026-12-26 · `compact-ml`　[第 3 冊](../參考用/other/MOSFET-compact-model-notes-03.pdf)式（121–139）及 [BSIM3v3.3.0 對照](bsim3-comparison.md)從第 2 冊方法 A 比較通道電流、小訊號及內在電荷。第 3 頁圖 1 從等電流推得通道電荷的根號分布和理想 40/60 分配。第 5–7 頁是可重跑的模型試算。使用 ngspice 44.2 內建模型和[示範卡](../examples/bsim3_compare/demo.mod)，手冊和 Berkeley 程式碼用於核對，無量測精度結論。研究選項見 [SDR-0003](decisions/scientific/SDR-0003-variation.md)。
 
-- `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study`。需 NumPy、SciPy、Matplotlib、CJK 字型和 libngspice。18 條曲線共 59,418 個 1 mV 掃描點，46 組電流與電荷偏導對五點差分的最大偏差除以各組峰值，最大 2.332 × 10⁻⁵，低於 10⁻⁴。匯出 5,958 列 CSV、[誤差](figures/bsim3/metrics.json)及[轉移](figures/bsim3/transfer.png)、[輸出](figures/bsim3/output.png)、[控制實驗](figures/bsim3/controls.png)圖。
+- `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study`。需 NumPy、SciPy、Matplotlib、CJK 字型和 libngspice。18 條曲線共 59,418 個 1 mV 掃描點，46 組電流與電荷偏導對五點差分的最大偏差除以各組峰值，最大 2.332 × 10⁻⁵，低於 10⁻⁴。匯出 5,958 列 CSV，另標出 173 筆不宜計算汲端分配比的電荷資料。見[誤差](figures/bsim3/metrics.json)及[轉移](figures/bsim3/transfer.png)、[輸出](figures/bsim3/output.png)、[控制實驗](figures/bsim3/controls.png)圖。
 - 僅用 5 μm、低汲壓的 109 個電流點擬合，對數 RMSE 為 0.02826 dec。15 條曲線保留驗證，另有兩條控制實驗。長通道在閘壓 1.2 V、汲壓 3.3 V、源與基板接地時，BSIM3 和候選式的電流為 51.374 和 50.591 μA，輸出電導分別為 1.131 μS 和近零。
-- `python3 -B -W error -m unittest discover` 通過 133 項，含 [10 項本輪測試](../tests/test_bsim3_compare.py)。另跑 `python3 -B -m unittest -v tests.compact_model_browser` 通過 5 項，均無失敗、錯誤或跳過。未測電路暫態、跨製程精度或神經網路。
+- `python3 -B -W error -m unittest discover` 通過 134 項，含 [11 項本輪測試](../tests/test_bsim3_compare.py)。另跑 `python3 -B -m unittest -v tests.compact_model_browser` 通過 5 項，均無失敗、錯誤或跳過。未測電路暫態、跨製程精度或神經網路。
 
 2026-12-26 · `compact-ml`　[第二冊互動圖解](../參考用/other/MOSFET-compact-model-interactive.html)可下載後在瀏覽器開啟，[預設工作點畫面](figures/compact-model.png)對應第 11 頁。圖解獨立運作，採方法 A，未接入 GUI、求解器或電路。輸出特性掃汲極電位，轉移特性掃閘極電位。橫軸是端點電位，工作點另標示相對源極的偏壓。CSV 依 10 mV 步長匯出，保留電流正負號，使用 SI 單位。
 

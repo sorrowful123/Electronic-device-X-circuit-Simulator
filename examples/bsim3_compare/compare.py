@@ -50,6 +50,12 @@ def rms(x):
     return float(np.sqrt(np.mean(x*x)))
 
 
+def partition_resolved(p):
+    """Conservative roundoff/sign screen before forming QD/Qch for this NMOS."""
+    floor = 100 * np.finfo(float).eps * (abs(p["qg"]) + abs(p["qb"]))
+    return (p["qch"] < -floor) & (p["qch"] < p["qd"]) & (p["qd"] < 0)
+
+
 def metrics(s, p, m):
     result = {}
     if s.axis == "vg":
@@ -87,11 +93,13 @@ def write_results(out, version, data):
         writer = csv.writer(f)
         fields = [f"{k}_{unit}" for k, unit in COLUMNS.items()] + ["gm_id_per_V"]
         writer.writerow(["curve", "role", "capmod", "W_m", "L_m", "VG_V", "VD_V", "VS_V",
-                         "VB_V"] + [prefix+"_"+k for prefix in ("bsim", "candidate") for k in fields])
+                         "VB_V", "bsim_partition_resolved"] + [prefix+"_"+k for prefix in ("bsim", "candidate") for k in fields])
         for s in ref.SWEEPS:
             p = data[s.name]
             m = predictions[s.name] = predict(p, s.length, params)
             scores = metrics(s, p, m)
+            resolved = partition_resolved(p)
+            scores["partition_excluded"] = int((~resolved).sum())
             role = "diagnostic" if s.control else "validation"
             roles = np.full(len(p["id"]), role, dtype="U12")
             if s.name == "long_low":
@@ -104,7 +112,7 @@ def write_results(out, version, data):
             info["curves"][s.name] = dict(role=role, **scores)
             for i, label in enumerate(roles):
                 row = [s.name, label, s.capmod, ref.WIDTH, s.length,
-                       p["vg"][i], p["vd"][i], 0., p["vb"][i]]
+                       p["vg"][i], p["vd"][i], 0., p["vb"][i], int(resolved[i])]
                 for v in (p, m):
                     row.extend(v[k][i] for k in COLUMNS)
                     row.append(v["gm"][i]/v["id"][i] if p["vd"][i] and v["id"][i] else "")

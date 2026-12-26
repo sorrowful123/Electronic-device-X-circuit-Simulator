@@ -70,7 +70,11 @@ def validate(sweep, rows):
                             (p[other], sweep.fixed), (p["vb"], sweep.vb)]:
         if not np.allclose(value, expected, atol=1e-11, rtol=0):
             raise ValueError(f"Incorrect sweep or terminal bias: {sweep.name}")
+    # Canonicalize every bias after validation so identical intersections
+    # have identical CSV keys even if SPICE rounded a voltage by one ulp.
     p[sweep.axis] = GRID.copy()
+    p[other] = np.full_like(GRID, sweep.fixed)
+    p["vb"] = np.full_like(GRID, sweep.vb)
     p["qch"] = -(p["qg"] + p["qb"])  # Device overlap and junction capacitances disabled.
     pairs = (("id", "gm"), ("qg", "cgg"), ("qd", "cdg")) if sweep.axis == "vg" else (
         ("id", "gds"), ("qg", "cgd"))

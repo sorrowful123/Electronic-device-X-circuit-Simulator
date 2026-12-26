@@ -80,7 +80,7 @@
 {\rules\begin{tabularx}{\linewidth}{Yrr}
 \tabhead 同一工作點 & BSIM3 示範卡 & 長通道候選式\\
 通道電流 $I_D$（$\mu$A）& 51.374 & 50.591\\\midrule
-跨導 $g_m$（$\mu$S）& 200.17 & 226.86\\\midrule
+跨導 $g_m$（$\mu$S）& 200.16 & 226.86\\\midrule
 輸出電導 $\gds$（$\mu$S）& 1.131 & $\approx 0$\\\midrule
 內在閘極電容 $C_{GG}$（fF） & 290.37 & 272.95\\\bottomrule
 \end{tabularx}}
@@ -229,6 +229,7 @@ $0.5\um$，保留驗證 & 3.30 & 1.0535 & 135.77\%\\\bottomrule
 在專案根目錄執行下列指令。需要 Python、NumPy、SciPy、Matplotlib、中文字型與 libngspice。逐點電流使用元件通道讀值，避免電源支路內的接面及數值導通分量。
 \par{\small\ttfamily python3 -B -m examples.bsim3\_compare --output /tmp/bsim3-study\par}
 使用 1 mV 間距掃描 18 組曲線，以五點差分檢查各掃描方向的電流及電荷導數。以該導數內點峰值歸一化，最大偏差 $2.34\times 10^{-5}$ 以內。每 10 mV 匯出一筆，共 5,958 筆。詳細偏壓與誤差索引見 docs/bsim3-comparison.md。
+\tip[warm]{計算電荷分配前}{先選取 CSV 中 bsim\_partition\_resolved 為 1 的資料。有 173 筆未通過電荷符號或數值精度檢查，其中 96 筆的 $Q_G+Q_B$ 相消為零。保留原始讀值，避免將這些數據拿來計算 $Q_D/\qch$。這項篩選不影響電流校準。}
 \sub{建議的實驗順序}
 先以低汲壓的 $I_D$ 和 $g_m$ 檢驗一個可解釋的遷移率修正。再用保留的長度、基板偏壓和輸出斜率分辨其他機制。若要比較真實元件，應取得同一製程的參數卡和量測資料，另外留出未參與設計的元件。
 \tip{來源與致謝}{UC Berkeley BSIM Research Group，BSIM3v3.3 Manual，2005，第 3、4、7 章與附錄 A，以及 BSIM3v3.3.0 的 b3ld.c、b3set.c、b3temp.c。手冊圖 7-1 的氧化層厚度取代 15 nm 預設值。原始碼供核對公式，執行版本為 ngspice 44.2 內建模型。}

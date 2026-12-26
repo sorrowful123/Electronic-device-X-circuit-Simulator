@@ -39,6 +39,13 @@ class CandidateTests(unittest.TestCase):
                 reference.check_slope(f, g, "test")
         self.assertLess(reference.check_slope(x*x, 2*x, "test"), 1e-10)
 
+    def test_partition_filter_detects_cancellation_and_inconsistent_signs(self):
+        from examples.bsim3_compare import compare
+        gate = np.full(4, 1.e-13)
+        body = np.array([-1.e-13, -1.e-13 + 1.e-28, 0., 0.])
+        p = dict(qg=gate, qb=body, qch=-(gate+body), qd=np.array([1.e-30, -4.e-29, 1.e-28, -4.e-14]))
+        np.testing.assert_array_equal(compare.partition_resolved(p), [False, False, False, True])
+
     def test_model_identification(self):
         reference.verify_model("stdout BSIM3 models\nstdout version 3.3.0\n")
         for response in ("", "stdout BSIM3 models\nstdout version 3.2.4\n"):
@@ -133,11 +140,19 @@ class ComparisonTests(unittest.TestCase):
                    for r in rows if r["role"] == "fit"}
             self.assertEqual(len(fit), 109)
             for row in rows:
+                for col in ("VG_V", "VD_V", "VB_V"):
+                    self.assertEqual(float(row[col]), round(float(row[col]), 3))
                 if row["role"] == "validation":
                     self.assertNotIn(tuple(row[k] for k in ("L_m","VG_V","VD_V","VB_V")), fit)
                 if float(row["VD_V"]) == 0:
                     self.assertEqual(row["bsim_gm_id_per_V"], "")
                     self.assertEqual(row["candidate_gm_id_per_V"], "")
+            zero = [r for r in rows if float(r["bsim_qch_C"]) == 0]
+            self.assertTrue(all(r["bsim_partition_resolved"] == "0" for r in zero))
+            for key, stats in meta["curves"].items():
+                flagged = sum(r["bsim_partition_resolved"] == "0" for r in rows if r["curve"] == key)
+                self.assertEqual(stats["partition_excluded"], flagged)
+            self.assertEqual(meta["curves"]["long_out12"]["partition_excluded"], 0)
             self.assertLess(meta["curves"]["long_out12"]["at_zero_abs_A"], 1e-17)
             self.assertGreater(meta["curves"]["short_high"]["high_id_nrmse"], 0)
 
