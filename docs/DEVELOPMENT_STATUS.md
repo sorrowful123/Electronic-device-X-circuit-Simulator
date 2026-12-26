@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 汲端接面與夾止區
+
+2026-12-26 · `compact-ml`　以 `b9bb8d2` 為基準。[離線算例](../examples/bsim3_compare/junction.py)比較原端點與兩端接面通量條件。以熱平衡一致的漂移擴散式求電流，保留四端電荷、移動電子量及端點偏導。見[式（450–460）、曲線和重跑程式](compact-junction.md)及[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)。原快速模型未改。
+
+從根目錄設定 `OPENBLAS_NUM_THREADS=1`，執行 `python3 -B -W error -m unittest tests.test_bsim3_junction -v` 新增 9 項通過。`python3 -B -W error -m unittest discover -v` 共 219 項通過，無失敗或跳過。A、B、C 兩組主對照由 512 加密至 1024 格，輸出電導最大絕對變動低於 0.064 μS。另跑 1072 次偏壓及邊界掃描和 ngspice 44.2 的 20 條示範曲線。未驗證二維元件、完整電路或暫態。
+
 ### 通道橫向電通量與端點響應
 
 2026-12-26 · `compact-ml`　以 `609c8a4` 為基準。[聯立式](../examples/bsim3_compare/lateral.py)以固定端點求解一維邊值問題，分開反轉電荷與位移通量，支援兩種 Dual Number 端點偏導及小幅汲端電位擾動。另做[電阻與遷移率對照](../examples/bsim3_compare/access.py)。見[推導、圖與重跑程式](compact-lateral.md)和[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)。原模型未改。
