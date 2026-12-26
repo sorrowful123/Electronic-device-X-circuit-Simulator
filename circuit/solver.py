@@ -5,13 +5,11 @@ from dataclasses import dataclass, replace
 import math
 from numbers import Integral
 from types import MappingProxyType
-import warnings
 
 import numpy as np
 from scipy.cluster.hierarchy import DisjointSet
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
-from assembly import Assembly
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
 from .elements import (Amplifier, Capacitor, CurrentSource, Diode, Inductor,
                        Resistor, VoltageSource, _real)
 
@@ -75,7 +73,8 @@ def _samples(values, label):
 class Circuit:
     """MNA branches with a shared reference node '0'."""
 
-    def __init__(self, *elements):
+    def __init__(self, *elements, linear_solver: LinearSolver | None = None):
+        self._linear_solver = linear_solver
         nodes = {"0": 0}
         names = set()
         self._branches = []
@@ -308,19 +307,16 @@ class Circuit:
         step_atol = np.full(self._size, 1e-10)
         step_atol[n:] = 1e-12
         for iteration in range(max_iterations + 1):
-            with warnings.catch_warnings(), np.errstate(over="raise", invalid="raise"):
-                warnings.simplefilter("error", MatrixRankWarning)
+            with np.errstate(over="raise", invalid="raise"):
                 try:
                     r, j, scale, currents = self._assemble(x, sources, companions, increment)
                     # Keep ground in local stamps. Remove its row and column to fix V(0)=0.
                     step = np.zeros_like(x)
-                    step[1:] = spsolve(j[1:, 1:], -r[1:])
-                except MatrixRankWarning as exc:
-                    raise CircuitError(f"singular circuit at t={time:g} s") from exc
+                    step[1:] = solve_linear(j[1:, 1:], -r[1:], solver=self._linear_solver)
+                except LinearSolveError as exc:
+                    raise CircuitError(f"linear solve at t={time:g} s: {exc}") from exc
                 except (OverflowError, FloatingPointError, ValueError) as exc:
                     raise CircuitError(f"invalid circuit arithmetic at t={time:g} s: {exc}") from exc
-                if not np.isfinite(step).all():
-                    raise CircuitError(f"non-finite Newton correction at t={time:g} s")
                 kcl = float(np.max(abs(r[1:n])))
                 voltage_error = float(np.max(abs(r[n:]), initial=0.))
                 # A small first correction can represent real charge injected on

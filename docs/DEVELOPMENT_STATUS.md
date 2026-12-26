@@ -15,11 +15,25 @@
 | M2 共用組裝與一維 Poisson | 已完成 · [30 項](#m2-一維驗證)。[方案 C](decisions/technical/TDR-0002-math.md)、固定電荷、兩端定電位，三路均達二階 | 正式 AD 效能未定，獨立分區實驗見 M5 |
 | M3 一維 PN 接面漂移擴散 | 已完成 · [熱平衡、正逆偏掃描、SRH、守恆和網格驗收](#m3-一維矽-pn-接面) | [基準假設](decisions/scientific/SDR-0002-pn.md)未用量測校準，尚未接入電路 |
 | M4 固定網格二維靜電與 CAD | 首版完成 · [直邊 CAD、固定體電荷、局部電極、面電荷與重建網格](#m4-固定網格二維靜電工作台) | GUI 尚未接曲邊、斜邊、取樣手繪或三角建網 |
-| M5 先驗一維 GPU 加速 | 進行中 · [百萬段 CPU 基準、分區、Ghost Cell 圖解與 Colab](#m5-一維分區與-ghost-cell)。[FGMRES 與 Block Jacobi](#m5-分區預條件器重用)已做 CPU 驗證 | CUDA 核心已編譯，尚需在實體 GPU 完整求解並計時 |
+| M5 先驗一維 GPU 加速 | 進行中 · [百萬段 CPU 基準、分區、Ghost Cell 圖解與 Colab](#m5-一維分區與-ghost-cell)。[65,536 段 FGMRES 與 Block Jacobi](#m5-分區預條件器重用)已通過 CPU 和 Tesla T4 數值驗證 | 百萬段全域前綴和的 GPU 驗證及端到端加速比仍待測 |
 | 二維後續 · 編號待定 | Python 已驗固定非鈍角三角形及一組混合接縫。[矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)仍在 MVP 範圍 | 動態細分、自動三角化及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
 | GUI 圖形使用者介面 | [PN 接面工作台](decisions/technical/TDR-0005-gui.md#一維-pn-接面工作台)、[一維 Poisson](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與對應的物理條件組裝，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 共用線性求解入口
+
+**2026-12-26 · `device-solver@bca2133` 後續**　Python 的一維 Poisson、PN、二維靜電與電路改用 [`assembly.solve_linear`](../assembly/linear.py)。[使用範例](ARCHITECTURE.md#共用線性求解與時間積分)及[約定](decisions/technical/TDR-0002-math.md#共用線性求解入口)。預設保留 CPU 稀疏直接法。尚未共用時間積分或切換 GUI 求解選項。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B -W error -m unittest tests.test_linear -v
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m tests.pn_convergence
+```
+
+- 新增 8 項，含不顯式組裝矩陣的四節點 Poisson、錯誤解保護、FGMRES 搭配 ILU 的 PN 掃描、矩形及三角形電極電荷與 RC 自適應步進。全套 244 項通過，無失敗或跳過。另以預設直接法跑 PN 整合驗收，SRH 開關各 3 種網格、合計 78 個偏壓目標點通過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²。
+- 另以 [半波整流器](../examples/rectifier.py) 含電容的同一電路，在 `Circuit` 傳入範例的 `iterative`，與 `examples.vsvo.rectifier_run(1e-4, cycles=2)` 比較。401 個取樣點、間隔 100 µs，VSVO 的 `rtol=1e-4`、`atol_v=1e-5`、`max_step=1/1200` s。兩者接受 BDF1 共 6 步、BDF2 共 134 步，拒絕 16 步，線性求解各 1,833 次。輸出電壓最大差 5.77×10⁻¹⁵ V，迭代法最大 KCL 殘差 5.19×10⁻¹² A。這是 CPU 數值對照，未測加速比。
 
 ## M5 分區預條件器重用
 
@@ -33,7 +47,9 @@ python3 -B -W error -m examples.poisson_reuse --edges 65536 --width 4096 --thres
 python3 -B -W error -m examples.poisson_reuse --edges 65536 --width 4096 --threshold 50 --gpu off --out early.json
 ```
 
-全套 236 項通過，含第二條的 18 項，無失敗或跳過。另以 nbformat 驗證並用 nbclient 執行筆記本，CPU 合計 18 個目標點通過。缺少 NVIDIA 裝置和 CuPy，第三條的 CPU 報告可用，狀態碼 2，未測 CUDA 路徑。門檻 50 的比較另以相同機器跑 CPU。區寬對照見 README。修改內嵌程式後以 `python3 -B -m examples.sync_m5_notebook` 同步兩份筆記本。
+本機全套 236 項通過，含第二條的 18 項，無失敗或跳過。另以 nbformat 驗證並用 nbclient 執行筆記本，CPU 合計 18 個目標點通過。本機缺少 NVIDIA 裝置和 CuPy，第三條的 CPU 報告可用，狀態碼 2。門檻 50 的比較另以相同機器跑 CPU。區寬對照見 README。修改內嵌程式後以 `python3 -B -m examples.sync_m5_notebook` 同步兩份筆記本。
+
+**Colab 實機驗收 · `bca2133`**　負責人回傳的 `m5-reuse.json` 與第三條配置一致。七份內嵌原始碼與倉庫相符，指紋前綴 `c04254f420e4`。Tesla T4 的 `gpu.status` 為 `verified`。逐筆核對 Colab CPU 和 CUDA 各 18 次求解，均一次通過。另在本機 CPU 重跑兩種順序、兩個門檻、三種策略，共 72 次求解均通過。原順序門檻 60 的每步工作量與兩個 Colab 後端一致。見 [SDR-0011 誤差及順序對照](decisions/scientific/SDR-0011-m5-solvers.md#colab-t4-驗收與掃描順序)。
 
 ## M5 一維分區與 Ghost Cell
 

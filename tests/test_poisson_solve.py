@@ -17,7 +17,7 @@ class PoissonSolveTests(unittest.TestCase):
                 initial = phi.values.copy()
                 r, j = assemble_poisson(phi, eps, rho, (0, 9), mode=mode)
                 np.testing.assert_allclose(r, [2, -1, -5], atol=1e-12, rtol=1e-12)
-                with patch("device.poisson.spsolve", wraps=spsolve) as solver:
+                with patch("assembly.linear.spsolve", wraps=spsolve) as solver:
                     residual = solve_poisson(phi, eps, rho, (0, 9), mode=mode)
                 solver.assert_called_once()
                 np.testing.assert_allclose(phi.values, [0, 1, 9], atol=1e-12, rtol=1e-12)
@@ -57,7 +57,7 @@ class PoissonSolveTests(unittest.TestCase):
         for delta, message in (([-2, np.nan, 5], "row 1"), ([-2, 1, np.inf], "row 2"),
                                ([-2, 1.25, 5], "row 1"), ([-2 + 1e-9, 1, 5], "row 0")):
             with self.subTest(delta=delta), patch(
-                "device.poisson.spsolve", return_value=np.array(delta)
+                "assembly.linear.spsolve", return_value=np.array(delta)
             ):
                 with self.assertRaisesRegex(ValueError, message):
                     solve_poisson(phi, eps, rho, (0, 9), mode="sparse")
@@ -68,7 +68,7 @@ class PoissonSolveTests(unittest.TestCase):
             warnings.warn("singular", MatrixRankWarning)
 
         phi, eps, rho = fields()
-        with patch("device.poisson.spsolve", side_effect=singular):
+        with patch("assembly.linear.spsolve", side_effect=singular):
             with self.assertRaisesRegex(ValueError, "singular.*potential"):
                 solve_poisson(phi, eps, rho, (0, 9), mode="analytic")
         np.testing.assert_array_equal(phi.values, [2, 0, 4])
@@ -85,7 +85,7 @@ class PoissonSolveTests(unittest.TestCase):
         # Boundary tolerance is about 2e-4 V, including |R(0)| = 1e6 V.
         phi, eps, rho = fields((0, 0, 0), rho=(0, 0, 0))
         candidate = np.full(3, 1e6 + 1.5e-4)
-        with patch("device.poisson.spsolve", return_value=candidate):
+        with patch("assembly.linear.spsolve", return_value=candidate):
             residual = solve_poisson(phi, eps, rho, (1e6, 1e6), mode="dense")
         np.testing.assert_array_equal(residual, [candidate[0] - 1e6, 0, candidate[2] - 1e6])
         np.testing.assert_array_equal(phi.values, candidate)

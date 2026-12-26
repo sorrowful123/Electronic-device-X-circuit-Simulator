@@ -5,12 +5,10 @@ from dataclasses import dataclass
 from itertools import pairwise
 from math import dist, fsum, isfinite, ulp
 from numbers import Integral
-import warnings
 
 import numpy as np
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
-from assembly import Assembly
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
 from .mesh import is_real_scalar
 
 
@@ -257,7 +255,7 @@ def _conditions(mesh, segments):
     return groups, lengths, sheet, charged
 
 
-def solve(mesh, epsilon, segments, charge=None):
+def solve(mesh, epsilon, segments, charge=None, *, linear_solver: LinearSolver | None = None):
     """Absolute epsilon [F/m], potentials [V], sheets [C/m²], integrated body load [C/m]."""
     groups, lengths, sheet, charged = _conditions(mesh, segments)
     body = np.zeros_like(sheet) if charge is None else np.array([_number(q) for q in charge])
@@ -271,13 +269,13 @@ def solve(mesh, epsilon, segments, charge=None):
     for _, v, nodes in groups:
         free[nodes] = False
         phi[nodes] = v-ref
-    with warnings.catch_warnings(), np.errstate(over='raise', invalid='raise', divide='raise'):
-        warnings.simplefilter('error', MatrixRankWarning)
+    with np.errstate(over='raise', invalid='raise', divide='raise'):
         if free.any():
             try:
-                phi[free] = spsolve(matrix[free][:, free], (rhs - matrix @ phi)[free])
-            except MatrixRankWarning as exc:
-                raise ValueError("矩陣奇異，請檢查網格與電極") from exc
+                phi[free] = solve_linear(matrix[free][:, free], (rhs - matrix @ phi)[free],
+                                         solver=linear_solver)
+            except LinearSolveError as exc:
+                raise ValueError(f"線性求解失敗，請檢查網格與電極（{exc}）") from exc
         residual = matrix @ phi - rhs
         if not np.isfinite(residual).all() or not np.isfinite(phi).all():
             raise ValueError("電位或殘差超出數值範圍")

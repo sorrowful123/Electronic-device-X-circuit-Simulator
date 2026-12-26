@@ -2,14 +2,12 @@
 
 from collections.abc import Mapping, Set
 from math import isfinite
-import warnings
 
 import numpy as np
 from scipy.sparse import csr_matrix
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
 
 from ADEngine import ADContext
-from assembly import Assembly
+from assembly import Assembly, LinearSolveError, LinearSolver, solve_linear
 from assembly.ad import ADAdapter
 
 from .dof import DofMap
@@ -144,7 +142,8 @@ def assemble_poisson(
 
 
 def solve_poisson(
-    phi: Field, epsilon: Field, rho: Field, boundary, *, mode: str
+    phi: Field, epsilon: Field, rho: Field, boundary, *, mode: str,
+    linear_solver: LinearSolver | None = None,
 ) -> np.ndarray:
     """Apply one linear correction to phi and return the recomputed residual.
 
@@ -153,12 +152,10 @@ def solve_poisson(
     """
     problem = _Poisson1D(phi, epsilon, rho, boundary, mode)
     residual, jacobian = problem.assemble(phi.values)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", MatrixRankWarning)
-        try:
-            delta = spsolve(jacobian, -residual)
-        except MatrixRankWarning as exc:
-            raise ValueError(f"singular Poisson system for {phi.name}") from exc
+    try:
+        delta = solve_linear(jacobian, -residual, solver=linear_solver)
+    except LinearSolveError as exc:
+        raise ValueError(f"{exc} in Poisson system for {phi.name}") from exc
     with np.errstate(over="ignore"):
         candidate = phi.values + delta
     _check_finite(candidate, phi.name)

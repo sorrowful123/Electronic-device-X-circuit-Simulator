@@ -39,6 +39,31 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 
 同一個 `DofMap` 中的場必須共用同一個網格物件，名稱不得重複。`parameter` 與 `derived` 不占欄號。材料交界共用幾何頂點，每個頂點未知場在該處只有一個值。跨材料拆分待設計。見 [TDR-0003](decisions/technical/TDR-0003-mesh.md)。
 
+### 共用線性求解與時間積分
+
+一維 Poisson、PN 的平衡與偏壓掃描、二維靜電及電路 MNA 都經由 [`assembly.solve_linear`](../assembly/linear.py) 求解。Python 入口 `solve_poisson`、`equilibrium`、`solve_bias`、`sweep`、`device.plane.solve` 和 `Circuit(...)` 接受選填的 `linear_solver`。未指定時仍用 SciPy 稀疏直接法。以下用 [M5 的 FGMRES](../device/poisson_krylov.py) 與 SciPy ILU 對照 CPU 結果。
+
+```python
+from scipy.sparse.linalg import spilu
+from device.pn import Junction
+from device.pn_solver import equilibrium, solve_bias
+from device.poisson_krylov import fgmres
+
+def iterative(A, b):
+    pre = spilu(A.tocsc(), drop_tol=1e-4, fill_factor=8)
+    x, stats = fgmres(A.dot, b, pre.solve, rtol=1e-10, restart=64, maxiter=128)
+    return x
+
+j = Junction(200, srh=True)
+initial = equilibrium(j, linear_solver=iterative)
+point = solve_bias(j, initial, .05, linear_solver=iterative)
+print(point.density, point.spread)  # A/m²
+```
+
+回呼收到當次方程的稀疏矩陣與一維右端向量。上例每次都建立 ILU，需要實體矩陣。共用入口也接受 SciPy `LinearOperator` 搭配支援矩陣向量乘積的求解器，見[四節點案例](../tests/test_linear.py)。各呼叫端仍負責約束與物理驗收，詳見[介面約定](decisions/technical/TDR-0002-math.md#共用線性求解入口)。
+
+**時間積分的範圍**　目前只有電路有暫態。電路先依積分公式和歷史值組裝電容與電感的等效支路，Newton 每次求修正量才呼叫上述線性求解器。PN 的上次偏壓解只用於預測穩態初值。元件的載子儲存項與 Mixed-Mode 的共同時間控制仍[待設計](decisions/technical/TDR-0002-math.md#共用線性求解入口)。
+
 ### 共用組裝器與一維 Poisson
 
 | 入口 | 責任 |
@@ -46,7 +71,7 @@ ADContext(mode, size).Var(val, idx)              ← 各求解器獨立建立
 | [`assembly.Assembly(N)`](../assembly/core.py) | `add_block(rows, cols, r, K)` 先驗整筆再累加。允許長方形、重複列欄與空欄。每次 `finish()` 產生獨立的 float64 殘差與 CSR Jacobian。核心只依賴 Python、NumPy 和 SciPy |
 | [`assembly.ad.ADAdapter(a)`](../assembly/ad.py) | `add_ad(row, expr, columns=None)` 將一個 AD 純量轉成一個數值區塊。Dense 要列出各局部位置對應的全域欄號，Sparse 已有全域鍵，空導數也保留函數值 |
 | [`device.assemble_poisson`](../device/poisson.py) | 非均勻線段各自提供一對反號通量，經解析區塊或兩列 AD 送入同一個組裝器。頂點電荷只積分一次。最後以 Dirichlet 單位列替換兩端，內點保留對端點的依賴，矩陣一般不對稱 |
-| [`device.solve_poisson`](../device/poisson.py) | SciPy `spsolve` 解 J Δφ = −R。以候選電位重新組裝，逐列通過誤差檢查後才呼叫 `phi.assign()`。不切換 ADEngine 的共用預設 |
+| [`device.solve_poisson`](../device/poisson.py) | 共用線性入口解 J Δφ = −R。以候選電位重新組裝，逐列通過誤差檢查後才呼叫 `phi.assign()`。不切換 ADEngine 的共用預設 |
 
 兩個元件入口都接收 `(phi, epsilon, rho, boundary, *, mode)`。同一時刻的場值與求解過程中的候選電位分開處理。詳見 [M2 設計](superpowers/specs/2026-12-22-m2-assembly-poisson-1d-design.md)與[可執行範例](../README.md)。
 

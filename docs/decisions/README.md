@@ -6,8 +6,8 @@
 
 | 紀錄 | 已確認的方向 | 未定或延後 |
 | --- | --- | --- |
-| [TDR-0001](technical/TDR-0001-architecture.md) | Mixed-Mode 與三個獨立分支、PyTorch 的角色。端點介面 DC 必備 I、G，Q、C 成對選填。保留全耦合與二層迭代 | 介面審閱與耦合實作。排程見 TDR-0006 |
-| [TDR-0002](technical/TDR-0002-math.md) | 物理方程 AD、M0 設定與比較契約、M2 方案 C（數值組裝核心與 DenseAD、SparseAD 轉換層） | 兩種 AD 的實際效能比較、跨求解器索引、非線性求解與尺度化 |
+| [TDR-0001](technical/TDR-0001-architecture.md) | Mixed-Mode 與三個獨立分支、PyTorch 的角色。端點介面 DC 必備 I、G，Q、C 成對選填。為支援模型替換，[優先採用嵌套式](technical/TDR-0001-architecture.md#嵌套式耦合與模型替換)，保留全耦合 | 介面審閱與耦合實作。排程見 TDR-0006 |
+| [TDR-0002](technical/TDR-0002-math.md) | 物理方程 AD、M0 設定與比較契約、M2 方案 C（數值組裝核心與 DenseAD、SparseAD 轉換層）、[共用線性求解入口](technical/TDR-0002-math.md#共用線性求解入口) | 兩種 AD 的實際效能比較、跨求解器索引、非線性求解與尺度化、預條件器管理、元件與電路的時間控制 |
 | [TDR-0003](technical/TDR-0003-mesh.md) | M1 先做一維 Mesh、Field、DOF。先定義材料範圍，啟動求解才建網。保留[手動參數、規則式與自適應](technical/TDR-0003-mesh.md#一維網格的三種操作模式)。初始密度依源項及二維邊界分布並可調。試驗密度指數、每區下限、「目標段數＋最大段數」和[源項混合布點](technical/TDR-0003-mesh.md#源項的基本解析度與物理加密)。各網格可選不同細分方法。[先 M4 固定網格二維靜電，再於 M5 驗證一維 GPU](technical/TDR-0003-mesh.md#m4-與-m5-的順序)。MVP 矩形四元樹可由 CPU 管理，CPU 與 GPU 均實跑 Poisson | [實心圖形與二維網格預覽試驗](technical/TDR-0003-mesh.md#實心圖形與二維網格預覽)、[幾何填色與源項加密](technical/TDR-0003-mesh.md#幾何填色與源項加密)、[二維加密的三種依據](technical/TDR-0003-mesh.md#二維加密的三種依據)、[多條布點規則的協調](technical/TDR-0003-mesh.md#多條布點規則如何協調)、密度參數、分區與一維 GPU 加速、細分準則與跨格三角形的四元樹映射 |
 | [TDR-0004](technical/TDR-0004-handoff.md) | 可替換技能與跨對話交接 | 外掛品牌及版本不綁定 |
 | [TDR-0005](technical/TDR-0005-gui.md) | GUI 先操作一維 Poisson，以著色指定環境及邊界，支援[實體區間與網格預覽](technical/TDR-0005-gui.md#三種網格模式的介面)。獨立函數源項與背景相加。[函數按鍵、滑桿、二維手繪與解析邊界、引用手繪區域作為定義域](technical/TDR-0005-gui.md#函數編輯與二維材料)。[選區域作畫、同材質同色](technical/TDR-0005-gui.md#二維繪圖工具與材料色票)。[平移材料時源項可固定或跟隨](technical/TDR-0005-gui.md#材料平移與源項座標)。[圖形尺寸、碰牆滑動與貼邊填色](technical/TDR-0005-gui.md#圖形參數與畫布邊緣)。[CAD 點選、零厚度邊界與按面填色](technical/TDR-0005-gui.md#cad-邊界與填色)。[自訂畫布、剖面提取與 CAD 擦除](technical/TDR-0005-gui.md#剖面提取與畫布範圍)。[縮放與平移視野](technical/TDR-0005-gui.md#縮放與平移視野)。[一維 PN 接面工作台](technical/TDR-0005-gui.md#一維-pn-接面工作台) | 原型與求解器整合、二維區域表示及手繪取樣精度、其他分支操作與長期平台 |
@@ -22,7 +22,7 @@
 | [SDR-0008](scientific/SDR-0008-function-domains.md) | 函數加減取聯集、乘除與巢狀函數取座標交集。[選取手繪區域後截去區域外的貢獻](scientific/SDR-0008-function-domains.md#手繪區域與公式條件) | 區域與公式條件合用、嚴格代入值檢查、缺項和非法值的區分、物理單位與求積 |
 | [SDR-0009](scientific/SDR-0009-circuit.md) | 以簡化二極體做非線性驗證，另用 RC 解析解及[半波整流與濾波](scientific/SDR-0009-circuit.md#正弦半波整流與濾波)檢查暫態 | [積分法比較](scientific/SDR-0009-circuit.md#積分法比較)及 [VSVO 誤差控制](scientific/SDR-0009-circuit.md#vsvo-誤差控制)已有驗證，接面儲電和模型校準待定 |
 | [SDR-0010](scientific/SDR-0010-poisson-gpu.md) | M5 先驗單一大型一維案例。記錄跨區通量、百萬段初解誤差與全域修正 | Colab GPU 實測、區塊大小、傳輸與全域求解成本 |
-| [SDR-0011](scientific/SDR-0011-m5-solvers.md) | 以操作數比較一維分區。區分讀鄰點與局部求解 | [FGMRES 與 Block Jacobi 重用](scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)有獨立 CPU 案例。實體 GPU、多重網格、Schur 補、改網及端點縮減待驗 |
+| [SDR-0011](scientific/SDR-0011-m5-solvers.md) | 以操作數比較一維分區。區分讀鄰點與局部求解 | [FGMRES 與 Block Jacobi 重用](scientific/SDR-0011-m5-solvers.md#colab-t4-驗收與掃描順序)已做 CPU 與 T4 數值驗證。重建準則、加速比、多重網格、Schur 補、改網及端點縮減待驗 |
 | [SDR-0012](scientific/SDR-0012-device-checks.md) | 對照[求解流程與方法表](../DEVICE_SOLVER_GUIDE.md)，按步驟查閱幾何、源項、迭代與守恆的驗證紀錄 | 研究整理。二維輸運的旋轉試驗、跨材料轉移與端點驗證仍待實作 |
 
 ## 更新方法

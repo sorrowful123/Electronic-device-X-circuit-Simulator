@@ -1,7 +1,9 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 共用線性求解**　從 `bca2133` 接續。四條 CPU 求解路徑可指定 [`linear_solver`](ARCHITECTURE.md#共用線性求解與時間積分)，原有使用方式保留。[244 項測試、PN 網格與整流器對照](DEVELOPMENT_STATUS.md#共用線性求解入口)通過。本次未改時間積分，只有電路可跑暫態。元件與電路的共同試步及拒步仍為[提案](decisions/technical/TDR-0002-math.md#共用線性求解入口)。下一步可整理預條件器建立、失效與重用，測試不同矩陣尺寸、同拓樸係數改變及失敗重試。工作區仍含下方 T4 驗收紀錄。
+>
 > **2026-12-26 · `device-solver` · M5 一維分區預條件器**　從 `c1fd805` 接續。新增 [FGMRES 與 Block Jacobi 的三種重建策略](../README.md#一維-fgmres-與預條件器重用)。[236 項測試與 CPU 筆記本](DEVELOPMENT_STATUS.md#m5-分區預條件器重用)通過。65,536 段的每步重建、全程沿用、按需門檻 60／50 共需 219、421、323、277 輪。僅比較工作量。[SDR-0011](decisions/scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)記錄限制。這是獨立線性實驗，尚未接入 PN。原有全域前綴和實驗保留。
 >
-> **待驗**　無 NVIDIA 裝置。可在 Colab 執行 [M5-Krylov-Reuse](../examples/M5-Krylov-Reuse.ipynb)，確認報告指紋前綴 `c04254f420e4`、`gpu.status` 為 `verified`，並核對電位誤差和電荷守恆。沒有 GPU 時可先調換右側材料係數突變順序，檢查按上一次迭代數決定重建的侷限。門檻與正式後端均未定案。
+> **實機驗證 · `bca2133`**　[Colab Tesla T4 報告](decisions/scientific/SDR-0011-m5-solvers.md#colab-t4-驗收與掃描順序)指紋相符，門檻 60 的 CPU 與 CUDA 各 18 次求解全數通過，未測加速比。本機 CPU 另交換第 2、3 步，門檻 50 從 277 輪增至 311 輪且多建立一次。這次只更新文件。可接著用相同兩組順序，比較本步係數變化與上步迭代數觸發重建的差異。門檻、正式後端及百萬段全域前綴和的 GPU 驗收仍待確認。
 >
 > **2026-12-25 · `device-solver` · 元件求解方法與驗證紀錄**　自 `fc823b8` 接續。新增[流程與方法表](DEVICE_SOLVER_GUIDE.md)及 [SDR-0012 注意事項](decisions/scientific/SDR-0012-device-checks.md)，只改文件。重跑 [219 項單元測試與 PN 網格驗收](DEVELOPMENT_STATUS.md)，78 個偏壓目標點均通過。工作區另有 PDF 與 Excel 閱讀版，未納入版本庫。無待併入程式修改。二維流向對照仍是建議，元件暫態、端點介面與實體 GPU 驗證未完成。M5 下一步仍建議固定材料交界並移動計算分區，核對共用邊與全域誤差。
 >

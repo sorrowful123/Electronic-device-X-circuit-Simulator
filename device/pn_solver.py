@@ -1,11 +1,11 @@
 """Damped steady-state solves for the one-dimensional PN junction."""
 
 from dataclasses import dataclass
-import warnings
 
 import numpy as np
 from scipy.sparse import diags
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
+
+from assembly import LinearSolveError, LinearSolver, solve_linear
 
 from .pn import EPS, NI, Q, VT
 
@@ -42,7 +42,7 @@ def _norm(x):
     return float(np.max(abs(x)))
 
 
-def _newton(initial, residual, jacobian, limit):
+def _newton(initial, residual, jacobian, limit, linear_solver):
     state = initial.copy()
     update = 0.
     for k in range(limit+1):
@@ -52,15 +52,11 @@ def _newton(initial, residual, jacobian, limit):
             return state, k, err, update
         if k == limit:
             break
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", MatrixRankWarning)
-            try:
-                matrix = jacobian(state)
-                step = spsolve(matrix, -r)
-            except MatrixRankWarning as exc:
-                raise ConvergenceError("singular Jacobian") from exc
-        if not np.isfinite(step).all():
-            raise ConvergenceError("non-finite Newton step")
+        matrix = jacobian(state)
+        try:
+            step = solve_linear(matrix, -r, solver=linear_solver)
+        except LinearSolveError as exc:
+            raise ConvergenceError(f"Newton linear solve failed: {exc}") from exc
         # Once all equations meet tolerance, the maximum can be pinned by
         # Poisson roundoff while a minority-carrier row still improves.
         # Compare both residuals on the SAME local Jacobian scale.
@@ -96,7 +92,7 @@ def _point(j, bias, state, iterations, residual, update):
     return point
 
 
-def equilibrium(junction, *, max_iterations=50):
+def equilibrium(junction, *, max_iterations=50, linear_solver: LinearSolver | None = None):
     """At zero bias a = b = 0. Solve Poisson, then check all three equations."""
     j = junction
     g = EPS * VT / j.h / j.charge_scale
@@ -114,7 +110,7 @@ def equilibrium(junction, *, max_iterations=50):
                      [-1, 0, 1], format="csr")
 
     initial = np.linspace(*j.u0, j.mesh.n_vertices)
-    u, count, _, change = _newton(initial, residual, jacobian, max_iterations)
+    u, count, _, change = _newton(initial, residual, jacobian, max_iterations, linear_solver)
     state = np.r_[u, np.zeros(2*len(u))]
     error = _norm(j.residual(state, 0.))
     if error > 1e-10:
@@ -131,7 +127,7 @@ class ScanStep:
     retries: tuple[str, ...] = ()
 
 
-def solve_bias(junction, previous, bias, *, max_iterations=50):
+def solve_bias(junction, previous, bias, *, max_iterations=50, linear_solver: LinearSolver | None = None):
     """Predict the applied voltage drop without changing carrier densities."""
     j = junction
     initial = previous.state.copy()
@@ -145,17 +141,17 @@ def solve_bias(junction, previous, bias, *, max_iterations=50):
     b += (fraction - 1.)*delta
     initial.reshape(3, -1)[:, [0, -1]] = j.contacts(bias)
     result = _newton(initial, lambda x: j.residual(x, bias),
-                     lambda x: j.assemble(x, bias)[1], max_iterations)
+                     lambda x: j.assemble(x, bias)[1], max_iterations, linear_solver)
     return _point(j, bias, *result)
 
 
-def sweep(junction, *, max_iterations=50):
+def sweep(junction, *, max_iterations=50, linear_solver: LinearSolver | None = None):
     """Follow two arms from equilibrium. Only accepted states seed new solves."""
     if type(max_iterations) is not int or max_iterations < 0:
         raise ValueError("max_iterations must be a non-negative integer")
     failures = (ConvergenceError, FloatingPointError, OverflowError)
     try:
-        zero = equilibrium(junction, max_iterations=max_iterations)
+        zero = equilibrium(junction, max_iterations=max_iterations, linear_solver=linear_solver)
         rows = [ScanStep(0., zero)]
     except failures as exc:
         zero = None
@@ -171,7 +167,8 @@ def sweep(junction, *, max_iterations=50):
             retries = []
             while last.bias != target:
                 try:
-                    point = solve_bias(junction, last, candidate, max_iterations=max_iterations)
+                    point = solve_bias(junction, last, candidate, max_iterations=max_iterations,
+                                       linear_solver=linear_solver)
                 except failures as exc:
                     retries.append(f"{candidate:g} V: {exc}")
                     candidate = (candidate + last.bias)*.5

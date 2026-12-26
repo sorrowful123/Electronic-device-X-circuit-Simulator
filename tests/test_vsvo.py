@@ -89,7 +89,7 @@ class AdaptiveTests(unittest.TestCase):
         net = ladder()
         options = dict(first_step=.25, max_step=.25, rtol=1e-4)
         times = [k / 500 for k in range(501)]
-        with patch("circuit.solver.spsolve", wraps=spsolve) as counter:
+        with patch("assembly.linear.spsolve", wraps=spsolve) as counter:
             run = net.vsvo(times, **options)
             self.assertEqual(run.linear_solves, counter.call_count)
         self.assertEqual(sum(p.linear_solves for p in run.points), run.linear_solves)
@@ -182,7 +182,7 @@ class AdaptiveTests(unittest.TestCase):
         net = Circuit(VoltageSource("V", "a", "0", lambda t: t),
                       Resistor("R", "a", "b", 100.), Diode("D", "b", "0"),
                       Capacitor("C", "b", "0", 1e-3))
-        with patch("circuit.solver.spsolve", wraps=spsolve) as counter:
+        with patch("assembly.linear.spsolve", wraps=spsolve) as counter:
             run = net.vsvo([0., 1.], max_step=1., first_step=1., max_iterations=5)
         self.assertEqual(counter.call_count, run.linear_solves)
         self.assertTrue(any(s.reason == "newton" for s in run.attempts))
