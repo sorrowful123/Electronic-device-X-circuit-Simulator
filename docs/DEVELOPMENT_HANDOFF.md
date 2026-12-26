@@ -2,6 +2,8 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
+以 `0691787` 為基準，這次只更新文件。[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)以簡單形式取得接近 BSIM3 的端點電性為目標，誤差門檻與正式模型待定。[平均與局部垂直場試算](DEVELOPMENT_STATUS.md#平均與局部垂直場的直流試算)各自重估參數後，兩式的直流表現接近，尚未加入程式。建議下一步先比較 `short_out6` 和 `long_out6` 的低電流偏差，檢查不同長度與汲壓下的臨界電壓及次臨界斜率。既有程式、驗證範圍和限制見下文。無已知待併入變更。
+
 接續 `b524ee9` 的[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)。先讀[第 5 冊](../參考用/other/MOSFET-compact-model-notes-05.pdf)第 2、5、6 頁與[實驗報告](bsim3-body.md)。保留[長通道 A](bsim3-comparison.md)及[四項直流修正 B](bsim3-dc.md)，新增可選的非線性耗盡模型 C，含四端電流偏導。以 `python3 -B -W error -m examples.bsim3_compare --body --output /tmp/bsim3-body` 重跑。新資料在 `body/`，原輸出及 `dc/` 保留。第 3 冊的電荷分配比仍要篩選 `bsim_partition_resolved`。測試 153 項及互動圖 5 項通過，詳見[進度](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。無已知待併入變更，提交與推送狀態以 Git 為準。
 
 C 對大反偏較準，但基板接地時多數保留曲線的電流誤差增加。建議下一步用第二冊第 20 頁的垂直靜電基準，分開檢查等效厚度與參考表面電位，保留小反偏和基板接地曲線以衡量代價。B 的 CLM 長度縮放與 DIBL 可辨識性仍待驗證。現有比較限 ngspice 44.2 內建 BSIM3v3.3.0 示範卡，缺少對應量測。負載線是單節點直流檢查。C 限正表面電位，修正後的動態電荷、多節點及暫態尚未驗證。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意仍待釐清。
