@@ -55,25 +55,16 @@ def _contact(mesh, chain):
     return np.asarray(nodes)
 
 
-class Silicon2D:
-    """Isothermal, fully ionized, two-terminal silicon with constant mobilities.
+class _SiliconBox:
+    """Silicon-only dual areas, integrated doping and oriented transport faces."""
 
-    Pass signed net doping (ND - NA in m^-3) per mesh region and two disjoint
-    chains of exterior vertex indices. The first chain receives the bias.
-    """
-
-    def __init__(self, mesh: Mesh2D, doping, anode, cathode, *, srh=False):
-        if not isinstance(srh, bool):
-            raise ValueError("srh must be a boolean")
+    def __init__(self, mesh, doping, contacts):
+        self.mesh = mesh
         if set(doping) != set(mesh.regions) or not all(
                 is_real_scalar(v) and isfinite(v) for v in doping.values()):
             raise ValueError("supply finite net doping for every silicon region")
-        self.mesh, self.srh = mesh, srh
-        self.anode, self.cathode = _contact(mesh, anode), _contact(mesh, cathode)
-        if np.intersect1d(self.anode, self.cathode).size:
-            raise ValueError("contacts cannot share vertices")
         count = len(mesh.points)
-        self.free = np.setdiff1d(np.arange(count), np.r_[self.anode, self.cathode])
+        self.free = np.setdiff1d(np.arange(count), np.concatenate(contacts))
         if not len(self.free):
             raise ValueError("at least one free vertex is required")
 
@@ -97,10 +88,48 @@ class Silicon2D:
                                shape=(count, len(ids)))
         self._flux_rows = self._div[self.free]
         self._vol_q = Q*mesh.areas[self.free]
-        self._K = mesh.stiffness(dict.fromkeys(mesh.regions, EPS*VT))[self.free][:, self.free]
         scale = Q*max(NI, _norm(self.doping))
         self.charge_scale = scale*mesh.areas.sum()
         self.current_scale = scale*max(MU_N, MU_P)*VT
+
+    def _transport_blocks(self, u, potential, density, current, sign, mobility, shift=None):
+        # SG current = k B(t) expm1(delta), t = sign * (u_i - u_j).
+        # Differentiate both endpoint factors before taking the divergence.
+        i, j = self.edges.T
+        t = sign*(u[i]-u[j])
+        B, slope = np.array([bernoulli(float(x)) for x in t]).T
+        k = sign*Q*mobility*VT*density[i]/self.lengths
+        delta = potential[j]-potential[i]
+        if shift is not None:
+            delta -= shift[j]-shift[i]
+        correction = k*slope*np.expm1(delta)
+
+        def block(left, right):
+            rows = np.arange(len(i))
+            derivative = csr_matrix((np.r_[left, right], (np.r_[rows, rows], np.r_[i, j])),
+                                    shape=(len(i), len(u)))
+            return self._flux_rows @ derivative[:, self.free]
+
+        return (block(sign*(current+correction), -sign*correction),
+                block(-k*B, k*B*np.exp(delta)))
+
+
+class Silicon2D(_SiliconBox):
+    """Isothermal, fully ionized, two-terminal silicon with constant mobilities.
+
+    Pass signed net doping (ND - NA in m^-3) per mesh region and two disjoint
+    chains of exterior vertex indices. The first chain receives the bias.
+    """
+
+    def __init__(self, mesh: Mesh2D, doping, anode, cathode, *, srh=False):
+        if not isinstance(srh, bool):
+            raise ValueError("srh must be a boolean")
+        self.srh = srh
+        self.anode, self.cathode = _contact(mesh, anode), _contact(mesh, cathode)
+        if np.intersect1d(self.anode, self.cathode).size:
+            raise ValueError("contacts cannot share vertices")
+        super().__init__(mesh, doping, (self.anode, self.cathode))
+        self._K = mesh.stiffness(dict.fromkeys(mesh.regions, EPS*VT))[self.free][:, self.free]
 
     def _full(self, state, bias):
         if not is_real_scalar(bias) or not isfinite(bias):
@@ -134,25 +163,6 @@ class Silicon2D:
 
     def residual(self, state, bias):
         return self._balance(self._fields(state, bias))
-
-    def _transport_blocks(self, u, potential, density, current, sign, mobility):
-        # SG current = k B(t) expm1(delta), t = sign * (u_i - u_j).
-        # Differentiate both endpoint factors before taking the divergence.
-        i, j = self.edges.T
-        t = sign*(u[i]-u[j])
-        B, slope = np.array([bernoulli(float(x)) for x in t]).T
-        k = sign*Q*mobility*VT*density[i]/self.lengths
-        delta = potential[j]-potential[i]
-        correction = k*slope*np.expm1(delta)
-
-        def block(left, right):
-            rows = np.arange(len(i))
-            derivative = csr_matrix((np.r_[left, right], (np.r_[rows, rows], np.r_[i, j])),
-                                    shape=(len(i), len(u)))
-            return self._flux_rows @ derivative[:, self.free]
-
-        return (block(sign*(current+correction), -sign*correction),
-                block(-k*B, k*B*np.exp(delta)))
 
     def _assemble_ad(self, state, bias):
         """Independent edge-by-edge assembly. Contact fields are AD constants."""

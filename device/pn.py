@@ -43,9 +43,15 @@ def edge_flux(local, v, h, ops=ad):
     d = ur - u
     n = NI * ops.exp(u + a)
     p = NI * ops.exp(b + v - u)
-    jn = (Q * MU_N * VT / h) * n * ops.bernoulli(-d) * ops.expm1(ar - a)
-    jp = (-Q * MU_P * VT / h) * p * ops.bernoulli(d) * ops.expm1(br - b)
+    jn, jp = _sg_currents(d, n, p, ar-a, br-b, h, ops)
     return (-EPS * VT / h) * d, jn, jp
+
+
+def _sg_currents(d, n, p, da, db, h, ops):
+    """Oriented SG flux with separately evaluated quasi-Fermi differences."""
+    jn = (Q * MU_N * VT / h) * n * ops.bernoulli(-d) * ops.expm1(da)
+    jp = (-Q * MU_P * VT / h) * p * ops.bernoulli(d) * ops.expm1(db)
+    return jn, jp
 
 
 def _carriers(u, a, b, v, srh, ops):
