@@ -2,7 +2,9 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
-以 `0691787` 為基準，這次只更新文件。[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)以簡單形式取得接近 BSIM3 的端點電性為目標，誤差門檻與正式模型待定。[平均與局部垂直場試算](DEVELOPMENT_STATUS.md#平均與局部垂直場的直流試算)各自重估參數後，兩式的直流表現接近，尚未加入程式。建議下一步先比較 `short_out6` 和 `long_out6` 的低電流偏差，檢查不同長度與汲壓下的臨界電壓及次臨界斜率。既有程式、驗證範圍和限制見下文。無已知待併入變更。
+以 `289fef2` 為基準，本次只更新文件。已核對[短、長通道低電流偏差](DEVELOPMENT_STATUS.md#通道長度與低電流偏差)，並[保留基板效應係數隨長度變化的式（245）](decisions/scientific/SDR-0003-variation.md#保留通道長度對基板效應的影響)。若重啟此題，先釐清正規化電荷參考點與閘壓的關係，再與直接調整參考閘壓的式（234）分開比較。式（234）、（245）均未納入程式，無待併入的程式變更。
+
+[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)以簡單形式取得接近 BSIM3 的端點電性為目標，誤差門檻與正式模型待定。[平均與局部垂直場試算](DEVELOPMENT_STATUS.md#平均與局部垂直場的直流試算)各自重估參數後，兩式的直流表現接近，尚未加入程式。
 
 接續 `b524ee9` 的[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)。先讀[第 5 冊](../參考用/other/MOSFET-compact-model-notes-05.pdf)第 2、5、6 頁與[實驗報告](bsim3-body.md)。保留[長通道 A](bsim3-comparison.md)及[四項直流修正 B](bsim3-dc.md)，新增可選的非線性耗盡模型 C，含四端電流偏導。以 `python3 -B -W error -m examples.bsim3_compare --body --output /tmp/bsim3-body` 重跑。新資料在 `body/`，原輸出及 `dc/` 保留。第 3 冊的電荷分配比仍要篩選 `bsim_partition_resolved`。測試 153 項及互動圖 5 項通過，詳見[進度](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。無已知待併入變更，提交與推送狀態以 Git 為準。
 
