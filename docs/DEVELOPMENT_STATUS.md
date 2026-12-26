@@ -27,12 +27,16 @@
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-python3 -B -W error -m unittest tests.test_preconditioner -v
+python3 -B -W error -m unittest tests.test_linear tests.test_preconditioner -v
 python3 -B -W error -m unittest discover -q
 python3 -B -W error -m tests.pn_convergence
 ```
 
-新增 15 項，總計 259 項全通過，無失敗或跳過。另用預設直接法通過 1 項 PN 整合驗收，含 78 個目標點，最大總電流密度峰對峰差 1.4069×10⁻¹¹ A/m²。
+相較 244 項基準新增 22 項。線性入口與預條件器 30 項、全套 266 項均通過，無失敗或跳過。另用預設直接法通過 1 項 PN 整合驗收，含 78 個目標點，最大總電流密度峰對峰差 1.4069×10⁻¹¹ A/m²。
+
+**獨立審查後的回歸測試**　用最終 FP64 解檢查殘差，拒收溢位的容差及非有限稀疏係數。舊分解運算溢位可觸發一次按需重試。保留直接法收到的非正規 CSR／CSC 儲存位置，另驗 COO 和未標明型別的純算子。7 項新增測試先重現錯誤，修正後全部通過。重跑下方 M5 的 32 組配置，與修正前紀錄一致。
+
+**電路 VSVO**　沿用[共用線性入口的整流器對照](#共用線性求解入口)，改傳架構範例的按需 ILU 實例。401 點輸出與直接法最大差 4.89×10⁻¹⁵ V，最大 KCL 殘差 5.20×10⁻¹² A。兩者均接受 BDF1 6 步、BDF2 134 步，拒絕 16 步。共求解 1,833 次，建立 953 次，沿用 880 次，FGMRES 2,497 輪，含拒步與取樣。
 
 **PN 與 ILU**　按架構範例，每種策略建立新實例，`Junction(200, srh=True)` 各跑一次 `sweep`。每列均通過 13 個目標偏壓，最大無因次殘差 ≤ 1.09×10⁻¹⁵。建立少的策略不一定省迭代。此處只計操作數。
 

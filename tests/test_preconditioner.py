@@ -116,6 +116,39 @@ class PreconditionerTests(unittest.TestCase):
                 self.check_solve(solver, diags([1., 2.]))
             self.assertEqual(reasons(solver), ["initial"])
 
+    def test_verify_delivered_precision(self):
+        # float32 rounds 3 * (1/3) to 1. The returned FP64 vector fails
+        # the requested tolerance. Integer products can also wrap around.
+        for a, x, rhs in ((np.float32(3.), np.float32(1/3), 1.),
+                          (2, np.iinfo(np.int64).max, -2.)):
+            with self.subTest(a=a):
+                def low_precision(matvec, b, apply, *, rtol):
+                    return np.array([x]), dict(iterations=1)
+
+                solver = PreconditionedSolver(low_precision, ilu)
+                with self.assertRaisesRegex(LinearSolveError, "residual"):
+                    solve_linear(csr_matrix([[a]]), np.array([rhs]), solver=solver)
+                self.assertTrue(solver.last_attempts[0].failed)
+
+    def test_overflowing_norm_cannot_mask_false_convergence(self):
+        def zero(matvec, b, apply, *, rtol):
+            return np.zeros_like(b), dict(iterations=0)
+
+        solver = PreconditionedSolver(zero, ilu)
+        with self.assertRaises(LinearSolveError):
+            solve_linear(diags([1., 1.]), np.full(2, 1.5e308), solver=solver)
+        self.assertTrue(solver.last_attempts[0].failed)
+
+    def test_overflow_of_reused_factor_retries_once(self):
+        solver = PreconditionedSolver(fgmres, ilu, policy="on_demand")
+        b = np.array([-2.])
+        solve_linear(csr_matrix([[1e-160]]), b, solver=solver)
+        a = csr_matrix([[1e160]])
+        x = solve_linear(a, b, solver=solver)
+        np.testing.assert_allclose(a @ x, b, rtol=1e-10)
+        self.assertEqual(reasons(solver), ["reuse", "retry"])
+        self.assertTrue(solver.last_attempts[0].failed)
+
 
 class TrialTests(unittest.TestCase):
     def setUp(self):

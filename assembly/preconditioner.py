@@ -9,7 +9,7 @@ from scipy.linalg import norm
 from scipy.sparse import issparse
 from scipy.sparse.linalg import LinearOperator, MatrixRankWarning
 
-from .linear import LinearSolveError, Operator
+from .linear import LinearSolveError, Operator, _solution_vector
 
 
 @dataclass(frozen=True)
@@ -101,12 +101,13 @@ class PreconditionedSolver:
         a = operator.tocsr() if issparse(operator) else operator
         reason = self._reason(a)
         self.last_attempts = ()
-        try:
-            return self._attempt(a, b, reason)
-        except LinearSolveError:
-            if reason != "reuse" or self.policy != "on_demand":
-                raise
-        return self._attempt(a, b, "retry")
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            try:
+                return self._attempt(a, b, reason)
+            except LinearSolveError:
+                if reason != "reuse" or self.policy != "on_demand":
+                    raise
+            return self._attempt(a, b, "retry")
 
     def _attempt(self, a, b, reason):
         products = 0
@@ -126,16 +127,15 @@ class PreconditionedSolver:
                 self.builds += 1
                 setup = self._setup(a)
             x, stats = self.iterate(matvec, b, setup.apply, rtol=self.rtol)
-            x = np.asarray(x)
-            if x.shape != b.shape or x.dtype.kind not in "iuf" or not np.isfinite(x).all():
-                raise LinearSolveError("invalid iterative solution")
+            x = _solution_vector(x, b.shape)
             residual = b - matvec(x)
-            if not np.isfinite(residual).all() or norm(residual) > self.rtol * norm(b):
+            target = self.rtol * norm(b)
+            if not np.isfinite(target) or not np.isfinite(residual).all() or norm(residual) > target:
                 raise LinearSolveError("true residual exceeds tolerance")
             self._cache = replace(setup, iterations=stats["iterations"])
             failed = False
             return x
-        except (RuntimeError, np.linalg.LinAlgError, FloatingPointError,
+        except (RuntimeError, np.linalg.LinAlgError, FloatingPointError, OverflowError,
                 MatrixRankWarning, LinearSolveError) as exc:
             stats = getattr(exc, "stats", stats)
             raise LinearSolveError(str(exc)) from exc

@@ -4,7 +4,7 @@ import math
 import unittest
 
 import numpy as np
-from scipy.sparse import csr_matrix
+from scipy.sparse import coo_matrix, csc_matrix, csr_matrix
 from scipy.sparse.linalg import LinearOperator, spilu
 
 import assembly
@@ -19,6 +19,33 @@ from tests.test_plane import EPS, plates, triangulate
 
 
 class LinearTests(unittest.TestCase):
+    def test_direct_solve_preserves_sparse_storage(self):
+        # The first row (column in CSC) has duplicate, unsorted entries.
+        for fmt in (csr_matrix, csc_matrix):
+            a = fmt(([1., 1., 3., 2.], [1, 0, 0, 1], [0, 3, 4]), shape=(2, 2))
+            before = a.copy()
+            x = assembly.solve_linear(a, np.ones(2))
+            np.testing.assert_allclose(before @ x, np.ones(2))
+            for key in ("indptr", "indices", "data"):
+                np.testing.assert_array_equal(getattr(a, key), getattr(before, key))
+
+    def test_direct_coordinate_matrix(self):
+        a = coo_matrix([[2.]])
+        np.testing.assert_array_equal(assembly.solve_linear(a, np.ones(1)), [.5])
+
+    def test_unknown_operator_dtype(self):
+        class Identity(LinearOperator):
+            def _matvec(self, x):
+                return x
+
+        op = Identity(None, (2, 2))
+        b = np.array([2., -3.])
+        np.testing.assert_array_equal(assembly.solve_linear(op, b, solver=lambda a, b: a @ b), b)
+
+    def test_nonfinite_matrix_cannot_return_a_finite_solution(self):
+        with self.assertRaises(assembly.LinearSolveError):
+            assembly.solve_linear(csr_matrix([[np.inf]]), np.ones(1))
+
     def test_matrix_free_poisson_requires_a_compatible_solver(self):
         g = np.ones(5)
         operator = LinearOperator((4, 4), matvec=lambda x: product(g, x), dtype=float)
