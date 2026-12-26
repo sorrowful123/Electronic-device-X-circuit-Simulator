@@ -24,6 +24,8 @@ python3 -B -m examples.pn2d --nx 40 --ny 10 --triangles > pn2d-tri.json
 
 這版是 Python 的固定網格、等溫穩態模型，尚未接上 CAD 操作介面。[求解與讀取場值](docs/ARCHITECTURE.md#二維矽漂移擴散) · [驗證數據](docs/DEVELOPMENT_STATUS.md#二維矽漂移擴散)
 
+用 `python3 -B -W error -m tests.pn2d_convergence -v` 重跑[局部接觸的網格加密實驗](docs/DEVELOPMENT_STATUS.md#局部接觸的網格加密實驗)，分別查看端電流、固定取樣區平均值及接觸端點的垂直電流密度峰值。這組獨立測試會解到 320 × 80 分段，建議按實驗說明設定單執行緒。
+
 ## 二維靜電與一維 PN 的求解器比較
 
 在倉庫根目錄執行[跨案例 CPU 實驗](examples/krylov_compare.py)，比較直接法、CG、BiCGSTAB 與 FGMRES。預條件器可選無、Jacobi 或 ILU。四個案例包含完整電極、局部電極和兩種 PN 網格。
