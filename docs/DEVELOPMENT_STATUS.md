@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 分離輸運與四端電荷
+
+2026-12-26 · `compact-ml`　以 `1b806df` 為基準。[獨立研究算例](../examples/bsim3_compare/separated.py)實作均勻摻雜、割線與分離輸運的核心電流及準靜態 Ward–Dutton 電荷。固定既有參數，暫取 $F=1$。見[式（393–403）、圖與重現程式](compact-ward-dutton.md)及[研究限制](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。既有直流模型、共用數學核心、GUI 與電路介面均未改動。
+
+從倉庫根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_separated -v`，新增 8 項通過。執行 `python3 -B -W error -m unittest discover -v`，含新增項目共 161 項通過，無失敗或跳過。另跑[2,450 組掃描](compact-ward-dutton.md#重現工作點與掃描)，Dense 正向與 Sparse 換向的電荷偏導最大差 $4.04\times10^{-27}$ F。四組沿位置獨立積分的電荷最大差 $1.43\times10^{-25}$ C。360 次單節點電阻負載線 Newton 求解均收斂，最多 10 步。完整電路及暫態未測。
+
 ### 緊湊模型的選式與驗證
 
 2026-12-26 · `compact-ml`　以 `91ea07d` 為基準，更新[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)。物理可解釋性與數值可計算性兩者都要滿足。保留 BSIM3 比較及[轉折位移與基板跨導的已知差異](compact-vertical.md#二十條輸出曲線)。本次未變更模型、參數或測試門檻。
