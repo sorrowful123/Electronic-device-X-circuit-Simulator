@@ -2,6 +2,8 @@
 
 **Researching · 2026-12-26 · `compact-ml`**　[SDR-0003](decisions/scientific/SDR-0003-variation.md#飽和交界與電路求解)確認研究方向。以下式號沿用推導筆記。本文的「分離輸運」和「平滑對照」分別對應本次方案 C 和 B，與[第五冊的模型代號](bsim3-body.md)分開。兩式只做直流試算，尚未納入元件程式。
 
+後續的[垂直摻雜與通道電荷](compact-vertical.md)接續式（371–392），比較割線與局部耗盡斜率，並檢查基板反偏如何改變轉折與 $g_{mb}$。
+
 ## 為何保留舊式作參考
 
 令 $h=-Q_{\rm inv}/C_{\rm ox}\ge 0$，$\nu=1+\gamma/(\sqrt{\psi_s}+\sqrt{\psi_d})$ 為通道兩端的割線斜率因子，$b=\nu U_T>0$，$H=h+b$。以 $j=I_0/(W C_{\rm ox}v_{\rm sat})$ 表示有符號的核心電流。$h,b,H,j$ 的單位都是 V。$I_0$ 尚未乘上輸出電阻修正。先考慮 $V_{DS}\ge 0$。
