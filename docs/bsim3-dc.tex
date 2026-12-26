@@ -1,0 +1,178 @@
+\RequirePackage{fix-cm}
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=20mm,top=22mm,bottom=21mm,headheight=22pt,headsep=6pt,footskip=29pt]{geometry}
+\usepackage{graphicx,fontspec,amsmath,amssymb,booktabs,array,tabularx,fancyhdr}
+\usepackage[table]{xcolor}
+\usepackage{hyperref,bookmark}
+\setmainfont{Noto Sans CJK TC}[BoldFont=Noto Sans CJK TC Bold]
+\newfontfamily\ser{Noto Serif CJK TC}[BoldFont=Noto Serif CJK TC Bold]
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip = 0pt plus 0.8pt
+\definecolor{ink}{HTML}{182F47}
+\definecolor{deep}{HTML}{102C44}
+\definecolor{teal}{HTML}{007772}
+\definecolor{fog}{HTML}{EDF5F5}
+\definecolor{grey}{HTML}{496478}
+\definecolor{line}{HTML}{C7D9DC}
+\definecolor{warm}{HTML}{FFF2E7}
+\hypersetup{unicode=true,colorlinks=true,linkcolor=teal,urlcolor=teal,pdftitle={MOSFET 緊湊模型筆記｜四項直流修正與輸出電導},pdfauthor={Electronic Device × Circuit Simulator / compact-ml},pdfsubject={通道長度調變、DIBL、遷移率退化與速度飽和},pdfdisplaydoctitle=true,bookmarksopen=true}
+\setlength\parindent{0pt}\setlength\parskip{5pt}
+\setlength\tabcolsep{6pt}
+\setlength\abovedisplayskip{5pt}\setlength\belowdisplayskip{5pt}
+\setlength\abovedisplayshortskip{3pt}\setlength\belowdisplayshortskip{4pt}
+\renewcommand\arraystretch{1.4}
+\renewcommand\baselinestretch{1.20}
+\setlength\emergencystretch{1em}
+\raggedbottom\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\color{teal}\fontsize{8.4}{11}\selectfont\bfseries COMPACT MODEL \ \ / \ \ MOSFET 研究筆記}
+\fancyhead[R]{\fontsize{8.4}{11}\selectfont\hyperlink{toc}{回到目錄}\quad\textcolor{grey}{compact-ml \enspace · \enspace Vol. 4}}
+\fancyfoot[L]{\color{grey}\fontsize{8.6}{10}\selectfont NMOS \quad / \quad 同條件數值對照 \quad · \quad 2026.12.26}
+\fancyfoot[R]{\color{teal}\small\bfseries \ifnum\value{page}<10 0\fi\thepage\enspace / \enspace \pageref*{last}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .5pt\hfill}}
+\newcommand{\hd}[3]{\clearpage\pdfbookmark[0]{#2}{#1}\hypertarget{#1}{}{\color{teal}\bfseries\fontsize{9.4}{12}\selectfont #3\par}\vspace{1mm}{\ser\color{deep}\bfseries\fontsize{20.7}{27}\selectfont #2\par}\vspace{1mm}}
+\newcommand{\sub}[1]{\par\vspace{2mm}{\color{teal}\bfseries\fontsize{13.4}{17}\selectfont #1\par}\nopagebreak}
+\newcommand{\capn}[1]{{\par\color{grey}\fontsize{9.4}{12.8}\selectfont #1\par}}
+\newcommand{\tip}[3][fog]{\par\vspace{2mm}\begingroup\setlength\fboxsep{10pt}\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-20pt\relax}\fontsize{10.4}{14.6}\selectfont\textcolor{deep}{\bfseries #2}\quad #3\end{minipage}}\par\endgroup}
+\newcommand{\num}[2]{\begin{equation}\label{#1}#2\end{equation}}
+\newcommand{\key}[2]{\begin{equation}\label{#1}\color{teal}\boxed{\displaystyle #2}\end{equation}}
+\newcommand{\eqn}[1]{式\,\eqref{#1}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\co}{C_{\rm ox}}
+\newcommand{\Is}{I_{\rm spec}}
+\newcommand{\tabhead}{\rowcolor{fog}}
+\newcommand{\fig}[1]{\par\vspace{2mm}\noindent\makebox[\linewidth][c]{#1}\par}
+\newcommand{\smalltxt}{\fontsize{10}{13.3}\selectfont}
+\newcommand{\route}[3]{\vspace{1.35mm}\hyperlink{#1}{\textbf{#2}\hspace{5mm}\textcolor{ink}{#3}}\par}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}\color{ink}
+
+\setcounter{equation}{139}
+\newcommand{\chart}[1]{\fig{\includegraphics[width=\linewidth]{figures/bsim3-dc/#1.png}}}
+\newcommand{\um}{\,\mu{\rm m}}
+\newcommand{\us}{\,\mu{\rm S}}
+\newcommand{\ua}{\,\mu{\rm A}}
+\newcommand{\gds}{g_{\rm ds}}
+\newcommand{\vds}{V_{\rm DS}}
+\newcommand{\vg}{V_{\rm GS}}
+\newcommand{\rules}{\arrayrulecolor{line}}
+\newcommand{\vc}{V_{\rm c}}
+\newcommand{\ls}{\lambda_{1\um}}
+
+\hd{toc}{把飽和區的斜率找回來}{第四冊 \quad / \quad 接續第二冊式（102–105）與第三冊的單顆測試}
+第 3 冊的長通道基準在飽和區幾乎水平。這次把第 2 冊的四項修正全部接回去，然後做一個簡單的實驗。固定所有參數，只關閉通道長度調變（CLM），看汲極電壓多推一點時，電流會怎麼變。
+\sub{同一個偏壓，切換一個開關}
+使用 $W=20\um$、$L=0.5\um$ 的 NMOS，源極及基板接地，$\vg=1.2$ V、$\vds=3.3$ V。整條 $\vg=1.2$ V 輸出曲線都沒有參與參數校準。\par
+{\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 參考或候選模型 & $I_D$（$\mu$A） & $g_m$（$\mu$S） & $\gds$（$\mu$S）\\
+BSIM3v3.3.0 示範卡 & 384.65 & 1746.65 & 49.55\\\midrule
+A \quad 長通道基準，重新校準 & 244.17 & 1190.10 & $\simeq 0$\\\midrule
+B \quad 四項修正，按長度調整 $\lambda$ & 383.57 & 1781.48 & 27.03\\\midrule
+B \quad 只關閉 CLM，其餘參數不變 & 302.98 & 1442.74 & 1.81\\\bottomrule
+\end{tabularx}}
+\sub{電流差不到百分之一，斜率還差多少？}
+在這個點，B 的電流比參考小約 0.28\%，輸出電導卻低約 45\%。若汲極電位下降 10 mV，其他端點不變，一階近似給出
+\key{increment}{\Delta I_D\simeq \gds\,\Delta V_D=
+ \begin{cases}
+ -0.496\ua & \text{BSIM3},\\
+ -0.270\ua & \text{B},\\
+ -0.018\ua & \text{B 關閉 CLM} .
+ \end{cases}}
+這個工作點可以分辨 CLM 的效果。關閉後剩下的斜率也說明，汲壓還有其他管道可以影響電流。
+\sub{閱讀路線 \quad / \quad 點選跳頁}
+\route{flow}{02}{從兩個電荷正根算到四項修正，推導 CLM 帶來的斜率}
+\route{fit}{03}{共用一個調變係數會怎樣？檢查長度假設與校準方式}
+\route{output}{04}{同一個閘壓，三個長度，把電流和電導上下對照}
+\route{controls}{05}{關掉一項時，其他三項的參數都固定}
+\route{check}{06}{保留曲線上的進步、退步與驗證範圍}
+\tip[warm]{本冊範圍}{僅比較單顆元件的直流及其偏導數。參考資料由 ngspice 44.2 內建模型和研究用示範卡產生。缺少同製程的原始量測，結果不能代表製程精度。}
+
+\hd{flow}{一條平坦的曲線如何獲得斜率？}{01 \quad / \quad 電荷控制與輸運 \qquad DC TRANSPORT}
+令 $v=V_D-V_S$。沿用第 2 冊的平滑電壓 $w$ 和長度修正電壓 $k$。兩個量對 $v$ 都是偶函數，源汲互換時會保持不變。
+\num{wk}{w=\sqrt{v^2+\delta^2}-\delta,\qquad k=\frac{w^2}{w+V_k},\qquad
+L_{\rm eff}=\frac{L}{1+\lambda k}}
+\sub{先算電荷，再改變電流}
+汲極誘發能障降低（DIBL）透過 $\eta w$ 改變通道控制電位。兩端的正規化電荷 $q_s,q_d$ 要跟著重算。取 $j=s,d$，$U_T$ 為熱電壓。
+\num{dibl}{\widetilde V_P=\frac{V_G-V_B-V_R}{n}+\eta w,\qquad
+ q_j+\ln q_j=1+\frac{\widetilde V_P-(V_j-V_B)}{U_T}}
+令 $a=(q_s+q_d)/2$，$b=(q_s-q_d)/2$，平均電荷矩 $M_0=a+b^2/[3(1+a)]$。把長通道電流記成 $I_*$，再同時加入長度調變及垂直場造成的遷移率退化。
+\num{base}{I_*=\frac{\mu_0 n\co WU_T^2}{2L}(q_s-q_d)(2+q_s+q_d),\qquad
+ I_b=I_*\,\frac{1+\lambda k}{1+\theta n U_T M_0}}
+速度有限時，以兩端電荷決定一個源汲對稱的電流上限尺度。$v_{\rm sat}$ 的單位是 m/s。
+\key{limit}{I_\ell=Wn\co U_T v_{\rm sat}\sqrt{q_s^2+q_d^2},\qquad
+ I_D=\frac{I_b}{\sqrt{1+(I_b/I_\ell)^2}}}
+\sub{只讓 CLM 起作用，斜率就看得很清楚}
+暫時關閉 DIBL、遷移率退化及速度飽和。記原式的輸出電導為 $g_{ds,*}$，用乘積法則得
+\num{clm}{\gds=(1+\lambda k)g_{ds,*}+
+ I_*\lambda\underbrace{\frac{w(w+2V_k)}{(w+V_k)^2}
+ \frac{v}{\sqrt{v^2+\delta^2}}}_{\partial k/\partial V_D}}
+當正向汲壓夠大時，第一項幾乎消失，括號下方標出的導數趨近 1。此時 $\gds\simeq\lambda I_*$。接近零偏壓時，$w$ 從二次項開始，$k$ 從四次項開始，不會引入折角。
+\tip{四項一起計算時}{完整偏導還要傳遞 $q_s,q_d,M_0$ 及 $I_\ell$ 的變化。程式按第 2 冊式（104–105）計算四端偏導，並用中央差分核對。單獨的\eqn{clm} 只用於解釋。}
+
+\hd{fit}{為什麼會擬合出接近零的 λ？}{02 \quad / \quad 同一組資料，三個修正模型實驗 \qquad CALIBRATION}
+汲壓既能改變通道長度，也能透過能障改變源端電荷。只有一條電流曲線時，兩種效應可以互相補償。這次把不同長度的資料放在一起，檢查共用係數的限制。
+\sub{第一步 \quad 先保留第二冊的共同係數}
+同時擬合長度 $5$ 和 $0.5\um$ 的 6 條曲線。先只用電流，再加入一部分高汲壓輸出電導。兩次都讓最佳化器自行選擇非負的 $\lambda$，結果都停在接近零的下界。兩組仍有 DIBL，飽和後的電流並不平坦。這個結果取決於取樣、損失及初值。
+\sub{第二步 \quad 讓不同長度有不同的相對縮短量}
+由\eqn{wk} 可得 $\Delta L=L-L_{\rm eff}$。若同一偏壓下，兩個長度的汲端夾止區往源端延伸的距離相近，且 $\lambda k$ 小，則有
+\num{deltaL}{\Delta L=\frac{L\lambda k}{1+\lambda k}\simeq L\lambda k}
+因此本次另試一個簡單假設。仍然只擬合一個長度調變係數，明確指定其參考長度。
+\key{lam}{\lambda(L)=\ls\frac{1\um}{L},\qquad \ls=0.04954\ {\rm V}^{-1}}
+兩端長度 $5$ 和 $0.5\um$ 分別得到 $0.00991$ 和 $0.09908\,{\rm V}^{-1}$。這個比例是本冊新增的研究假設，未經製程驗證。實際計算採\eqn{wk} 的完整分母。
+\sub{第三步 \quad 同一批偏壓下重估 A 和 B}
+兩者都用 1,926 個電流點及其中 298 個輸出電導值。比較電流的對數差、以各曲線均方根歸一化的電流差，以及高汲壓區的歸一化電導差。跨導完全保留作檢查。\par
+{\smalltxt\rules\begin{tabularx}{\linewidth}{Yrr}
+\tabhead 擬合結果 & A \quad 長通道 & B \quad 四項修正\\
+$V_R$（V）／ $n$ & 0.81663 ／ 1.38443 & 0.84088 ／ 1.39478\\\midrule
+$\mu_0$（m$^2$/(V s)） & 0.031695 & 0.048147\\\midrule
+$\eta$ ／ $\theta$（V$^{-1}$） & 關閉 & 0.000897 ／ 0.24158\\\midrule
+$v_{\rm sat}$（m/s） & 關閉 & 40,940\\\bottomrule
+\end{tabularx}}
+\tip{看圖時注意}{本冊 A 和第 3 冊採用相同長通道公式。第 3 冊只用一條曲線上的 109 個點，參數與本次不同。B 固定 $\delta=0.025$ V、$V_k=0.20$ V，其餘七個參數一起估計。}
+
+\hd{output}{看得出斜率，還要看斜率的大小}{03 \quad / \quad 固定閘壓，改變長度 \qquad OUTPUT CURVES}
+取 $\vg=1.2$ V，源極和基板接地。上排掃描 $\vds=0$ 至 $3.3$ V，下排放大高汲壓區的電流斜率。三欄的縱軸範圍不同，請以數值比大小。
+\chart{dc_output}
+\capn{圖 1 \quad 藍實線為 BSIM3，橘點線為重新校準的 A，綠虛線為 B。中欄 $L=1\um$ 的全部資料均未參與擬合。下排綠線的高度就是上排綠線的局部斜率。}
+\sub{取最右端的數值對照}
+下表各欄依序列出 BSIM3、A 和 B 在 $\vds=3.3$ V 的結果。\\[-1mm]
+{\smalltxt\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 通道長度 & $I_D$（$\mu$A） & $\gds$（$\mu$S） & B 的電流相對差\\
+$5\um$ & 51.37 ／ 24.42 ／ 32.72 & 1.13 ／ 0 ／ 0.52 & $-36.3\%$\\\midrule
+$1\um$ & 202.88 ／ 122.08 ／ 180.18 & 9.47 ／ 0 ／ 8.57 & $-11.2\%$\\\midrule
+$0.5\um$ & 384.65 ／ 244.17 ／ 383.57 & 49.55 ／ 0 ／ 27.03 & $-0.28\%$\\\bottomrule
+\end{tabularx}}
+\capn{表中的 0 代表低於顯示精度。相對差以 BSIM3 電流為分母。}
+\tip[warm]{看左上圖的落差}{第 3 冊的長通道模型曾在這個點得到 $50.59\ua$。本次一組參數兼顧兩個長度和更廣的偏壓，A 與 B 在這一點都比先前差。校準範圍改變的代價，不能全部算到新增的物理效應上。}
+
+\hd{controls}{關掉一項後，哪條曲線移動了？}{04 \quad / \quad 不重新擬合的控制實驗 \qquad ONE CHANGE AT A TIME}
+固定 B 的參數，橘點線只關掉各圖標題中的那一項。比較橘線與綠線可以看出這個機制在目前偏壓的影響。藍實線則用來檢查變化方向與大小。
+\chart{dc_effects}
+\capn{圖 2 \quad 上排看輸出電導，下排看跨導與電流。不同圖的偏壓與長度標在各自的圖上。}
+\sub{上排 \quad 汲極電壓有兩種影響電流的途徑}
+\textbf{左上，CLM。}在 $0.5\um$、$\vds=3.3$ V，關閉長度調變使 $\gds$ 從 $27.03$ 降到 $1.81\us$。這個差額包含它與其他機制的交互影響。\\
+\textbf{右上，DIBL。}在 $5\um$、同一偏壓，關閉汲極誘發能障降低使 $\gds$ 從 $0.516$ 降到 $0.307\us$。即使汲端幾乎沒有反轉電荷，源端電荷仍會隨汲壓改變。
+\sub{下排 \quad 為何高閘壓電流不再持續快速上升？}
+\textbf{左下，遷移率。}在 $\vg=3.3$ V、$\vds=0.05$ V，關閉遷移率退化使 $g_m$ 從 $14.99$ 升至 $36.38\us$。BSIM3 為 $15.37\us$。\\
+\textbf{右下，速度。}在 $\vg=\vds=3.3$ V 的短通道中，關閉速度飽和使 $I_D$ 從 6.56 升至 14.30 mA。BSIM3 為 6.72 mA。這裡速度上限的影響尤其明顯。
+
+\hd{check}{哪些結論經得起換偏壓？}{05 \quad / \quad 量化保留曲線上的誤差 \qquad VALIDATION}
+\label{last}
+基準為 UC Berkeley BSIM Research Group 的 BSIM3v3.3.0，在 ngspice 44.2 使用第 3 冊的 9 nm 氧化層示範卡。固定 $W=20\um$、$T=300.15$ K。校準使用 $5$ 和 $0.5\um$ 的轉移曲線（汲壓 0.05、1.8 V）與輸出曲線（閘壓 2 V）。交點從校準資料排除或去重。
+\sub{每條保留曲線各算一次，再取中位數}
+對每一條曲線，$y$ 分別取電流、跨導與輸出電導，以 BSIM3 數值 $y_{\rm ref}$ 做正規化。下表右欄則單獨評估 8 條輸出曲線在 $\vds>1.8$ V 的電導絕對誤差。
+\num{metric}{E_y=\frac{{\rm RMS}(y-y_{\rm ref})}{{\rm RMS}(y_{\rm ref})},\qquad
+ E_{\rm tail}={\rm RMS}_{\vds>1.8\,{\rm V}}(\gds-g_{\rm ds,ref})}
+{\smalltxt\rules\begin{tabularx}{\linewidth}{Yrrrr}
+\tabhead 校準方案 & $E_{I_D}$ & $E_{g_m}$ & $E_{g_{\rm ds}}$ & $E_{\rm tail}$（$\mu$S）\\
+A，長通道基準 & 30.41\% & 43.81\% & 47.22\% & 8.277\\\midrule
+共用 $\lambda$，只擬合電流 & 11.07\% & 14.15\% & 19.59\% & 3.064\\\midrule
+共用 $\lambda$，納入電導 & 12.67\% & 20.30\% & 16.93\% & 2.411\\\midrule
+B，$\lambda$ 隨長度縮放 & 13.01\% & 21.43\% & 24.16\% & 2.501\\\bottomrule
+\end{tabularx}}
+\sub{B 的優點和限制}
+和 A 相比，B 在 16 條保留曲線中，電流有 12 條改善，跨導與輸出電導各有 13 條改善。8 條輸出曲線的高汲壓電導誤差都下降。\\
+共用 $\lambda$ 並納入電導的對照，四個中位數都比 B 低。但在 $0.5\um$、閘壓 1.2 V 的高汲壓區，B 把這組對照的 $27.78\us$ 誤差降到 $13.24\us$。反過來，$1\um$、閘壓 3.3 V 的誤差由 $49.13$ 升至 $63.77\us$。長度縮放仍須用更多尺寸檢驗。
+\sub{數值核對與研究邊界}
+第 2 冊第 15 頁算例得到 $1.597252\ua$。四項修正的 16 種組合各測 40 組偏壓，檢查交換源汲、四端同加常數、零汲壓和四端偏導。重跑指令、校準目標與逐條指標見專案 docs/bsim3-dc.md。
+\tip[warm]{留給後續電路模型的問題}{修正後的通道電荷分布仍須重新檢查。這裡 $M_0$ 供遷移率計算，尚無 B 的四端動態電荷與電容矩陣。原本的電容結果屬於第 3 冊的長通道模型。}
+\end{document}

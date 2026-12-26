@@ -1,4 +1,4 @@
-"""Generate three comparison figures; math and axis units match the CSV."""
+"""Comparison figures. All curves use the same arrays as the CSV exports."""
 import numpy as np
 from matplotlib import font_manager, rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -49,14 +49,18 @@ def _save(fig, path):
     fig.clear()
 
 
-def draw(out, data, models):
+def _style():
     families = {f.name for f in font_manager.fontManager.ttflist}
     fonts = ("Noto Sans CJK TC", "Noto Sans CJK JP", "Microsoft JhengHei", "PingFang TC")
     name = next((font for font in fonts if font in families), None)
     if name is None:
         raise RuntimeError("Chinese labels require Noto Sans CJK or a compatible CJK font.")
-    with rc_context({"font.family": ["DejaVu Sans", name], "axes.labelcolor": NAVY,
-                     "font.size": 10, "mathtext.default": "regular"}):
+    return rc_context({"font.family": ["DejaVu Sans", name], "axes.labelcolor": NAVY,
+                       "font.size": 10, "mathtext.default": "regular"})
+
+
+def draw(out, data, models):
+    with _style():
         _transfer(out, data, models)
         _output(out, data, models)
         _controls(out, data, models)
@@ -123,3 +127,63 @@ def _controls(out, data, models):
     _axes(ax, "D   通道電荷分配，閘壓 1.2 V", "汲端比例 (%)", False)
     _lines(ax, p["vd"], p["qd"]/p["qch"]*100, m["qd"]/m["qch"]*100)
     _save(fig, out/"controls.png")
+
+
+def _dc_page(title, rows, cols, legend):
+    fig = Figure(figsize=(12, 7.4), facecolor="white")
+    FigureCanvasAgg(fig)
+    axes = fig.subplots(rows, cols)
+    fig.subplots_adjust(left=.082, right=.972, bottom=.096, top=.82, wspace=.34, hspace=.56)
+    fig.text(.034, .925, title, size=17, weight="bold", color=NAVY, va="center")
+    handles = [Line2D([], [], color=c, ls=ls, lw=2.6, label=s) for c, ls, s in legend]
+    fig.legend(handles=handles, loc="center right", bbox_to_anchor=(.99, .925),
+               ncol=len(legend), frameon=False, columnspacing=1.2)
+    return fig, axes
+
+
+def _tail(ax):
+    ax.set_xlim(1.8, 3.3)
+    ax.set_xticks([1.8, 2.1, 2.4, 2.7, 3., 3.3])
+
+
+def draw_dc(out, data, models):
+    with _style():
+        legend = [(NAVY, "-", "BSIM3"), (ORANGE, ":", "A   長通道"), (TEAL, "--", "B   四項修正")]
+        fig, axes = _dc_page("固定閘壓 1.2 V   /   電流與飽和區斜率", 2, 3, legend)
+        for col, (label, name) in enumerate((("5", "long"), ("1", "mid"), ("0.5", "short"))):
+            key = name+"_out12"
+            p, cases = data[key], models[key]
+            for ax, field, unit in zip(axes[:, col], ("id", "gds"), ("$I_D$ (μA)", "$g_{ds}$ (μS)")):
+                title = f"L = {label} μm" if field == "id" else f"L = {label} μm    /    汲壓放大"
+                _axes(ax, title, unit, gate=False)
+                tail = p["vd"] >= 1.8 if field == "gds" else slice(None)
+                for curve, (color, style, _) in zip((p, cases["a"], cases["b"]), legend):
+                    ax.plot(p["vd"][tail], curve[field][tail]*1e6, color=color, ls=style, lw=2.6)
+                if field == "gds":
+                    _tail(ax)
+                    ax.set_ylim(bottom=-.06*ax.get_ylim()[1])
+                else:
+                    ax.set_ylim(bottom=0)
+        _save(fig, out/"dc_output.png")
+
+        legend = [(NAVY, "-", "BSIM3"), (TEAL, "--", "B   四項修正"), (ORANGE, ":", "B   關閉一項")]
+        fig, axes = _dc_page("一次關閉一項   /   固定其餘參數", 2, 2, legend)
+        panels = (
+            ("short_out12", "clm", "gds", "關閉 CLM    L = 0.5 μm，閘壓 1.2 V", "$g_{ds}$ (μS)"),
+            ("long_out12", "dibl", "gds", "關閉 DIBL    L = 5 μm，閘壓 1.2 V", "$g_{ds}$ (μS)"),
+            ("long_low", "mobility", "gm", "關閉遷移率退化    L = 5 μm，汲壓 0.05 V", "$g_m$ (μS)"),
+            ("short_high", "velocity", "id", "關閉速度飽和    L = 0.5 μm，汲壓 3.3 V", "$I_D$ (mA)"),
+        )
+        for ax, (key, effect, field, title, unit) in zip(axes.flat, panels):
+            p, cases = data[key], models[key]
+            gate = field != "gds"
+            _axes(ax, title, unit, gate)
+            x = p["vg" if gate else "vd"]
+            mask = slice(None) if gate else x >= 1.8
+            scale = 1e3 if field == "id" else 1e6
+            lines = (p, cases["b"], cases["no_"+effect])
+            _lines(ax, x[mask], *(y[field][mask]*scale for y in lines))
+            if not gate:
+                _tail(ax)
+            ax.set_ylim(bottom=0)
+        _save(fig, out/"dc_effects.png")

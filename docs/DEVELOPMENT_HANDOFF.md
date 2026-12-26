@@ -2,9 +2,9 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
-接續第 2 冊[互動圖解](../參考用/other/MOSFET-compact-model-interactive.html)，已同步 Berkeley 原始碼 `476a12e` 和手冊 `af0d927`。自 `64c804e` 建立[獨立算例](../examples/bsim3_compare)，本次補上單曲線校準、保留驗證與控制實驗。先讀[第 3 冊](../參考用/other/MOSFET-compact-model-notes-03.pdf)和[實驗報告](bsim3-comparison.md)。執行 `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study` 可重新產生 18 條曲線。電荷分配比須按 CSV 中的 `bsim_partition_resolved` 篩選。自動測試 134 項及互動圖 5 項通過，詳見[進度](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。無已知待併入變更，提交及遠端狀態以 Git 為準。
+接續 `54bb48f` 的[第 3 冊長通道基準](bsim3-comparison.md)。先看[第 4 冊](../參考用/other/MOSFET-compact-model-notes-04.pdf)第 4–5 頁的斜率及開關比較，再查[實驗報告](bsim3-dc.md)。獨立算例已接回第 2 冊式（102–105）的 CLM、DIBL、遷移率退化及速度飽和，含四端電流偏導。以 `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study` 產生兩冊結果。新比較在 `dc/`，可加入 `--disable clm velocity` 匯出自選組合。第 3 冊原有檔案重跑結果相同，電荷分配比仍須依 `bsim_partition_resolved` 篩選。[驗證紀錄](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)列出 144 項自動測試及 5 項互動測試。無已知待併入變更，最新提交及推送狀態以 Git 為準。
 
-長通道在高閘壓、低汲壓時，通道電荷量接近但電流相差約 63%。建議先以低汲壓電流和跨導檢查一個簡單的垂直場遷移率修正，再分開驗證基板效應、短通道和飽和輸出電導。現有資料只支持 ngspice 44.2 內建 BSIM3v3.3.0 的示範卡比較。缺少手冊第 7 章對應的製程卡與原始量測資料。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意待釐清。
+B 相較重估的 A，8 條保留輸出曲線的高汲壓電導誤差均降低。跨長度共用 λ 時，擬合結果接近零，DIBL 仍可產生斜率。B 試用 λ 與長度成反比，部分短通道工作點改善，但四個總體誤差中位數都比納入電導的共用 λ 對照高。建議下一步在額外長度及弱反轉偏壓比較兩種假設，檢查 DIBL 與 CLM 能否分辨，特別留意 `short_out6` 和 `mid_high`。目前只對照 ngspice 44.2 內建 BSIM3v3.3.0 的示範卡，仍缺手冊對應製程卡和原始量測。修正後的四端電荷、暫態和電路整合尚未完成。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意待釐清。
 
 只在 `compact-ml` 提交及推送。元件求解器由 `device-solver` 另行開發，修改共用數學核心、GUI 或跨模組介面前先與負責人討論。以下為原開發線的歷史交接。
 

@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+2026-12-26 · `compact-ml`　[第 4 冊](../參考用/other/MOSFET-compact-model-notes-04.pdf)式（140–148）和[直流實驗](bsim3-dc.md)接回第 2 冊第 15 頁四項修正。保留第 3 冊全部輸出。新實驗以同組 1,926 個電流點和 298 個輸出電導點重估 A、B。B 的 λ 隨長度反比縮放，另保留兩組共用 λ 的對照，均屬[研究選項](decisions/scientific/SDR-0003-variation.md)。未加入修正後的動態電荷。
+
+- `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study`。第 3 冊 CSV、JSON 和三張圖與原輸出逐檔相同。新 `dc/curves.csv` 有 22 條曲線共 7,282 列，含固定 B 其餘參數逐一關閉四項修正的結果。另驗證 `--disable clm velocity`。見[逐條誤差](figures/bsim3-dc/metrics.json)、[電流及輸出電導](figures/bsim3-dc/dc_output.png)和[各項影響](figures/bsim3-dc/dc_effects.png)。
+- 保留 16 條曲線，含所有 1 μm 曲線。A 到 B 的電流、跨導、輸出電導正規化 RMSE 中位數分別由 30.41%、43.81%、47.22% 降至 13.01%、21.43%、24.16%。8 條輸出曲線在汲壓高於 1.8 V 的電導 RMSE 均降低，中位數由 8.277 降至 2.501 μS。共用 λ 且納入電導的對照為 2.411 μS。示範卡結果無法確定最佳長度縮放律。
+- `python3 -B -W error -m unittest discover` 通過 144 項，`python3 -B -m unittest -v tests.compact_model_browser` 通過 5 項，均無失敗或跳過。[新增 10 項](../tests/test_bsim3_dc.py)含第 2 冊 1.597252 μA、16 種開關 × 40 組偏壓的四端電流偏導、源汲交換、共同平移及零汲壓。1 μV 中央差分的相對及絕對容差為 10⁻⁷ 與 10⁻¹⁴ S。另核對 B 於 7,282 點的跨導和輸出電導，容差為 10⁻⁶ 與 2 × 10⁻¹¹ S。
+
 2026-12-26 · `compact-ml`　[第 3 冊](../參考用/other/MOSFET-compact-model-notes-03.pdf)式（121–139）及 [BSIM3v3.3.0 對照](bsim3-comparison.md)從第 2 冊方法 A 比較通道電流、小訊號及內在電荷。第 3 頁圖 1 從等電流推得通道電荷的根號分布和理想 40/60 分配。第 5–7 頁是可重跑的模型試算。使用 ngspice 44.2 內建模型和[示範卡](../examples/bsim3_compare/demo.mod)，手冊和 Berkeley 程式碼用於核對，無量測精度結論。研究選項見 [SDR-0003](decisions/scientific/SDR-0003-variation.md)。
 
 - `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study`。需 NumPy、SciPy、Matplotlib、CJK 字型和 libngspice。18 條曲線共 59,418 個 1 mV 掃描點，46 組電流與電荷偏導對五點差分的最大偏差除以各組峰值，最大 2.332 × 10⁻⁵，低於 10⁻⁴。匯出 5,958 列 CSV，另標出 173 筆不宜計算汲端分配比的電荷資料。見[誤差](figures/bsim3/metrics.json)及[轉移](figures/bsim3/transfer.png)、[輸出](figures/bsim3/output.png)、[控制實驗](figures/bsim3/controls.png)圖。

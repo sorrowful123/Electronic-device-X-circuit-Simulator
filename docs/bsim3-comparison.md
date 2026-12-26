@@ -1,5 +1,7 @@
 # 長通道 NMOS 候選式與 BSIM3v3.3.0 的首輪對照
 
+後續的[第 4 冊直流比較](bsim3-dc.md)加入通道長度調變、DIBL、遷移率退化及速度飽和。下文保留首輪長通道基準與原始校準條件。
+
 [第 3 冊 PDF，第 3 頁解釋通道電荷形狀](../參考用/other/MOSFET-compact-model-notes-03.pdf) · [示範卡](../examples/bsim3_compare/demo.mod) · [逐條誤差與參數](figures/bsim3/metrics.json) · [研究決策](decisions/scientific/SDR-0003-variation.md)
 
 **一個工作點的電流能相當接近，兩個模型對電路增益的預測仍可能相差很大。** 在 $V_{GS}=1.2$ V、$V_{DS}=3.3$ V、$V_{BS}=0$、$W/L=20/5$ μm，候選式的電流比 BSIM3 低 1.52%，輸出電導卻幾乎消失。先驗證斜率，再決定哪些物理機制值得加入。

@@ -46,6 +46,14 @@ def sweeps():
 
 
 SWEEPS = tuple(sweeps())
+DC_EXTRA = (
+    Sweep("long_18", 5e-6, "vg", 1.8),
+    Sweep("short_18", .5e-6, "vg", 1.8),
+    Sweep("mid_low", 1e-6, "vg", .05),
+    Sweep("mid_high", 1e-6, "vg", 3.3),
+    Sweep("mid_out12", 1e-6, "vd", 1.2),
+    Sweep("mid_out33", 1e-6, "vd", 3.3),
+)
 VECTORS = ("vg", "vd", "vb", "id", "gm", "gds", "qg", "qb", "qd", "cgg", "cgd", "cdg")
 
 
@@ -105,7 +113,7 @@ def deck(sweep):
     ]
 
 
-def _worker():
+def _worker(scans):
     # ngspice keeps process-global state and may create b3v33check.log.
     lib = ct.CDLL(find_library("ngspice"))
     messages = []
@@ -139,7 +147,7 @@ def _worker():
     command("set numdgt=17")
     command("set wr_singlescale")
     signals = "v(g) v(d) v(b) " + " ".join(f"@m1[{v}]" for v in VECTORS[3:])
-    for s in SWEEPS:
+    for s in scans:
         lines = deck(s)
         circuit = (ct.c_char_p * (len(lines)+1))(*(line.encode("ascii") for line in lines))
         check(lib.ngSpice_Circ(circuit))
@@ -156,7 +164,7 @@ def _worker():
         command("remcirc")
 
 
-def simulate():
+def simulate(*, include_dc=False):
     if not find_library("ngspice"):
         raise RuntimeError("Missing libngspice (Debian: libngspice0). No fallback data.")
     with TemporaryDirectory(prefix="bsim3-") as tmp:
@@ -164,14 +172,18 @@ def simulate():
         # cannot be called before initializing the shared library.
         Path(tmp, "spinit").write_text("* No external setup required.\n", encoding="ascii")
         env = dict(os.environ, HOME=tmp, SPICE_SCRIPTS=tmp)
-        result = subprocess.run([sys.executable, str(Path(__file__).resolve())],
+        command = [sys.executable, str(Path(__file__).resolve())]
+        if include_dc:
+            command.append("--dc")
+        result = subprocess.run(command,
                                 cwd=tmp, env=env, capture_output=True, text=True, timeout=90)
         if result.returncode:
             raise RuntimeError(f"ngspice worker exited {result.returncode}: {result.stderr}")
+        scans = SWEEPS + DC_EXTRA if include_dc else SWEEPS
         return result.stdout.strip(), {
-            s.name: validate(s, np.loadtxt(Path(tmp) / (s.name + ".dat"))) for s in SWEEPS
+            s.name: validate(s, np.loadtxt(Path(tmp) / (s.name + ".dat"))) for s in scans
         }
 
 
 if __name__ == "__main__":
-    _worker()
+    _worker(SWEEPS + DC_EXTRA if "--dc" in sys.argv else SWEEPS)
