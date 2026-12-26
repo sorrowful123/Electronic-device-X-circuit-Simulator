@@ -1,6 +1,6 @@
 # Electronic-device-X-circuit-Simulator
 
-研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[二維 MOS 電容](#二維-mos-電容)、[一維 MOS 電容](#一維-mos-電容)、[二維矽 PN 接面](#二維矽-pn-接面)、[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏線性求解入口，尚未聯立。
+研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[二維 nMOS](#二維-nmos)、[二維 MOS 電容](#二維-mos-電容)、[一維 MOS 電容](#一維-mos-電容)、[二維矽 PN 接面](#二維矽-pn-接面)、[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏線性求解入口，尚未聯立。
 
 開發元件與電路模擬器請選擇 `device-solver` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
 
@@ -10,6 +10,25 @@
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
+
+## 二維 nMOS
+
+以 NumPy、SciPy 求解平面四端 nMOS。閘長 0.5 或 1 µm，源極與基板接地，汲壓 0 或 50 mV。先重跑 32 個代表點，核對[已保存的基準](tests/data/nmos-v1.json)。以下指令在專案根目錄執行，輸出請選新目錄。
+
+```sh
+python3 -B -m examples.nmos /tmp/nmos-quick --quick --jobs 2
+python3 -B -m examples.nmos_compare tests/data/nmos-v1.json /tmp/nmos-quick/nmos.json --quick
+```
+
+完整掃描含兩級網格共 200 點。開啟 `/tmp/nmos/nmos.html` 可切換閘壓、查看通道剖面，並載入另一份結果 JSON 逐點比較。HTML 使用預先求出的資料。比對工具另檢查接觸電流、中央截面、電位、載子和守恆條件，失敗傳回非零退出碼。
+
+```sh
+python3 -B -m examples.nmos /tmp/nmos --jobs 2
+python3 -B -m examples.nmos_compare tests/data/nmos-v1.json /tmp/nmos/nmos.json
+python3 -B -m examples.nmos_report /tmp/nmos
+```
+
+[如何替換線性解法](docs/ARCHITECTURE.md#二維-nmos) · [網格與電流結果](docs/DEVELOPMENT_STATUS.md#二維-nmos) · [模型與驗證限制](docs/decisions/scientific/SDR-0015-nmos.md)
 
 ## 二維 MOS 電容
 

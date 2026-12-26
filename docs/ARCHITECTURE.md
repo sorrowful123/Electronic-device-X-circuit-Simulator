@@ -169,6 +169,23 @@ print(p.charge, p.capacitance, p.capacitance/d.gate_length)
 
 數據檔的 `psi_V` 和 `dpsi_dVg` 依 y 分列，x 變化最快。`iterations` 逐次記錄最大無因次殘差、更新量、接受步長和各次嘗試的殘差。C–V 的閘壓單位 V，面電容單位 µF/cm²。單點 `C_F_m` 與 `check_F_m` 單位為 F/m，後者在執行差分驗算前為空值。
 
+### 二維 nMOS
+
+[NMOS](../device/nmos.py) 使用全域電位網格及矽內輸運網格。兩者在介面共用電位。`_SiliconBox` 提供矽控制體、邊通量及導數，與二維 PN 共用。氧化層沒有載子未知量。對接觸施加固定值後，狀態依序存自由電位、平移過的電子變數與電洞變數。[準費米參考與電流方向](decisions/scientific/SDR-0015-nmos.md)會影響端點驗證。
+
+```python
+from device.nmos import NMOS
+
+d = NMOS(length_um=0.5, level=2)
+equilibrium = d.equilibrium(0.9)
+point = d.solve(equilibrium, 0.9, 0.05)
+print(point.currents)  # D, S, B, G，以流入為正，A/m
+```
+
+`point.psi` 以中性基板為零，單位 V。矽節點 `i` 對應整體電位索引 `d.offset+i`。`n`、`p` 單位 m⁻³，`jn`、`jp` 沿 `d.edges` 的方向，乘 `d.faces` 得 A/m。`d.solve` 複製同一元件的上一個狀態，失敗時保留已接受的解。
+
+要固定網格測試求解方法，可把接受 `(A, b)` 並回傳修正向量的函式傳給 `equilibrium` 與 `solve` 的 `linear_solver`，或直接傳給 [scan](../examples/nmos.py)。`scan` 的閘壓序列單位為 mV，每次重算平衡與偏壓兩點。第 k 筆成功結果在 NPZ 對應 `k_psi`、`k_n`、`k_p`、`k_jn`、`k_jp`，k 是含失敗與跳過項目的零起始索引。用 `summary(cases, method=...)` 記下實際解法，交給[命令列比對](../examples/nmos_compare.py)。[替換排序的測試](../tests/test_nmos_example.py)示範這個入口。
+
 ### 二維矽漂移擴散
 
 [`Silicon2D`](../device/dd2d.py) 接收 M4 的 `Mesh2D`（m）、每區有正負號的淨摻雜（m⁻³）、兩條不共用頂點的外邊界格邊鏈及 `srh`。頂點的控制面積按區域積分摻雜。只保留正對偶長度的邊，方向由較小頂點編號指向較大編號。外加電壓施於第一條接觸，第二條接地。其餘外邊無通量。不同區域都採用相同矽參數。

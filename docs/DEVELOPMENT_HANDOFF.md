@@ -1,4 +1,8 @@
 # 最新交接
+> **2026-12-26 · `device-solver` · 二維 nMOS 低汲壓基準**　自 `3fc04fd` 接續，求解器、範例及凍結基準見 `eb467d4`。[216 點結果、335 項回歸、離線瀏覽器與 32 點換排序驗證](DEVELOPMENT_STATUS.md#二維-nmos)均通過。獨立審查發現接地背面右側的準費米參考偏差，已[修正並重算](decisions/scientific/SDR-0015-nmos.md)。請用 `tests/data/nmos-v1.json`，不要沿用修正前的試算。
+>
+> **重跑與後續候選**　[先跑 32 點再跑 200 點](../README.md#二維-nmos)。另交付工作區 `nmos.html`、`nMOS-Methods.pdf`、`nMOS-Results.csv` 和 `nMOS-Verification.zip`。壓縮檔附雙精度場量與比對腳本，產物留在版本庫外。無已知開發阻塞或待合併的程式變更。尚未接入 CAD、電路或 GPU。可先固定網格測另一種線性求解法，或在低場範圍補汲壓掃描，分辨通道和基板分流。高場模型待定。本次為本機功能增量，分支及推送狀態依 Git 查證。
+>
 > **2026-12-26 · `device-solver` · 可離線求解的 MOS 展示**　從 `201c924` 接續。執行 `python3 -B -m examples.mos_live /tmp/MOS-Solver.html` 可重建。工作區另存 `/workspace/MOS-Solver.html`、同名預覽 PNG 及只含 HTML 的 ZIP。[回歸 323 項、跨語言 224 組、離線操作 5 項](DEVELOPMENT_STATUS.md#瀏覽器內的-mos-求解展示)均通過。受管瀏覽器限制本機檔案網址，測試直接載入文件內容。未變更正式求解器，無已知開發阻塞。此次為本機功能增量，分支與推送狀態以 Git 查證。
 >
 > **後續候選**　獨立審查發現[閘端附近的格距會影響電容](decisions/scientific/SDR-0014-mos2d.md#閘極端點對齊格點後還要檢查兩側格距)。展示頁的 0.75 µm 閘極已改用局部加密格點，跨閘長比較前應檢查取樣位置。若繼續 MOSFET，可先驗證源汲極接觸在零偏壓的平衡電流。此展示尚未包含源汲極傳輸。

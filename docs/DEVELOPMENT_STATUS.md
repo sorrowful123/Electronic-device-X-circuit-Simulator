@@ -1,10 +1,40 @@
 # 開發進度
 
-更新日期 2026-12-26。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。現可執行[二維矽 PN 穩態掃描](#二維矽漂移擴散)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-26。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。現可執行[二維矽 PN 穩態掃描](#二維矽漂移擴散)和[二維 nMOS 低汲壓對照](#二維-nmos)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 **元件求解方法查表**　[28 個求解步驟](DEVICE_SOLVER_GUIDE.md)與 [18 則注意事項](decisions/scientific/SDR-0012-device-checks.md)按編號對照。基準 `device-solver@fc823b8` 僅整理文件。重跑 `python3 -B -W error -m unittest discover -q`（219 項）及 `python3 -B -W error -m tests.pn_convergence`（1 項整合驗收，78 個目標點）均通過，無失敗或跳過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²，詳見 [M3 數值表](#m3-一維矽-pn-接面)。M5 實機狀態未變。
 
 **研究平台定位 · 2026-12-26**　已確認[研究者指定方法與保留失敗紀錄的原則](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)。既有 [Krylov 比較](#跨案例-krylov-比較)可分辨成功、不適用與未收斂。本次僅更新文件，重跑 `python3 -B -W error -m unittest tests.test_krylov_compare -v`，3 項通過，涵蓋失敗保留成本且不回退至直接法。通用實驗設定介面與自動選法仍待研究。
+
+## 二維 nMOS
+
+2026-12-26 · `device-solver@eb467d4`。在 300 K 下使用顯式氧化層、矽內 Box / SG 與 SRH，採全耦合阻尼 Newton 和解析 Jacobian。[模型、準費米參考修正與容差](decisions/scientific/SDR-0015-nmos.md) · [呼叫方式](ARCHITECTURE.md#二維-nmos)。
+
+閘壓 0 至 1.2 V，步距 50 mV。每個閘壓先求熱平衡再加 50 mV 汲壓。短閘 0.5 µm、長閘 1 µm，第 1、2 級網格共 200 點。第 3 級僅重跑下表四個閘壓及其平衡對照，共 16 點。各級格數為短閘 50×36、100×72、150×108，長閘 70×36、140×72、210×108。
+
+| 閘壓 (V) | 第 2 級短閘 Iᴅ (µA/µm) | 第 2 級長閘 Iᴅ (µA/µm) | 第 2→3 級相對差，短 / 長 |
+| ---: | ---: | ---: | ---: |
+| 0 | 1.95948e−11 | 1.16220e−11 | 0.278% / 0.157% |
+| 0.5 | 8.89266e−6 | 1.82699e−6 | 0.404% / 0.322% |
+| 0.9 | 2.54059 | 1.00137 | 0.307% / 0.310% |
+| 1.2 | 19.71668 | 10.20297 | 0.255% / 0.226% |
+
+上表固定汲壓 50 mV，分母取第 3 級電流絕對值。八組差異都比第 1→2 級小。閘壓 0 V 時，短閘、長閘的 |Iʙ/Iᴅ| 分別約 36.5%、67.0%。加總右半區方程後，須用汲極加右半基板驗算中央截面。這組資料限於低汲壓和固定遷移率。
+
+216 點全數收斂。最大無因次殘差 5.951e−14，最大更新量 9.199e−9。最大端電流和絕對值 1.251e−14 A/m，最大截面差 3.523e−14 A/m，自由節點失衡絕對值之和最大 2.229e−9 A/m，均通過逐點門檻。另從 6 份 NPZ 核對所有接觸中性、沿電極電流、平衡邊電流和積分結果。
+
+```sh
+python3 -B -W error -m unittest discover -q
+python3 -B -m examples.nmos /tmp/nmos --jobs 2
+python3 -B -m examples.nmos_compare tests/data/nmos-v1.json /tmp/nmos/nmos.json
+python3 -B -m examples.nmos /tmp/nmos-quick --quick --jobs 2
+python3 -B -m examples.nmos_compare tests/data/nmos-v1.json /tmp/nmos-quick/nmos.json --quick
+python3 -B -m examples.nmos /tmp/nmos-fine --quick --levels 3 --jobs 2
+python3 -B -m examples.nmos_report /tmp/nmos
+python3 -B -W error -m tests.nmos_browser /tmp/nmos
+```
+
+Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。335 項回歸及 1 項離線 Chromium 驗收通過，無失敗或跳過。瀏覽器以文件內容載入，核對 200 點電流與中央電位、場量切換、JSON 比較、320 至 1100 px 版面及無網路請求。完整掃描保存在 [v1 JSON](../tests/data/nmos-v1.json)。另以預設解法及 SuperLU `MMD_AT_PLUS_A` 排序各重跑 32 點，比對均無超限，替代排序非零汲電流最大相對差 3.91e−14。替換方式見[實測程式](../tests/test_nmos_example.py)。上述檢查未比較速度，亦未對外部量測驗證。
 
 ## 瀏覽器內的 MOS 求解展示
 
