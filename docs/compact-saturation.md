@@ -228,6 +228,228 @@ $$
 
 按上文的 2,450 點與差分步長逐一檢查三組 $\rho_D$。零偏壓電流皆為零，源汲互換電流反號誤差低於 $2\times10^{-16}$ A。三種電導與中央差分最大絕對差低於 $1.7\times10^{-11}$ S，二階對角項核對差低於 $2.8\times10^{-7}$ S/V，混合偏導交換順序的差低於 $3.2\times10^{-11}$ S/V。用 160 點 Gauss–Legendre 獨立核對式（355）的積分及偏導，以各量在全部檢查點的峰值正規化，電流和三種電導的最大差低於 $9\times10^{-9}$。以上屬記憶體試算，未變更正式模型。
 
+## 汲端電荷與速度飽和能否解釋轉折
+
+**Researching · 2026-12-26**　基準 `6043c19`。沿用式（351）和上表分離輸運參數，先令輸出倍率 $F=1$。以下稱 $dI_0/dV_{DS}$ 為核心電導 $g_0$。BSIM3 預設指完整示範卡，兩種模型的內部電荷與電流分項無須一一對應。
+
+### 汲端還有多少電荷能改變電流
+
+沿用 [body.py 的端點方程](../examples/bsim3_compare/body.py)，令 $K$ 為兩端共用的閘極方程右側。固定 $V_{GS},V_{SB}$，撇號仍對 $V_{DS}$ 微分。由 $K=\psi_i+\gamma\sqrt{\psi_i}+h_i$ 和 $h_i=nU_T\exp[(\psi_i-\psi_r-V_{iB})/U_T]$ 得
+
+$$
+n_i=1+\frac{\gamma}{2\sqrt{\psi_i}},\qquad
+h_i'=\frac{h_i(K'-n_i V_{iB}')}{h_i+n_i U_T},
+\quad V_{SB}'=0,\quad V_{DB}'=1 .
+\tag{362}
+$$
+
+$K'$ 包含閘極方程的 DIBL 修正。$n_i$ 是局部微分斜率，式（351）的 $\nu$ 是兩端割線斜率。汲端反轉很弱時，$h_d'$ 隨 $h_d$ 趨零。若 $h_d$ 仍遠大於 $n_dU_T$，提高汲壓仍會明顯減少汲端電子。
+
+令 $\mathcal I_j,\mathcal I_b$ 為式（355）固定積分上下限時對 $j,b$ 的偏導。把式（356）拆成四項，依序追蹤源端、汲端、割線斜率和平均遷移率。此處 $v_{\rm sat}$ 與偏壓無關。
+
+$$
+g_0=\frac{W C_{\rm ox}v_{\rm sat}}{\nu U_c-\mathcal I_j}
+\left[p_s h_s'-p_d h_d'
+      +(U_T\mathcal I_b-jU_c)\nu'-j\nu U_c'\right].
+\tag{363}
+$$
+
+只看汲端直接項 $g_d$。在相同端點與遷移率下，取漂移速度線性響應的極限 $v_{\rm sat}\to\infty$，得到 $g_{d,\rm lin}$。有限速度下有
+
+$$
+M=\frac{W C_{\rm ox}\mu_{\rm eff}}{\nu L},\qquad
+g_{d,\rm lin}=-M(h_d+b)h_d',\qquad
+g_d=g_{d,\rm lin}
+\frac{p_d}{h_d+b}\frac{\nu U_c}{\nu U_c-\mathcal I_j}.
+\tag{364}
+$$
+
+前一個因子描述汲端局部高場，後一個來自全通道共用同一電流的限制。由式（353–354），正向時兩個因子都在 $(0,1]$。它們只縮小汲端直接項，不能直接乘到整個 $g_0$ 上。
+
+取 $L=4.7$ μm、$V_{GS}=3.25$ V、$V_{SB}=0$。表中 $h_d$ 用 V，速度比取 $e_d=j/p_d$ 再算 $e_d/\sqrt{1+e_d^2}$，電導用 μS。源端項絕對值小於 $10^{-8}$ μS。
+
+| $V_{DS}$（V） | $h_d$ | $v_{\rm dr,d}/v_{\rm sat}$ | $g_{d,\rm lin}$ | $g_d$ | $\nu'$ 項 | $U_c'$ 項 | $g_0$ | BSIM3 $g_{ds}$ |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1.50 | 0.5437 | 0.364 | 266.69 | 243.76 | 23.93 | 30.21 | 297.89 | 74.37 |
+| 1.81 | 0.2035 | 0.844 | 100.56 | 57.92 | 20.23 | 14.35 | 92.50 | 19.66 |
+| 2.00 | 0.0334 | 0.986 | 16.73 | 9.17 | 11.50 | 2.63 | 23.30 | 13.25 |
+| 2.10 | 0.0019 | 0.990 | 0.99 | 0.90 | 1.31 | 0.16 | 2.37 | 11.52 |
+
+在 1.81 V，$h_d'=-1.034$，式（364）的兩個因子為 0.5995、0.9608。局部漂移已接近限速，汲端電荷對汲壓仍敏感。另外兩項合計 34.58 μS，已高於 BSIM3 的總電導。這是同一工作點的鏈式法則分解。實際改動端點電荷會連帶改變 $\nu$、$\mu_{\rm eff}$ 和電流。到了 2.10 V，核心斜率已低於完整示範卡，仍要保留輸出修正的研究。
+
+零汲壓也能單獨檢查。此時 $j=0$、$p_s=p_d=h_s+b$、$n_s=n_d=\nu$。由式（362–363）消去 $K'$ 得 $g_0(0)=W C_{\rm ox}\mu_{\rm eff} h_s/L$，與 $v_{\rm sat}$ 無關。這條長通道曲線的起始電導為 1,121.05 μS，示範卡為 1,286.53 μS。調整常數飽和速度無法改變這個低場差距。
+
+### 以相同判準追蹤基板反偏
+
+各條曲線用自己的零汲壓電導正規化。以 $V_x$ 表示電導第一次降到初始值的 $x\%$ 所對應的汲壓。取 $g=g_0$ 或相應的完整 $g_{ds}$。這個可觀察量與 BSIM3 內部的 `vdsat` 定義不同。
+
+$$
+g(V_x)=\frac{x}{100}g(0),\qquad
+\Delta V_x=V_x(V_{SB}=2\,\mathrm V)-V_x(V_{SB}=0).
+\tag{365}
+$$
+
+![左圖為長通道電導相對零汲壓值，右圖為五個長度的轉折位移。BSIM3 往高汲壓移，分離輸運核心往低汲壓移。](figures/compact-saturation.png)
+
+固定 $L=4.7$ μm、$V_{GS}=3.25$ V。藍色為 BSIM3 示範卡，橘色為分離輸運核心，綠色只將示範卡的 `KETA` 改為 0。
+
+| 條件 | $V_{10}$ 於 $V_{SB}=0$（V） | $V_{10}$ 於 $V_{SB}=2$ V（V） | $\Delta V_{10}$（mV） |
+|---|---:|---:|---:|
+| BSIM3 示範卡 | 1.396 | 1.498 | +102.1 |
+| BSIM3，僅 `KETA=0` | 1.396 | 1.376 | −20.3 |
+| 分離輸運核心 | 1.780 | 1.540 | −240.9 |
+| 分離輸運，恢復原輸出倍率 | 1.792 | 1.550 | −241.8 |
+
+用上文 [ngspice 掃描方法](../examples/bsim3_compare/reference.py)，對 $L=0.55,1,1.8,2.8,4.7$ μm 和 $V_{GS}=3,3.25$ V 共十組各掃兩個反偏。檢查 1 mV 取樣的電流斜率後，用 10 mV 網格在交點兩側線性內插。十組 $\Delta V_{10}$ 在示範卡為 +47.9 至 +102.1 mV，核心為 −250.1 至 −54.2 mV。將判準改為 5% 或 20%，或恢復原輸出倍率，十組方向仍相反。
+
+查 [b3set.c](../參考用/other/BSIM3v330/b3set.c) 與 [b3ld.c](../參考用/other/BSIM3v330/b3ld.c)。示範卡在此偏壓範圍適用 $R_{ds}=0$、$\Lambda_{\rm BSIM}=1$ 的分支。以 $A_*$ 表示套用 `KETA` 前的體電荷因子。整理其飽和電壓可得
+
+$$
+A_{\rm bulk}=\frac{A_*}{1+\mathrm{KETA}\,V_{BS,\rm eff}},\qquad
+\frac{1}{V_{DS,\rm sat}}=
+\frac{A_{\rm bulk}}{V_{GS,\rm eff}^{\rm ov}+2U_T}
++\frac{1}{E_{\rm sat}L_{\rm eff}} .
+\tag{366}
+$$
+
+$V_{GS,\rm eff}^{\rm ov}$ 指 `Vgsteff`。反偏時 $V_{BS,\rm eff}<0$，預設 `KETA` 為 $-0.047$ V$^{-1}$。這一項降低 $A_{\rm bulk}$，有助於抵消臨界電壓升高造成的有效過驅電壓下降。長通道例在 $V_{DS}=1.81$ V 將反偏由 0 增至 2 V，`vth` 從 0.746 升至 1.229 V，`vdsat` 卻從 1.500 升至 1.612 V。只令 `KETA=0`，`vth` 不變，反偏時的 `vdsat` 降到 1.481 V，十組中有九組 $\Delta V_{10}$ 轉負。
+
+另在記憶體的卡片末行加上 `+ pclm=1e-9 pdiblc1=0 pdiblc2=0 pscbe2=1e-20` 來削弱輸出修正，保留臨界電壓的 DIBL。長通道例 $\Delta V_{10}$ 仍為 +101.7 mV，再單獨令 `KETA=0` 得 −19.1 mV。這組對照可定位示範卡的敏感項。即使 `KETA=0`，仍有約 221 mV 位移差，且 $V_{SB}=0$ 的轉折沒有改善。下一步宜從耗盡電荷沿通道的變化檢查 $\nu$ 的割線近似，尚無依據直接移植 `KETA`。
+
+<details>
+<summary>重跑 BSIM3 的十組反偏對照</summary>
+
+從倉庫根目錄在獨立 Python 3.11 以上程序執行，需有 libngspice。每列依序為示範卡與只改 `KETA=0` 的位移（mV），順序依 `pairs`。卡片只在這次呼叫中調整。
+
+```python
+import os
+from contextlib import chdir
+from itertools import product
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import numpy as np
+from examples.bsim3_compare import reference as ref
+
+pairs = list(product((.55, 1., 1.8, 2.8, 4.7), (3., 3.25)))
+scans = [ref.Sweep(f"c{i}_{k}_{b}", L*1e-6, "vd", G, -b)
+         for i, (L, G) in enumerate(pairs) for k in (0, 1) for b in (0, 2)]
+original = ref.deck
+
+def control(s):
+    lines = original(s)
+    if s.name.split("_")[1] == "1":
+        lines.insert(-3, "+ keta=0")
+    return lines
+
+v10 = []
+with TemporaryDirectory() as tmp, chdir(tmp), patch.dict(
+        os.environ, HOME=tmp, SPICE_SCRIPTS=tmp), patch.object(ref, "deck", control):
+    Path("spinit").write_text("* isolated\n", encoding="ascii")
+    ref._worker(scans, ("vg", "vd", "vb", "id", "gds"))
+    for s in scans:
+        _, vg, vd, vb, ids, g = np.loadtxt(s.name+".dat").T
+        for got, want in ((vg, s.fixed), (vd, ref.GRID), (vb, s.vb)):
+            np.testing.assert_allclose(got, want, rtol=0, atol=1e-10)
+        ref.check_slope(ids, g, s.name)
+        z = g[::10]/g[0] - .1
+        i = np.flatnonzero(z <= 0)[0]
+        v10.append(.01*(i-1+z[i-1]/(z[i-1]-z[i])))
+
+v = np.array(v10).reshape(len(pairs), 2, 2)
+shift = 1000*(v[:, :, 1]-v[:, :, 0])
+print(shift.round(2))
+assert (shift[:, 0] > 0).all() and (shift[:, 1] < 0).sum() == 9
+```
+
+</details>
+
+### 只調飽和速度的限制
+
+回到長通道 1.81 V、零反偏的檢查點。先關閉輸出倍率，在原 $v_{\rm sat}$ 的 0.05 至 1 倍之間用 Brent 法各求一次根。對照短通道取 $L=0.55$ μm、$V_{GS}=3$ V、$V_{SB}=2$ V，汲壓同為 1.81 V。
+
+| 條件 | $v_{\rm sat}$（m/s） | 長通道電流（μA） | 長通道電導（μS） | 短通道電流（μA） |
+|---|---:|---:|---:|---:|
+| BSIM3 示範卡 | 80,000 | 976.61 | 19.66 | 3,877.53 |
+| 分離輸運原值 | 67,543 | 1,151.02 | 92.50 | 3,284.60 |
+| 使長通道電流相等 | 18,447 | 976.61 | 36.79 | 1,618.82 |
+| 使長通道電導相等 | 8,122 | 721.24 | 19.66 | 880.33 |
+
+**即使放開式（360）的三個非負輸出係數，仍有局部限制。** 固定式（351）、端點靜電與遷移率關係，允許任意正且不隨偏壓變化的 $v_{\rm sat}$。在這個長通道檢查點，若 $I_D$ 至少達到 BSIM3 的 95%，則 $g_{ds}>23.32$ μS。BSIM3 為 19.66 μS。95% 只用來展示電流與斜率的取捨，專案尚未設定驗收門檻。
+
+<details>
+<summary>下界推導與獨立求積驗算</summary>
+
+由式（354）有 $I_0=M\mathcal I$。記 $s=\nu'/\nu$、$t=U_c'/U_c$、$\kappa=k'/k$，本點分別為 $-0.018806,-0.012976,0.616546$ V$^{-1}$。$M,s,t,\kappa$ 都不依賴所選的常數 $v_{\rm sat}$。由式（363）得
+
+$$
+\frac{g_0}{I_0}
+=\frac{p_s h_s'-p_d h_d'+b s\mathcal I_b-(s+t)\mathcal I}
+{\mathcal I-j\mathcal I_j}.
+\tag{367}
+$$
+
+依式（353），$p_b=1/D_p$、$p-jp_j=p/D_p$，所以 $\mathcal I-j\mathcal I_j\ge b\mathcal I_b>0$。因 $h_s'\ge0,h_d'<0,s<0,t<0$，式（367）至少為 $s$。本點 $V_Q'<0$，式（361）給出 $F'\ge\kappa(F-1)$，在 $F=1$ 時同樣成立。因此
+
+$$
+g_{ds}\ge (s+\kappa)I_D-\kappa M\mathcal I(j).
+\tag{368}
+$$
+
+取 $J=0.92$ V 作證明的分界，不改動模型。式（355）給出 $\mathcal I(J)=2.074154$ V$^2$，$M\mathcal I(J)=856.68$ μA。當 $j\ge J$，$\mathcal I(j)\le\mathcal I(J)$。把 $I_D\ge0.95\times976.6122$ μA 代入式（368）得 $g_{ds}>26.38$ μS。
+
+當 $0<j\le J$，令 $H_s=h_s+b$。由式（355），$\mathcal I_b=r_s-r_d+jA$，且 $\Lambda=\operatorname{asinh}(p_s/j)-\operatorname{asinh}(p_d/j)$。用 $r_s-r_d\le p_s\le H_s$、$p_d\ge b$ 和 $j^2\operatorname{asinh}(H_s/j)$ 對 $j>0$ 遞增可得
+
+$$
+\mathcal I_b\le H_s+J\operatorname{asinh}(J/b)=P,\qquad
+-j\mathcal I_j\le J^2\operatorname{asinh}(H_s/J)=Q.
+\tag{369}
+$$
+
+此時 $\mathcal I(j)\ge\mathcal I(J)$。將式（367）乘以 $M\mathcal I$，先對分子取正的下界，再對分母的倍率取上界，得到
+
+$$
+g_{ds}\ge g_0\ge M\,
+\frac{b(-h_d'+sP)-(s+t)\mathcal I(J)}
+{1+Q/\mathcal I(J)}>23.32\ \mu\mathrm S.
+\tag{370}
+$$
+
+下列 Python 片段以式（353）直接求積，獨立核對式（355）的分界面積與兩個電導下界。電壓用 V，電流用 μA，電導用 μS，$M$ 用 μA/V$^2$。
+
+```python
+from math import hypot, asinh
+from scipy.integrate import quad
+from scipy.optimize import brentq
+
+hs, hd, b, hd1 = 2.363912712, 0.203519489, 0.031992259, -1.033797438
+M, s, t, kappa = 413.028043, -0.018805569, -0.012975743, 0.616546487
+J, H = 0.92, hs + b
+
+def p(h):
+    return brentq(lambda x: x-b-h*x/hypot(x, J), b, h+b)
+
+area = quad(p, hd, hs, epsabs=1e-12, epsrel=1e-12)[0]
+P = H + J*asinh(J/b)
+Q = J**2*asinh(H/J)
+lo = M*(b*(-hd1+s*P)-(s+t)*area)/(1+Q/area)
+hi = (s+kappa)*0.95*976.612235-kappa*M*area
+print(area, M*area, lo, hi)
+assert min(lo, hi) > 23.32 > 19.67
+```
+
+</details>
+
+### 求根與偏導檢查
+
+重跑[零偏壓、換向與曲率](#零偏壓換向與曲率)的 2,450 點，飽和速度各用原值的 1、0.2731093749、0.1202532694 倍。最低速度試算暴露一個問題。若從式（354）的電流上界起算，只有 Newton 步超出括區才二分，8 個點在 64 次內仍未達殘差要求。它們都在 $V_{DS}=0.5$ V、$L=0.5$ 或 0.6 μm，Newton 步在區間內來回跳動。
+
+記憶體試算另加一條保護。每步先按殘差符號縮小括區，若本次 $|R|$ 大於上一次的一半，或下一個 Newton 點超出括區，下一步取中點。用 $|R|\le4\times10^{-14}\max(|\mathcal I|,|\nu U_c j|,10^{-40}\,\mathrm V^2)$ 停止。三組原偏壓網格最多各需 5、8、12 次殘差評估。偏導仍取式（356），無須微分選步分支。
+
+- 三組零汲壓電流皆為零，$g_0(0)=W C_{\rm ox}\mu_{\rm eff} h_s/L$ 的絕對差低於 $4\times10^{-18}$ S。源汲互換後，電流和偏導的反號誤差分別低於 $2\times10^{-16}$ A 和 $2\times10^{-16}$ S。
+- 以 $10^{-5}$ V 中央差分核對 $g_m,g_{ds},g_{mb}$，三組最大絕對差低於 $2.6\times10^{-11}$ S。另在上述 20 條偏壓曲線恢復原輸出倍率，$g_{ds}$ 與同一步長差分的最大差低於 $8.2\times10^{-12}$ S。
+- 以上只驗證直流試算。尚未選定新的基板效應或速度參數，未修改正式模型、共用數學核心或電路介面。完整端點自動微分與電路收斂仍待驗證。
+
 ## 可重跑的局部自動微分檢查
 
 從倉庫根目錄以 Python 執行下段。Dense 與 Sparse 各 120 個局部狀態，涵蓋 $j=0$、$j=\pm H$ 和 $h=0$。檢查式（353）求根後對 $h,b,j$ 的偏導。完整四端自動微分、Newton 電路收斂、電荷守恆及暫態仍待驗證。
