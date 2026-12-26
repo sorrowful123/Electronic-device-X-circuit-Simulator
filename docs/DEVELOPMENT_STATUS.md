@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 漸變通道近似與汲端曲率
+
+2026-12-26 · `compact-ml`　以 `beeb682` 為基準。[獨立算例](../examples/bsim3_compare/gradual.py)由原局部輸運解重建耗盡區電位。[式（429–437）、截面圖與重跑程式](compact-gradual.md)比較局部與全域 Poisson 殘差，以及 20 條 BSIM3 示範曲線。沒有修改原電流、電荷或端點偏導。[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)仍待元件模擬驗證。
+
+從根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_gradual -v`，新增 6 項通過。`python3 -B -W error -m unittest discover -v` 共 198 項通過，無失敗或跳過。三組高場擴散假設各 4,498 個工作點，位置積分的長度相對誤差小於 $9.6\times10^{-15}$，耗盡區平均殘差與邊界通量核對的絕對差小於 $1.8\times10^{-13}$。未進行二維元件求解、完整電路或暫態測試。
+
 ### 通道縮短和能障降低的電荷檢查
 
 2026-12-26 · `compact-ml`　以 `7f71465` 為基準。[研究算例](../examples/bsim3_compare/clm.py)在固定實體長度下，分開改變輸運長度與等效閘壓。[式（420–428）與重跑程式](compact-clm.md)比較三個工作點、20 條 BSIM3 曲線及四端偏導。[三方比對方向](decisions/scientific/SDR-0003-variation.md#模型定位與比較方式)已確認。元件模擬尚未納入。
