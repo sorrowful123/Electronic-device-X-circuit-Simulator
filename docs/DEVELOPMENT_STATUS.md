@@ -19,6 +19,8 @@
 
 ## 緊湊模型與神經網路
 
+2026-12-26 · `compact-ml`　記錄[選式原則](decisions/scientific/SDR-0003-variation.md#緊湊模型的選式原則)，沿用現行直流公式。取汲源電壓 $v=10^{-10}$ V、$\delta=0.025$ V，令 $h=\mathrm{hypot}(v,\delta)$。以 Python 雙精度直接算 $h-\delta$ 得 0，改算 $v(v/(h+\delta))$ 得約 $2\times10^{-19}$ V，與 60 位十進位參考值的相對誤差低於 $10^{-15}$。此例只檢查浮點相消。
+
 2026-12-26 · `compact-ml`　[第 4 冊](../參考用/other/MOSFET-compact-model-notes-04.pdf)式（140–148）和[直流實驗](bsim3-dc.md)接回第 2 冊第 15 頁四項修正。保留第 3 冊全部輸出。新實驗以同組 1,926 個電流點和 298 個輸出電導點重估 A、B。B 的 λ 隨長度反比縮放，另保留兩組共用 λ 的對照，均屬[研究選項](decisions/scientific/SDR-0003-variation.md)。未加入修正後的動態電荷。
 
 - `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study`。第 3 冊 CSV、JSON 和三張圖與原輸出逐檔相同。新 `dc/curves.csv` 有 22 條曲線共 7,282 列，含固定 B 其餘參數逐一關閉四項修正的結果。另驗證 `--disable clm velocity`。見[逐條誤差](figures/bsim3-dc/metrics.json)、[電流及輸出電導](figures/bsim3-dc/dc_output.png)和[各項影響](figures/bsim3-dc/dc_effects.png)。
