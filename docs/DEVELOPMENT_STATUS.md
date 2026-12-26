@@ -21,6 +21,34 @@
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
+## M5 尺度化與殘差修正
+
+**2026-12-26 · `device-solver@97ef630` 後續**　[CPU 研究範例](../examples/poisson_scaling.py)重現 65,536 段一維 Poisson 的三個係數突變點。固定 α = 0 的 Block Jacobi，分別解 α = 0.5、0.501、0.51。每一點從零開始，表中迭代次數依此順序排列。最終驗收同時核對未縮放 CSR 與物理通量差，詳見 [SDR-0011 的推導與限制](decisions/scientific/SDR-0011-m5-solvers.md#尺度化殘差修正與乘積捨入)。
+
+| 實驗組 | 上限 128 通過 | 上限 256 通過 | 上限 256 實際迭代數 |
+| --- | ---: | ---: | --- |
+| 原始 CSR | 0/3 | 3/3 | 177、177、179 |
+| 對稱對角尺度化 | 0/3 | 1/3 | 177、162（拒收）、172（拒收） |
+| 尺度化並換算內部容差 | 0/3 | 3/3 | 177、167、177 |
+| CSR 加一次殘差修正 | 0/3 | 3/3 | 每點 87 + 88 |
+| 尺度化加一次殘差修正 | 0/3 | 3/3 | 每點 87 + 88 |
+| 只提高加總精度 | 0/3 | 3/3 | 每點 177 |
+| 提高整個 CSR 乘積精度 | 3/3 | 3/3 | 94、94、95 |
+| FP64 通量差 | 3/3 | 3/3 | 每點 94 |
+| FP64 通量差加已儲存的對角差額 | 3/3 | 3/3 | 每點 94 |
+| 原始 CSR 改用當前係數重建分解 | 3/3 | 3/3 | 62、64、65 |
+
+共 60 次對照，40 次通過。18 次用完 128 輪，另 2 次通過縮放後的內部容差但原 CSR 殘差超標。通過點的最大絕對電位誤差 ≤ 7.75×10⁻¹⁰ V、介面電荷誤差 ≤ 1.25×10⁻⁹ C/m²、全域電荷不平衡絕對值 ≤ 1.19×10⁻⁸ C/m²。相同乘積下的尺度化幫助有限。改寫乘積可保持原有儲存係數，仍在原預算內通過三點。未測耗時、GPU、PN、多維或非均勻網格，也未改共用求解器。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B -W error -m examples.poisson_scaling > m5-scaling.json
+python3 -B -W error -m unittest tests.test_poisson_scaling -v
+python3 -B -W error -m unittest discover -q
+```
+
+Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0。若 `longdouble` 精度與 FP64 相同，重跑時會少兩組。JSON 的 `stages` 與 `matvecs` 分別記錄各階段迭代數與 FGMRES 內部乘積總數，另列 `csr_checks`，均不含物理驗收或建構成本。`last_inner_relative` 只對應最後一次內部求解，`csr_relative` 對應最近已完成階段的未縮放解。以 `accepted` 判斷最終是否通過。[5 項針對性測試](../tests/test_poisson_scaling.py)與全套 271 項均通過，無失敗或跳過。
+
 ## 共用預條件器與試步回復
 
 **2026-12-26 · `device-solver`**　接續 `6574b37` 的共用線性入口與 `421d46c` 的重用策略。PN、Poisson、二維靜電與電路可直接傳入 [CPU 管理器](ARCHITECTURE.md#共用線性求解與時間積分)。Newton 失敗、物理驗收失敗、SDIRK2 第二階段失敗及 VSVO 拒步均可回復。估計誤差的半步和輸出取樣不會改寫正式步的快取。保留預設直接法、原時間公式及獨立 Colab 實驗。

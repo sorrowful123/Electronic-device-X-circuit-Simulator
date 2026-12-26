@@ -24,6 +24,12 @@ OPENBLAS_NUM_THREADS=1 python3 -B -m examples.poisson_reuse --edges 65536 --widt
 
 每組都用完整矩陣算通量，只有預條件器分區解局部問題。`always` 每步重建，`frozen` 僅建一次，`on_demand` 在上次迭代數達門檻時重建，重用失敗也會在當步重建重試一次。JSON 保留各次嘗試及失敗成本。未通過驗收回傳 1，指定 `--gpu required` 而無裝置時仍保存 CPU 報告並回傳 2。只有 `gpu.status` 為 `verified` 代表這組 GPU 結果全部通過。這個實驗以工作量比較，沒有量測加速比。詳見[數值與限制](docs/decisions/scientific/SDR-0011-m5-solvers.md#分區預條件器的重用實驗)。
 
+若要研究同一個離散方程為何換個乘法寫法就會影響收斂，可另跑 [M5 的尺度化與殘差修正對照](docs/decisions/scientific/SDR-0011-m5-solvers.md#尺度化殘差修正與乘積捨入)。這份 CPU 實驗刻意保留未收斂的對照組。命令完成後，逐筆查看 JSON 的 `accepted`、`stages` 與 `failure`。
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -W error -m examples.poisson_scaling > m5-scaling.json
+```
+
 ## 一維 Poisson 與 Ghost Cell
 
 下載[互動圖解](prototypes/Device-Lab-ghost.html)後用瀏覽器開啟。每區選 4 點，按「寫回殘差」，比較 A 區的第 4 點與 B 區的第 5 點。橘色是鄰區的唯讀副本，紫色是接觸端。切換到 C 區看最後一區還有幾個有效頂點。再選「增加電荷」及「全域修正」，觀察第 5 點的電荷如何影響其他區塊。
