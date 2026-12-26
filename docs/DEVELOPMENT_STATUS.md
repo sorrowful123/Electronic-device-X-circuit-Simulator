@@ -6,6 +6,43 @@
 
 **研究平台定位 · 2026-12-26**　已確認[研究者指定方法與保留失敗紀錄的原則](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)。既有 [Krylov 比較](#跨案例-krylov-比較)可分辨成功、不適用與未收斂。本次僅更新文件，重跑 `python3 -B -W error -m unittest tests.test_krylov_compare -v`，3 項通過，涵蓋失敗保留成本且不回退至直接法。通用實驗設定介面與自動選法仍待研究。
 
+## 二維 nMOS 輸出特性
+
+2026-12-26 · 使用 `device-solver@a09554f` 現有求解器及 [v1 端點](../tests/data/nmos-v1.json)進行[低汲壓實驗](superpowers/plans/2026-12-26-nmos-output.md)。源極、基板接地，閘壓固定，汲壓每步 5 mV。第 1、2 級各兩種閘長、四個閘壓、11 個汲壓，正反兩次共 352 筆。無失敗或跳過。第 2 級正掃的汲電流如下，單位為 µA/µm，各欄依序為短閘 0.5 µm、長閘 1 µm。
+
+| 閘壓 (V) | 5 mV | 25 mV | 50 mV | 中點高於兩端連線 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 3.5210e−12 / 1.9472e−12 | 1.3169e−11 / 7.5204e−12 | 1.9595e−11 / 1.1622e−11 | 34.41% / 29.42% |
+| 0.5 | 1.7515e−6 / 3.7146e−7 | 6.2929e−6 / 1.3157e−6 | 8.8927e−6 / 1.8270e−6 | 41.53% / 44.03% |
+| 0.9 | 0.35485 / 0.14738 | 1.53378 / 0.62261 | 2.54059 / 1.00137 | 20.74% / 24.35% |
+| 1.2 | 2.10544 / 1.09960 | 10.23033 / 5.32153 | 19.71668 / 10.20297 | 3.77% / 4.31% |
+
+全部曲線的汲電流隨汲壓單調增加。關閉時，汲壓從 5 增至 50 mV，短閘的基板分流比從 29.38% 升至 36.46%，長閘從 59.90% 升至 66.97%。零汲壓不定義此比例。見[中點偏差與弱反轉對照](decisions/scientific/SDR-0015-nmos.md#低汲壓輸出特性與初值)。
+
+- 176 對正反掃描與 64 筆端點比對通過。兩個方向各對照相同的 32 筆 v1 值。非零汲壓最大汲電流相對差 6.601e−14，分母取正掃。回到零汲壓，最大端電流絕對值 4.729e−27 A/m。
+- 兩級網格間的非零汲壓最大汲電流相對差 2.185%，分母取第 2 級，出現在短閘、閘壓 0.5 V、汲壓 50 mV。網格敏感度與掃描方向差異分開計算。
+- 最大無因次殘差 3.3382e−14，最大更新量 5.448e−9。最大端電流和絕對值 1.251e−14 A/m，中央截面差 5.131e−14 A/m，自由節點失衡絕對值之和 9.220e−10 A/m。三個接觸與右半背面改以邊積分重算，最大差 3.553e−15 A/m。
+
+以下程式在專案根目錄可重現每個工作點。回到零汲壓使用 `solve`，不覆寫為平衡解。
+
+```python
+from device.nmos import NMOS
+
+for level in (1, 2):
+    for length in (0.5, 1.0):
+        d = NMOS(length, level)
+        for gate in (0.0, 0.5, 0.9, 1.2):
+            eq = d.equilibrium(gate)
+            for start, stop, step in [(0, 55, 5), (50, -5, -5)]:
+                point = eq
+                for mv in range(start, stop, step):
+                    if mv or step < 0:
+                        point = d.solve(point, gate, mv / 1000)
+                    print(level, length, gate, step, mv, point.currents)
+```
+
+執行 `python3 -B -W error -m unittest tests.test_nmos tests.test_nmos_example -q`，12 項通過。另交付 `nMOS-Output.zip`，含 `sweep.py`、`verify.py`、離線 HTML、PDF、CSV 和 JSON。驗證程式拒絕 12 類故意破壞的資料。離線 Chromium 核對 352 筆結果、96 組圖表狀態、切換、下載及窄螢幕。獨立複核通過。未修改正式求解器或 v1。
+
 ## 電極設定與基板分流
 
 2026-12-26 · `device-solver@bcc7db6`。將 [GSS 的線段、電極區域與電源設定](decisions/technical/TDR-0005-gui.md#gss-電極設定參考)留作設計參考。沿用 CAD 吸附、局部電極與 nMOS 固定接觸，兩條求解路徑仍各自獨立。重跑 `python3 -B -W error -m unittest tests.test_plane tests.test_plane_api tests.plane_browser tests.test_nmos -q`，24 項通過，無失敗或跳過。
