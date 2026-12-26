@@ -113,8 +113,8 @@ def _current(hs, hd, delta, b, u):
     raise ArithmeticError("Channel current did not converge")
 
 
-def transport(vg, vd, vb, vs, *, length=4.7e-6, vsat=VSAT):
-    """Return the current and the channel state required by the charge model."""
+def _inputs(vg, vd, vb, vs, length, vsat):
+    """Common electrostatics, signed charge difference and D-Avg for both slopes."""
     if not (0 < length < float("inf") and 0 < vsat < float("inf")):
         raise ValueError("Require finite positive length and saturation velocity")
     if not all(isfinite(float(x)) for x in (vg, vd, vb, vs)):
@@ -136,6 +136,12 @@ def transport(vg, vd, vb, vs, *, length=4.7e-6, vsat=VSAT):
     x = .5*float(z[0] - z[1])
     lm = .5*float(h.sum())*(tanh(x)/x if x else 1.)
     delta = float(vds)*lm/(UT + lm/float(nu))
+    return hs, hd, delta, k, nu, uc
+
+
+def transport(vg, vd, vb, vs, *, length=4.7e-6, vsat=VSAT):
+    """Return the current and the channel state required by the charge model."""
+    hs, hd, delta, k, nu, uc = _inputs(vg, vd, vb, vs, length, vsat)
     b = nu*UT
     j, count, ps, pd = _current(hs, hd, delta, b, nu*uc)
     return Transport(WIDTH*COX*vsat*j, j, hs, hd, b, k, length, count, ps, pd)

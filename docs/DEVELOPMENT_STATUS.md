@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 割線與局部耗盡斜率的電性比較
+
+2026-12-26 · `compact-ml`　以 `cafc289` 為基準。[局部斜率算例](../examples/bsim3_compare/local_slope.py)與割線共用端點、D-Avg 與 $F=1$，另以相同積分節點重現割線結果。見[式（404–409）、圖及重跑程式](compact-local-slope.md)與[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。未修改共用核心、GUI、跨模組介面或既有直流模型的預設行為。
+
+從倉庫根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_local -v`，新增 8 項通過。`python3 -B -W error -m unittest discover -v` 共 169 項通過，無失敗或跳過。2,450 組偏壓中，局部式的 96 與 192 點積分所得電荷偏導最大差 $1.49\times10^{-24}$ F。兩種斜率的汲端電荷分配比例最大差 0.1544 個百分點，$g_{ds}$ 最大差 50.90 μS。各 360 次電阻負載線求解皆收斂，工作點最多差 18.78 mV。尚未驗證完整電路與暫態。
+
 ### 分離輸運與四端電荷
 
 2026-12-26 · `compact-ml`　以 `1b806df` 為基準。[獨立研究算例](../examples/bsim3_compare/separated.py)實作均勻摻雜、割線與分離輸運的核心電流及準靜態 Ward–Dutton 電荷。固定既有參數，暫取 $F=1$。見[式（393–403）、圖與重現程式](compact-ward-dutton.md)及[研究限制](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。既有直流模型、共用數學核心、GUI 與電路介面均未改動。

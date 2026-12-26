@@ -91,10 +91,10 @@ class TransportTests(unittest.TestCase):
         np.testing.assert_allclose(gradient(qs), 2*gradient(qd), rtol=1e-11, atol=0.)
 
 
-def direct_channel(state):
+def direct_channel(state, *, local_j=None):
     """Independent shooting check in x/L with the local velocity law (351)."""
 
-    nu = state.b/sep.UT
+    j = state.j if local_j is None else local_j
 
     def y(h):
         return (np.sqrt(sep.GAMMA**2 + 4*(state.k-h)) - sep.GAMMA)/2
@@ -109,11 +109,13 @@ def direct_channel(state):
 
     def rhs(x, values):
         h = values[0]
+        nu = state.b/sep.UT if local_j is None else 1 + sep.GAMMA/(2*y(h))
+        b = nu*sep.UT
 
         def residual(e):
-            return h*e/np.hypot(1., e) + state.b*e - state.j
+            return h*e/np.hypot(1., e) + b*e - j
 
-        e = brentq(residual, 0., 2*state.j/state.b, xtol=1e-15)
+        e = brentq(residual, 0., 2*j/b, xtol=1e-15)
         return [-nu*uc*e, state.k-y(h)**2, -x*h, -sep.GAMMA*y(h), -(1-x)*h]
 
     result = solve_ivp(rhs, (0., 1.), [state.hs, 0., 0., 0., 0.], method="DOP853",
