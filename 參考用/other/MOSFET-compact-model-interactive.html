@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSFET 緊湊模型｜長通道 NMOS 互動圖解</title>
+<style>
+:root {
+  --ink:#122e43; --muted:#506979; --teal:#00746f; --stroke:#d6e1e5; --paper:#f3f7f8;
+  --mint:#e6f5f1; --gold:#ffb061;
+  font:15px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;
+  color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,p,figure{margin:0}
+body{padding:0 26px}
+body,button{letter-spacing:.01em}
+main{max-width:1180px;margin:auto;padding-bottom:24px}
+header,.row,.between,.actions,.axisBar,.control div,.metrics,button,.legend{display:flex;align-items:center}
+header,.between,.control div,.axisBar{justify-content:space-between}
+header{padding:26px 0 22px;gap:14px}
+.logo{width:49px;height:49px;margin-right:15px;flex:none}
+h1{font-size:26px;letter-spacing:.01em;line-height:1.28}
+h2{font-size:17px;line-height:1.5}
+header p,.note,footer,small{color:var(--muted);font-size:13px}
+header p{margin-top:4px}
+button,input{font:inherit;color:inherit}
+button,summary,input[type=range]{cursor:pointer}
+button{border:1px solid var(--stroke);background:white;justify-content:center;gap:7px;border-radius:8px;font-weight:600;font-size:14px;padding:9px 14px;min-height:38px;white-space:nowrap}
+button:hover{background:var(--paper);border-color:#97b5bd}
+button:focus-visible,summary:focus-visible,input:focus-visible,svg[tabindex]:focus-visible{outline:3px solid #df7d27;outline-offset:2px}
+button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.actions{gap:10px}
+.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.primary:hover{background:#045853}
+.panel,.dark{border-radius:16px;overflow:hidden}
+.panel{border:1px solid var(--stroke);background:white;box-shadow:0 2px 5px #133c5604}
+.top{display:grid;grid-template-columns:285px minmax(0,1fr);gap:18px}
+.bias,.chart{padding:21px 23px}
+.textBtn{padding:0 1px;min-height:30px;background:none;color:var(--teal);border:none;font-size:13px}
+.textBtn:hover{background:transparent;text-decoration:underline}
+.control{margin:16px 0 0}
+.control label{font-size:14px;font-weight:500;display:flex;gap:9px;align-items:center}
+.math,sub{font-family:Cambria,"Times New Roman",serif}
+.math{font-size:1.13em;font-style:italic}
+sub{font-size:.76em;line-height:0;font-style:normal}
+.control .math{font-size:18px;width:25px;color:var(--teal)}
+.voltage{display:flex;align-items:center;padding:2px 9px 2px 3px;gap:6px;border:1px solid var(--stroke);border-radius:7px;background:#fafcfc; color:var(--muted);font:14px/1.6 Arial,sans-serif}
+.voltage input{color:var(--ink);font-weight:600;font-size:16px;width:52px;appearance:textfield;text-align:right;border:none;background:none;padding:1px}
+.voltage input::-webkit-inner-spin-button,.voltage input::-webkit-outer-spin-button{appearance:none;margin:0}
+input[type=range]{display:block;appearance:none;accent-color:var(--teal);width:100%;margin:4px 0 0;height:21px;background:transparent;--progress:linear-gradient(90deg,var(--teal) var(--p),#e2eaed var(--p))}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:var(--progress)}
+input[type=range]::-moz-range-track{height:5px;border-radius:5px;background:var(--progress)}
+input[type=range]::-webkit-slider-thumb{appearance:none;margin-top:-5.5px;background:white;border:3px solid var(--teal);height:16px;width:16px;border-radius:50%;box-shadow:0 1px 3px #17394627}
+input[type=range]::-moz-range-thumb{background:white;border:3px solid var(--teal);height:10px;width:10px;border-radius:50%}
+.presets{border-top:1px solid var(--stroke);display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;padding-top:17px}
+.presets button{font-size:13px;font-weight:500;padding:6px 0}
+.presets button[aria-pressed=true]{background:var(--mint);border-color:#7ebeb4;color:#00645e;font-weight:bold}
+.chart{display:flex;flex-direction:column;min-width:0;padding-bottom:15px}
+.metrics{padding:0 0 18px;border-bottom:1px solid var(--stroke)}
+.metrics>div{flex:1;min-width:0;padding-left:4%;border-left:1px solid var(--stroke)}
+.metrics>div:first-child{padding:0;border:0}
+.metrics span.label{color:var(--muted);font-size:13px}
+.metrics output{font:600 clamp(20px,2vw,29px)/1.12 Arial,sans-serif;letter-spacing:-.03em;display:block;margin-top:6px;white-space:nowrap}
+.metrics output small{font-weight:500;font-size:15px;margin-left:5px;letter-spacing:0;color:inherit}
+.metrics>div:first-child output{color:var(--teal)}
+.axisBar{margin:16px 0 9px;flex-wrap:wrap;gap:8px}
+.switch{background:var(--paper);padding:3px;border-radius:9px;display:flex}
+.switch button{padding:5px 12px;font-size:13px;min-height:30px;border:1px solid transparent;border-radius:7px;background:transparent;font-weight:500;color:var(--muted)}
+.switch button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #122f4316;color:var(--ink);border-color:#dce6eb;font-weight:600}
+.legend{color:var(--muted);font-size:13px;flex-wrap:wrap;gap:12px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend span i{display:inline-block;height:3px;width:16px;border-radius:2px}
+.graph{position:relative;flex:1;min-height:258px}
+#plot{display:block;width:100%;height:100%;position:absolute;touch-action:pan-y;cursor:crosshair;user-select:none}
+#plot text{fill:var(--muted);font:12px Arial,sans-serif}
+#plot .axis{font-weight:bold;fill:var(--ink)}
+#plot .annotation{font:600 13px Arial,sans-serif;fill:white}
+#graphTip{position:absolute;pointer-events:none;padding:5px 9px;background:#122e43ed;color:#fff;font:13px/1.6 Arial,sans-serif;border-radius:5px}
+.caption{font-size:12.5px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
+.caption .row{gap:7px}
+.dot{width:9px;height:9px;border-radius:50%;background:#ed8227;display:inline-block;flex:none}
+.dark{background:#102d44;color:#f7ffff;margin-top:18px;display:grid;grid-template-columns:1.86fr 1fr;padding:23px 25px;gap:26px}
+.dark figure{min-width:0}
+.dark .legend{color:#c5d9e3;font-size:12px}
+.dark .between{flex-wrap:wrap;gap:4px 12px}
+#cross{width:100%;display:block;margin:8px auto 0}
+#split{border-left:1px solid #345066;padding-left:26px;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+#split p{font-size:14px;color:#d8e8ef;line-height:1.75}
+#split .between{margin-top:17px;font-size:13px;color:#8ce5d8}
+#split .between span+span{color:#ffc98f}
+#split b{font:600 22px Arial,sans-serif;margin:0 4px}
+.bar{height:8px;overflow:hidden;background:var(--gold);border-radius:5px;margin:7px 0 16px}
+.bar div{height:100%;background:#6fddd0;border-right:3px solid #102d44}
+details{margin-top:18px}
+summary{padding:15px 22px;font-weight:600}
+summary::marker{color:var(--teal)}
+summary small{font-weight:400;margin-left:10px}
+.explain{border-top:1px solid var(--stroke);margin:0 22px;padding:20px 0;display:grid;grid-template-columns:1.25fr 1fr;gap:20px;font-size:14px}
+.eq{font:19px/1.9 Cambria,"Times New Roman",serif}
+.eq b{font:13px Arial,sans-serif;color:var(--muted);margin-left:10px}
+.charges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.charges div{background:var(--paper);padding:8px 10px;border-radius:6px}
+.charges strong{display:block;font-size:16px}
+footer{padding:15px 1px 0;text-align:center;line-height:1.75}
+@media(min-width:801px) and (max-height:830px){
+  header{padding:14px 0}
+  .bias,.chart{padding-top:14px;padding-bottom:14px}
+  .control{margin-top:10px}
+  .metrics{padding-bottom:10px}
+  .axisBar{margin:10px 0 5px}
+  .graph{min-height:238px}
+  .dark{margin-top:13px;padding-top:14px;padding-bottom:13px}
+  #cross{margin-top:0}
+}
+@media(max-width:950px){
+  body{padding:0 16px}
+  .top{grid-template-columns:235px minmax(0,1fr);gap:12px}
+  .chart,.bias{padding:15px}
+  .dark{padding:19px;gap:18px}
+  #split{padding-left:18px}
+  .metrics>div{padding-left:2%}
+  .metrics output{font-size:18px}
+  .metrics output small{font-size:12px}
+  .metrics span.label{font-size:12px}
+  .caption{font-size:12px}
+  .legend{gap:7px}
+}
+@media(max-width:800px){
+  .top,.dark,.explain{grid-template-columns:1fr}
+  #split{border:0;border-top:1px solid #345066;padding:15px 0 0}
+  .inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px}
+  .presets{grid-template-columns:repeat(4,1fr);padding-top:12px;margin-top:10px}
+  .control{margin-top:8px}
+  .metrics output{font-size:21px}
+  .metrics output small{font-size:13px}
+  header{flex-wrap:wrap;padding:18px 0}
+  h1{font-size:23px}
+}
+@media(max-width:540px){
+  body{padding:0 10px}
+  header{gap:10px;padding:15px 4px}
+  header p{font-size:12px}
+  .logo{width:35px;height:35px;margin-right:9px}
+  h1{font-size:20px}
+  .actions{width:100%;gap:8px}
+  .actions button{padding:4px 12px;min-height:34px;font-size:13px;flex:1}
+  h2{font-size:16px}
+  .panel,.dark{border-radius:12px}
+  .bias,.chart,.dark{padding:13px}
+  .inputs{gap:0 15px}
+  .control label{font-size:12px;gap:4px}
+  .control .math{font-size:15px;width:18px}
+  .voltage{padding:1px 4px;gap:2px;font-size:12px}
+  .voltage input{width:44px;font-weight:500}
+  .presets{gap:4px;padding-top:10px;margin-top:7px}
+  .presets button{font-size:12px;min-height:34px}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:13px 0;padding:0 0 13px}
+  .metrics>div:nth-child(odd){border:0;padding-left:0}
+  .metrics>div:nth-child(even){padding-left:14px}
+  .metrics output{font-size:21px;margin-top:3px}
+  .axisBar{margin:12px 0}
+  .switch{width:100%}
+  .switch button{flex:1}
+  .legend{font-size:12px;gap:8px}
+  .legend span i{width:12px}
+  .caption{align-items:flex-start;flex-direction:column;gap:2px}
+  #split p{font-size:13px}
+  summary{padding:13px;font-size:14px}
+  summary small{display:block;margin:4px 0 0 20px}
+  .explain{margin:0 12px}
+  .eq{font-size:16px}
+  footer{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="row">
+      <svg class="logo" viewBox="0 0 52 52" aria-hidden="true">
+        <rect width="52" height="52" rx="14" fill="#102d44"/>
+        <path d="M9 31v8h34V26H9Z" fill="#32717c"/>
+        <path d="M9 25h8v7H9zM35 25h8v7h-8z" fill="#70ddcf"/>
+        <path d="M18 25h16M13 25v-8m26 8v-8M26 15V9" fill="none" stroke="#d8f5ef" stroke-width="2.5"/>
+        <path d="M18 15h16v6H18z" fill="#ffb061"/>
+      </svg>
+      <div><h1>MOSFET 緊湊模型</h1><p>長通道 NMOS　·　W = 1 μm　 L = 10 μm</p></div>
+    </div>
+    <div class="actions">
+      <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>重設</button>
+      <button id="save" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>匯出曲線 CSV</button>
+    </div>
+  </header>
+  <div class="top">
+    <section class="panel bias" aria-label="端點偏壓">
+      <div class="between"><h2>端點偏壓</h2>
+        <button id="swap" class="textBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg>交換源汲</button>
+      </div>
+      <div class="inputs" id="inputs"></div>
+      <div class="presets" aria-label="偏壓範例">
+        <button>第二冊算例</button><button>弱反轉</button><button>小汲壓</button><button>零汲源電壓</button>
+      </div>
+    </section>
+    <section class="panel chart" aria-label="電流與小訊號特性">
+      <div class="metrics">
+        <div><span class="label">汲極電流　<i class="math">I<sub>D</sub></i></span><output id="ids"></output></div>
+        <div><span class="label">跨導　<i class="math">g<sub>m</sub></i></span><output id="gm"></output></div>
+        <div><span class="label">輸出電導　<i class="math">g<sub>ds</sub></i></span><output id="gds"></output></div>
+        <div><span class="label">夾止電位　<i class="math">V<sub>P</sub></i></span><output id="vp"></output></div>
+      </div>
+      <div class="axisBar">
+        <div class="switch" aria-label="選擇曲線">
+          <button id="out">輸出特性</button><button id="transfer">轉移特性</button>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="graph">
+        <svg id="plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="汲極電流曲線"></svg>
+        <div id="graphTip" hidden></div>
+      </div>
+      <div class="caption"><span class="row"><i class="dot"></i><span id="readout"></span></span><span id="hint"></span></div>
+    </section>
+  </div>
+  <section class="dark">
+    <figure>
+      <div class="between"><h2>通道反轉電荷</h2><div class="legend">
+        <span><i style="background:#70ddcf"></i>相對電荷量</span>
+        <span><i style="border-top:2px dashed #ffc384"></i>兩端直線內插</span>
+      </div></div>
+      <svg id="cross" role="img" aria-label="沿通道的反轉電荷分布，從源極至汲極"></svg>
+    </figure>
+    <div id="split">
+      <h2>通道電荷如何分配？</h2>
+      <div class="between"><span>源極 S <b id="ratioS"></b></span><span>汲極 D <b id="ratioD"></b></span></div>
+      <div class="bar"><div id="fraction"></div></div>
+      <p id="insight"></p>
+    </div>
+  </section>
+  <details class="panel">
+    <summary>模型公式與四端電荷 <small>第二冊 · 式（59）、（67）、（76）至（81）</small></summary>
+    <div class="explain">
+      <div>
+        <p class="eq">V<sub>P</sub> = (V<sub>G</sub> − V<sub>B</sub> − V<sub>R</sub>) / n <b>（59）</b></p>
+        <p class="eq">q<sub>k</sub> + ln q<sub>k</sub> = 1 + (V<sub>P</sub> − V<sub>k</sub> + V<sub>B</sub>) / U<sub>T</sub></p>
+        <p class="eq">I<sub>D</sub> = I<sub>spec</sub> (q<sub>s</sub> − q<sub>d</sub>)(2 + q<sub>s</sub> + q<sub>d</sub>) <b>（67）</b></p>
+        <p class="note">k 取源端或汲端。q 是反轉面電荷的正值大小除以 nC<sub>ox</sub>U<sub>T</sub>。圖中垂直方向依兩端較大的 q 縮放，表示電荷量，與電子層的幾何厚度無關。</p>
+      </div>
+      <div>
+        <div class="charges" id="charges"></div>
+        <p class="note">Ward–Dutton 分配只計通道反轉電荷，另由基板承擔耗盡電荷。四端總電荷為零，顯示值經四捨五入。</p>
+      </div>
+    </div>
+  </details>
+  <footer>第二冊第 11 頁 · 方法 A　｜　V<sub>R</sub> = 0.50 V　 U<sub>T</sub> = 25.9 mV　 n ≈ 1.11166　 I<sub>spec</sub> ≈ 14.43 nA<br>
+    長通道、固定遷移率、準靜態近似。示範參數尚未經製程校準，未含短通道、接面漏電或寄生電容。</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const terminals = ['G','D','S','B'];
+const names = ['閘極','汲極','源極','基板'];
+const bounds = [[.2,1.2],[0,.6],[0,.6],[-.4,0]];
+const cases = [[.8,.4,0,0],[.36,.16,0,0],[.8,.02,0,0],[.8,0,0,0]];
+let volts = [...cases[0]], output = true;
+
+// 第二冊，第 11 頁。所有物理量以 SI 計算，僅在顯示時更改單位。
+const UT = .0259, VR = .50, psiR = .90, C = .0086, W = 1e-6, L = 10e-6, mu = .045;
+const gamma = Math.sqrt(2 * 1.036e-10 * 1.602176634e-19 * 1e23) / C;
+const n = 1 + gamma / (2 * Math.sqrt(psiR)), Dr = gamma * Math.sqrt(psiR);
+const Ispec = .5 * mu * n * C * W / L * UT ** 2, G0 = 2 * Ispec / UT;
+
+// 式（63）。用 y = ln q 避免先取 exp(z)，並保留很小的正根。
+function root(z) {
+  let y = z <= 1 ? z : Math.log(z);
+  for (let i = 0; i < 12; i++) {
+    const q = Math.exp(y), step = (y + q - z) / (1 + q);
+    y -= step;
+    if (Math.abs(step) < 1e-15) break;
+  }
+  return Math.exp(y);
+}
+function model([vg,vd,vs,vb]) {
+  const vp = (vg - vb - VR) / n;
+  const qs = root(1 + (vp - (vs - vb)) / UT);
+  const qd = root(1 + (vp - (vd - vb)) / UT);
+  const ids = Ispec * (qs - qd) * (2 + qs + qd);
+  const gm = G0 * (qs - qd) / n, gds = G0 * qd;
+  // 式（78–81）。兩個矩在 VD = VS 時仍有定義。
+  const a = (qs + qd) / 2, r = (qs - qd) / 2, zeta = r / (1 + a);
+  const m0 = a + r * zeta / 3, m1 = m0 / 2 - r * (5 - zeta ** 2) / 30;
+  const dep = Dr + (n - 1) * (vp + UT * (1 - m0));
+  const area = W * L * C, k = area * n * UT;
+  const charges = [area * dep + k * m0, -k * m1, -k * (m0 - m1), -area * dep];
+  return {vp,qs,qd,ids,gm,gds,charges,drain:m1/m0};
+}
+// 式（76）。有理化後，即使 q 極小也不需計算 sqrt(1+f) - 1。
+function localCharge(qs, qd, x) {
+  const f = (1-x) * qs * (qs+2) + x * qd * (qd+2);
+  return f / (1 + Math.sqrt(1+f));
+}
+const scales = [[1,''],[1e-3,'m'],[1e-6,'μ'],[1e-9,'n'],[1e-12,'p'],[1e-15,'f'],[1e-18,'a'],[1e-21,'z'],[1e-24,'y']];
+const scale = value => value ? scales.find(([unit]) => Math.abs(value) >= unit) || scales.at(-1) : [1,''];
+function number(value,digits=4) {
+  if (value === 0) return '0';
+  return value.toPrecision(digits).replace('e-', 'e−').replace(/^-/, '−');
+}
+function measured(value, unit, html=false) {
+  const [factor, prefix] = scale(value);
+  const num = number(value / factor);
+  return html ? num + '<small>' + prefix + unit + '</small>' : num + ' ' + prefix + unit;
+}
+const fixed = v => v.toFixed(2).replace(/^-/, '−');
+const clamp = (v,lo,hi) => Math.min(hi,Math.max(lo,v));
+const snap = v => Math.round(100*v)/100;
+
+// 每條曲線以 10 mV 取樣，游標、鍵盤輸入、CSV 共用相同格點。
+function sampleSweep(index, gate) {
+  const bias = [...volts], [min,max] = bounds[index];
+  bias[0] = gate;
+  return Array.from({length: Math.round((max-min)*100)+1}, (_,i) => {
+    const x = snap(min + i/100);
+    bias[index] = x;
+    return {x, ...model(bias)};
+  });
+}
+function family() {
+  if (!output) return [volts[0]];
+  const vg = volts[0], step = clamp(snap((vg - .45)/3),.02,.1);
+  return [-2,-1,0,1].map(i => snap(vg+i*step)).filter(v => v>=.2 && v<=1.2);
+}
+function ticks(lo,hi) {
+  const raw = (hi-lo)/5, magnitude = 10**Math.floor(Math.log10(raw));
+  const step = ([1,1.5,2,2.5,3,4,5,6,8,10].find(k => k*magnitude>=raw) ?? 10) * magnitude;
+  const a = Math.floor(lo/step), b = Math.ceil(hi/step);
+  return Array.from({length:b-a+1},(_,i)=>(a+i)*step);
+}
+const plot = $('plot');
+let axis;
+function drawPlot(m) {
+  const width = plot.clientWidth, height = plot.clientHeight;
+  if (!width || !height) return;
+  const index = output ? 1 : 0, [xmin,xmax] = bounds[index], compact = width < 485;
+  const gates = family();
+  const curves = gates.map(g => sampleSweep(index,g));
+  const isLog = !output && volts[1] !== volts[2];
+  const unit = !output ? [1e-6,'μ'] : scale(Math.max(...curves.flat().map(p => Math.abs(p.ids))));
+  const transform = p => isLog ? Math.log10(Math.abs(p.ids)) : p.ids / unit[0];
+  const values = curves.flat().map(transform);
+  const low = Math.min(...values), high = Math.max(...values);
+  let yt;
+  if (isLog) {
+    const start = Math.floor(low), step = Math.max(1,Math.ceil((high-start)/6));
+    yt = Array.from({length:Math.ceil((high-start)/step)+1},(_,i) => start+i*step);
+  } else {
+    yt = high===low ? [-1,-.5,0,.5,1] : ticks(low,high);
+  }
+  const left=compact ? 47 : 51, right=width-15, top=33, bottom=height-34;
+  const X = x => left + (x-xmin)/(xmax-xmin)*(right-left);
+  const Y = y => bottom - (y-yt[0])/(yt.at(-1)-yt[0])*(bottom-top);
+  axis = {left,right,top,bottom,xmin,xmax,index,X,Y,transform};
+  const colors = gates.map(v => v===volts[0] ? '#007870' :
+    v>volts[0] ? '#7193bc' : v===gates[0] && gates.length>2 ? '#afc5cd' : '#549da1');
+  $('legend').innerHTML = output ? '<i class="math">V<sub>G</sub></i>' + gates.map((v,i) =>
+    `<span style="${v===volts[0]?'color:#00746f;font-weight:bold':''}"><i style="background:${colors[i]}"></i>${fixed(v)} V</span>`
+  ).join('') : `<div>V<sub>DS</sub> = ${fixed(volts[1]-volts[2])} V　${isLog?'電流絕對值 · 對數軸':'電流為零 · 線性軸'}</div>`;
+  const sub = t => `<tspan baseline-shift="sub" font-size="9">${t}</tspan>`;
+  const xTitle = 'V'+sub(output ? 'D':'G');
+  const ylabel = isLog ? '|I'+sub('D')+'| (A)' : 'I'+sub('D')+' ('+unit[1]+'A)';
+  let svg = `<text class="axis" x="${left}" y="15">${ylabel}</text>`;
+  for (const value of yt) {
+    const y = Y(value);
+    const label = isLog ? '1e'+value : String(+value.toPrecision(5));
+    svg += `<path d="M${left} ${y}H${right}" stroke="${value===0?'#b7c8d0':'#e1e9ed'}"/>
+      <text x="${left-9}" y="${y+4}" text-anchor="end">${label.replace('-','−')}</text>`;
+  }
+  const divisions = output ? (compact ? 3:6) : 5;
+  for (let i=0; i<=divisions; i++) {
+    const v = xmin+(xmax-xmin)*i/divisions, x=X(v);
+    svg += `<path d="M${x} ${top}V${bottom}" stroke="#e1e9ed"/>
+      <text x="${x}" y="${bottom+20}" text-anchor="middle">${v.toFixed(1)}</text>`;
+  }
+  svg += `<text class="axis" x="${right}" y="15" text-anchor="end">${xTitle} (V)</text>`;
+  const highlight = gates.indexOf(volts[0]);
+  function line(points,i) {
+    const d = points.map((p,j) => (j?'L':'M') + X(p.x).toFixed(2)+' '+Y(transform(p)).toFixed(2)).join('');
+    const active = i===highlight;
+    return `<path d="${d}" fill="none" stroke="${colors[i]}" stroke-width="${active?3.5:2.2}"
+        stroke-linecap="round" stroke-linejoin="round" class="${active?'active-curve':'reference-curve'}"/>`;
+  }
+  curves.forEach((pts,i) => { if (i!==highlight) svg+=line(pts,i); });
+  svg += line(curves[highlight],highlight);
+  const mx=X(volts[index]), my=Y(transform(m)), val=measured(isLog ? Math.abs(m.ids) : m.ids,'A');
+  const w=val.length*7.6+17, lx=clamp(mx-w/2,left,right-w), ly=my>top+35 ? my-39 : my+13;
+  svg += `<path d="M${mx} ${my}V${bottom}" stroke="#d57620" stroke-width="1.4" stroke-dasharray="4 4"/>
+    <circle id="operatingPoint" cx="${mx}" cy="${my}" r="6.2" fill="#f68a2f" stroke="white" stroke-width="2.6"/>
+    <rect x="${lx}" y="${ly}" width="${w}" height="26" rx="6" fill="#12374d"/>
+    <text class="annotation" x="${lx+w/2}" y="${ly+18}" text-anchor="middle">${val}</text>`;
+  plot.innerHTML = svg;
+  plot.setAttribute('aria-label', (output?'輸出特性，汲極電壓':'轉移特性，閘極電壓')+fixed(volts[index])+' V，汲極電流 '+measured(m.ids,'A'));
+  $('readout').innerHTML = `工作點　V<sub>GS</sub> = ${fixed(volts[0]-volts[2])} V　 V<sub>DS</sub> = ${fixed(volts[1]-volts[2])} V`;
+  $('hint').textContent = '點選曲線區調整'+names[index]+'電壓';
+}
+
+function plotVoltage(event) {
+  const x = event.clientX - plot.getBoundingClientRect().left;
+  const t = clamp((x-axis.left)/(axis.right-axis.left),0,1);
+  return snap(axis.xmin + t*(axis.xmax-axis.xmin));
+}
+plot.addEventListener('pointermove', e => {
+  if (e.pointerType==='touch') return;
+  const tip=$('graphTip'), v=plotVoltage(e), bias=[...volts];
+  bias[axis.index]=v;
+  const p=model(bias), x=axis.X(v), y=axis.Y(axis.transform(p));
+  tip.textContent=`V${terminals[axis.index]} = ${fixed(v)} V · ID = ${measured(p.ids,'A')}`;
+  tip.hidden=false;
+  tip.style.left=clamp(x-tip.offsetWidth/2,0,plot.clientWidth-tip.offsetWidth)+'px';
+  tip.style.top=(y>axis.top+48 ? y-46 : y+16)+'px';
+});
+plot.addEventListener('pointerleave', () => $('graphTip').hidden=true);
+plot.addEventListener('click', e => {
+  volts[axis.index]=plotVoltage(e);
+  render();
+});
+
+function drawChannel(m) {
+  const el=$('cross'), w=el.clientWidth;
+  if (!w) return;
+  const l=Math.min(88, .17*w), r=w-l, y=56, depth=81;
+  const maxQ=Math.max(m.qs,m.qd);
+  const points=Array.from({length:161},(_,i) => {
+    const x=i/160, q=localCharge(m.qs,m.qd,x);
+    return `${(l+x*(r-l)).toFixed(2)},${(y+q*depth/maxQ).toFixed(2)}`;
+  });
+  const label = (x,Y,t,c='#dcebf2',size=13,align='middle') =>
+    `<text x="${x}" y="${Y}" text-anchor="${align}" fill="${c}" font-size="${size}">${t}</text>`;
+  el.setAttribute('viewBox',`0 0 ${w} 192`);
+  el.setAttribute('aria-label',`源端正規化電荷 ${number(m.qs)}，汲端 ${number(m.qd)}。填色表示相對電荷量。`);
+  el.innerHTML = `
+    <defs>
+      <linearGradient id="chargeFill" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#12bba9" stop-opacity=".65"/><stop offset="1" stop-color="#109694" stop-opacity=".36"/>
+      </linearGradient>
+      <pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse">
+        <circle r=".9" cx="2" cy="2" fill="#426078"/>
+      </pattern>
+    </defs>
+    <rect x="1" y="${y}" width="${w-2}" height="106" rx="6" fill="#1a3a53"/>
+    <rect x="1" y="${y}" width="${w-2}" height="106" rx="6" fill="url(#dots)"/>
+    <path d="M${l} 20V10m${r-l} 0v10M${l} 15H${r}" stroke="#6b8899"/>
+    <rect x="${w/2-45}" y="3" width="90" height="21" fill="#102d44"/>
+    ${label(w/2,19,'L = 10 μm','#cadfe7')}
+    <rect x="${l}" width="${r-l}" y="26" height="22" rx="3" fill="#aecbd7"/>
+    ${label(w/2,42,'G　閘極','#102d44')}
+    <path d="M${l} 52H${r}" stroke="#e7bc87" stroke-width="4"/>
+    <path d="M1 ${y}H${l}V104H7Q1 104 1 98Z M${r} ${y}H${w-1}V98Q${w-1} 104 ${w-7} 104H${r}Z" fill="#365d78"/>
+    ${label(l/2,77,'S','#fff',15)}${label(w-l/2,77,'D','#fff',15)}
+    ${label(l/2,95,'n⁺','#c9e0ee')+label(w-l/2,95,'n⁺','#c9e0ee')}
+    ${label(w/2,155,'B　P 型基板','#c9dce6',12)}
+    <path d="M${l},${y} L${points.join(' L')} L${r},${y}Z" fill="url(#chargeFill)"/>
+    <polyline points="${points.join(' ')}" stroke="#78ede1" stroke-width="2.7" fill="none" stroke-linejoin="round"/>
+    <path d="M${points[0]} L${points.at(-1)}" stroke="#ffbf77" stroke-width="1.7" stroke-dasharray="6 5"/>
+    ${label(2,184,'q<tspan baseline-shift="sub" font-size="10">s</tspan> = '+number(m.qs),'#98efe1',13,'start')}
+    ${label(w-2,184,'q<tspan baseline-shift="sub" font-size="10">d</tspan> = '+number(m.qd),'#98efe1',13,'end')}
+    ${w>410 ? label(w/2,184,'通道位置　·　源極 → 汲極','#b7cfda',12):''}
+  `;
+  const percent = Math.round(m.drain*1000)/10;
+  $('ratioS').textContent = (100-percent).toFixed(1)+'%';
+  $('ratioD').textContent = percent.toFixed(1)+'%';
+  $('fraction').style.width = (100-percent)+'%';
+  const side = m.qs>m.qd ? '汲' : '源';
+  const ratio = Math.min(m.qs,m.qd)/maxQ;
+  let message;
+  if (volts[1]===volts[2]) {
+    message='源、汲兩端等電位，通道電荷均勻。即使通道內有電子，淨汲極電流仍為零。';
+  } else if (ratio>.75) {
+    message='兩端電荷量接近，沿通道的分布接近水平。源極和汲極各分到將近一半。';
+  } else if (maxQ<.1) {
+    message='兩端都在弱反轉，擴散電流占主導，電荷分布接近直線。兩端電荷差夠大時，形狀接近三角形。';
+  } else if (maxQ>3 && ratio<.05) {
+    message=side+'端的電子很少。電荷曲線比直線多包住一塊面積。強反轉飽和時，兩端分配接近六四分。';
+  } else {
+    message='越靠近'+side+'極，反轉電荷量越少。將曲線下的面積按位置加權，就能算出兩端各分到的電荷。';
+  }
+  $('insight').textContent=message;
+}
+
+const presets = document.querySelectorAll('.presets button');
+function render(skip=-1) {
+  terminals.forEach((name,i) => {
+    const slider=$('slider'+name), [lo,hi]=bounds[i];
+    slider.value=volts[i];
+    slider.style.setProperty('--p', (volts[i]-lo)/(hi-lo)*100+'%');
+    if (i!==skip) $('voltage'+name).value=volts[i].toFixed(2);
+  });
+  presets.forEach((b,i) => b.setAttribute('aria-pressed',cases[i].every((v,j)=>v===volts[j])));
+  $('out').setAttribute('aria-pressed',output);
+  $('transfer').setAttribute('aria-pressed',!output);
+  $('graphTip').hidden=true;
+  const m=model(volts);
+  $('ids').innerHTML=measured(m.ids,'A',true);
+  $('gm').innerHTML=measured(m.gm,'S',true);
+  $('gds').innerHTML=measured(m.gds,'S',true);
+  $('vp').innerHTML=fixedVP(m.vp)+'<small>V</small>';
+  $('charges').innerHTML=m.charges.map((q,i)=>
+    `<div>${names[i]} Q<sub>${terminals[i]}</sub><strong>${measured(q,'C')}</strong></div>`).join('');
+  drawPlot(m);
+  drawChannel(m);
+}
+function fixedVP(v) {
+  return Math.abs(v)<.00005 ? '0.0000' : v.toFixed(4).replace(/^-/, '−');
+}
+terminals.forEach((name,i) => {
+  const [min,max]=bounds[i];
+  const row=document.createElement('div');
+  row.className='control';
+  row.innerHTML=`<div><label for="slider${name}"><i class="math">V<sub>${name}</sub></i>${names[i]}</label>
+    <span class="voltage"><input aria-label="${names[i]}電壓（V）" type="number" id="voltage${name}" min="${min}" max="${max}" step=".01">V</span></div>
+    <input type="range" id="slider${name}" min="${min}" max="${max}" step=".01" aria-label="${names[i]}電壓滑桿（V）">`;
+  $('inputs').append(row);
+  $('slider'+name).oninput=event => {
+    volts[i]=event.target.valueAsNumber;
+    render();
+  };
+  const input=$('voltage'+name);
+  input.oninput=() => {
+    if (Number.isFinite(input.valueAsNumber) && input.validity.valid) {
+      volts[i]=snap(input.valueAsNumber);
+      render(i);
+    }
+  };
+  input.onblur=() => {
+    if (Number.isFinite(input.valueAsNumber)) volts[i]=snap(clamp(input.valueAsNumber,min,max));
+    render();
+  };
+  input.onkeydown=e=>{if(e.key==='Enter') input.blur()};
+});
+presets.forEach((b,i) => b.onclick=() => { volts=[...cases[i]]; render(); });
+$('swap').onclick=() => { [volts[1],volts[2]]=[volts[2],volts[1]]; render(); };
+$('reset').onclick=() => { volts=[...cases[0]]; output=true; render(); };
+$('out').onclick=() => { output=true; render(); };
+$('transfer').onclick=() => { output=false; render(); };
+
+$('save').onclick=() => {
+  const rows=['VG_V,VD_V,VS_V,VB_V,ID_A,gm_S,gds_S,VP_V,qs,qd,QG_C,QD_C,QS_C,QB_C'];
+  const idx=output ? 1:0;
+  for (const vg of family()) {
+    for (const p of sampleSweep(idx,vg)) {
+      const point=[...volts];
+      point[0]=vg;
+      point[idx]=p.x;
+      rows.push([...point,p.ids,p.gm,p.gds,p.vp,p.qs,p.qd,...p.charges].join(','));
+    }
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv'}));
+  a.download='NMOS-'+(output?'ID-VD':'ID-VG')+'.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+new ResizeObserver(() => {
+  const m = model(volts);
+  drawPlot(m);
+  drawChannel(m);
+}).observe(document.querySelector('.graph'));
+render();
+</script>
+</body>
+</html>

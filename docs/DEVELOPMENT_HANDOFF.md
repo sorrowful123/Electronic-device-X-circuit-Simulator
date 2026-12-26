@@ -2,7 +2,7 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
-從 `0ef59c9` 的[第 1 冊](../參考用/other/MOSFET-compact-model-notes-01.pdf)式（48）接續。[第 2 冊](../參考用/other/MOSFET-compact-model-notes-02.pdf)第 11 頁可直接重算四端工作點，第 21 頁是公式索引。第 3–10 頁推導參考點、正規化電荷、電流、端點電荷和電路導數，第 13–18 頁另列替代假設和研究延伸。第 19–20 頁有[40 組偏壓與一維熱平衡對照](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。本輪只更新研究文件，沒有待併入的程式修改或已知交付阻塞。
+自 `3178eec` 接續，新增[第 2 冊互動圖解](../參考用/other/MOSFET-compact-model-interactive.html)和[算例畫面](figures/compact-model.png)。直接切換弱反轉、零汲源電壓或交換源汲，可比較電流與電荷分布。採方法 A，參數見[第 2 冊](../參考用/other/MOSFET-compact-model-notes-02.pdf)第 11 頁，公式索引在第 21 頁。圖解是研究筆記的獨立附件，沒有接入共用核心、GUI 或電路。無已知待併入變更。執行 `python3 -B -m unittest -v tests.compact_model_browser`，5 項通過。[驗算範圍與瀏覽器限制](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。
 
 下一步建議先檢查不同基板偏壓下的反轉電荷與閘壓導數，評估是否需要放寬固定等效厚度。非平衡參考需另列電子與電洞準費米電位的假設。原提問中的「偏電荷」原意仍待確認。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 只確認研究方向，候選公式、BSIM3 模型卡、VAE 與 PINN 架構均未選定。只在 `compact-ml` 提交及推送。元件求解器由 `device-solver` 另行開發，修改共用數學核心、GUI 或跨模組介面前先與負責人討論。以下為原開發線的歷史交接。
 
