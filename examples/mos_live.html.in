@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>拆解一個半導體求解器 · MOS Solver Lab</title>
+<style>
+:root{--ink:#162942;--muted:#53677e;--blue:#304fc2;--line:#d9e2ec;--teal:#007766;--paper:#fff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f9;color:var(--ink);font:15px/1.6 system-ui,"Noto Sans CJK TC",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;accent-color:var(--blue)}
+button,select{padding:7px 12px;border:1px solid #ccd7e4;background:white;border-radius:8px;font-weight:550;cursor:pointer;font-size:14px;transition:background .15s}
+button:hover{background:#ebf0ff}button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #7e9dfc;outline-offset:3px}
+button.fill,button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
+button.fill:hover{background:#223ca6}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(26px,3.3vw,37px);letter-spacing:.01em;line-height:1.25;margin:5px 0 8px}
+h2{font-size:18px}h3{font-size:16px}
+small,.note{color:var(--muted);font-size:13px}
+b,strong{font-weight:670}code,.num,.kicker{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{width:min(1192px,96%);margin:auto}
+header{background:#101e37;color:white;padding:14px 0}
+.row,nav,.flex,.brand,.pair{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.row,.pair{justify-content:space-between}nav{gap:5px}.brand{letter-spacing:.09em;font:700 14px var(--mono)}
+.brand svg{width:33px;height:30px}
+header button{background:#1c3151;color:white;border-color:#395070;font-size:13px;padding:5px 11px}header button:hover{background:#2f466b}
+header small{color:#aac3df}
+main{padding:20px 0 38px}
+.kicker{font-size:12px;letter-spacing:.09em;font-weight:bold;color:var(--blue)}
+.lead{margin:0 0 15px}.lead p{color:var(--muted)}
+.status{color:var(--teal);font-size:14px;padding:6px 13px;font-weight:600;border-radius:20px;border:1px solid #c0e4db;background:#e1f6ef}
+.status.wait{color:#3154bb;background:#ecf1ff;border-color:#cfddff}.status.bad{background:#ffece9;color:#9e402e;border-color:#f9d9cd}
+section,article{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:17px 20px;box-shadow:0 2px 4px #22396104;min-width:0}
+section,.grid{margin-top:14px}
+.grid{display:grid;grid-template-columns:1.24fr 1fr;gap:14px}
+.params{display:grid;align-items:center;grid-template-columns:1.3fr auto auto auto;gap:24px}
+.params label,.params .sub{font-size:13px;font-weight:580;color:var(--muted);display:block}
+.params .sub{margin-bottom:6px}
+.params output{font-size:22px;color:var(--blue);font-weight:700}
+input[type=range]{display:block;width:100%;margin:0;height:20px;cursor:ew-resize}
+#run{align-self:end;padding:8px 16px}
+.ticks{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--muted)}
+.numbers{display:grid;grid-template-columns:repeat(4,1fr);padding-top:12px;border-top:1px solid var(--line);margin-top:13px}
+.numbers>div+div{border-left:1px solid var(--line);padding-left:22px}
+.numbers span{display:block;font-size:13px;color:var(--muted)}
+.numbers strong{font:650 23px var(--mono);letter-spacing:-.035em;margin-right:3px}
+article nav button,.mini button,.mini select{font-size:13px;padding:4px 9px}
+.index{color:var(--blue);margin-right:7px;font:600 14px var(--mono)}
+#map{display:block;width:100%;height:270px;cursor:crosshair;touch-action:pan-y}
+#probe{flex:1;min-width:80px}
+#readout{font:600 14px var(--mono);min-width:100px}
+#mapFooter{margin-top:6px}
+svg.chart{width:100%;display:block;fill:var(--muted);font:12.5px var(--mono)}
+#trace,#cv{cursor:crosshair}
+.seek{display:flex;align-items:center;gap:7px}
+.seek input{min-width:40px;flex:1}
+.seek button{padding:4px 10px;font-size:14px}
+#current{font:600 13px var(--mono);min-width:54px;text-align:right}
+#stepLabel{color:var(--blue);font-weight:600}
+#logs{margin-top:11px;padding:10px 13px;background:#f2f5fc;border-radius:9px}
+#logs p{font-size:13px;margin-top:5px}
+.metrics{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.metrics b{font:600 14px var(--mono)}
+#tip{flex:1;min-width:min(100%,300px)}#hint{padding:9px 12px;margin-top:12px;background:#edf3ff;border-left:3px solid #758aea;border-radius:2px 7px 7px 2px;font-size:14px;color:#263f86}
+#lesson{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);gap:21px;align-items:start;margin-top:16px}
+#chapters{display:grid;gap:5px}
+#chapters button{text-align:left;padding:10px 13px;border-color:transparent;background:#f4f6fa}
+#chapters button[aria-pressed=true]{background:#e7edff;color:#173ea1;border-color:#cfdafa}
+#chapters button:hover{background:#e4ebfa}
+#theory p,#worked p{margin:6px 0;font-size:14px}
+.eq{display:block;font:italic 18px/1.7 Georgia,serif;color:#223f9c;background:#f4f7fe;padding:9px 11px;border-radius:7px;margin:8px 0}
+.eq sub,.eq sup{font-size:.74em}
+#worked{background:#142541;color:#f5f7ff;padding:13px 16px;border-radius:10px;min-height:185px}
+#worked h3{color:#a1e6db;font-size:14px}
+#worked .pair{gap:3px;border-bottom:1px solid #ffffff1f;padding:4px 0;font-size:13px}
+#worked code{color:#f8ce85;font-size:13px;overflow-wrap:anywhere}
+#worked p{color:#c7daf4;font-size:13px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{color:var(--blue);font-size:14px;font-weight:600;cursor:pointer}
+pre{font:13px/1.65 var(--mono);color:#e5eeff;background:#0f203a;border-radius:9px;overflow:auto;padding:14px;max-height:450px;margin-top:9px;tab-size:2}
+#chargeTable{margin:10px 0}
+#chargeTable .pair{font-size:14px;border-bottom:1px solid var(--line);padding:5px 0}
+#chargeTable code{font-weight:550}
+#checkResult{margin:8px 0}
+#progress{margin:7px 0;height:4px;width:100%}
+#cv{margin-top:6px}
+footer{margin-top:16px;color:var(--muted);font-size:13px}
+dialog{padding:18px;border:1px solid var(--line);border-radius:15px;width:min(900px,96%);color:var(--ink)}
+dialog::backdrop{background:#0c1939a1}
+dialog pre{max-height:64vh}
+[hidden]{display:none!important}
+@media(max-width:1030px){.params{grid-template-columns:1fr auto;gap:12px 20px}#run{justify-self:end}#lesson{grid-template-columns:1fr 1fr}#chapters{grid-column:1/-1;grid-template-columns:repeat(5,1fr)}}
+@media(max-width:825px){.grid{grid-template-columns:minmax(0,1fr)}.numbers{grid-template-columns:1fr 1fr;row-gap:11px}.numbers>div:nth-child(3){border-left:0;padding-left:0}.params{grid-template-columns:1fr auto}.params>div:first-child{grid-column:1/-1}#run{justify-self:stretch;grid-column:1/-1}.lead{gap:8px}}
+@media(max-width:640px){main{padding:12px 0}.brand{font-size:12px}.brand svg{width:25px}.brand small{display:none}header{padding:11px 0}header button{font-size:12px;padding:5px 7px}
+section,article{padding:13px 11px}.params{grid-template-columns:1fr;gap:9px}.params select{width:100%}.params button{flex:1;padding:6px 8px}
+h2{font-size:16px}.numbers strong{font-size:19px}.numbers>div+div{padding-left:10px}.numbers small,.numbers span,.note,small{font-size:12px}
+#lesson{grid-template-columns:minmax(0,1fr);gap:12px}#chapters{grid-template-columns:1fr 1fr}#chapters button{padding:7px}#map{height:242px}
+svg.chart{font-size:16px}.seek button{padding:5px 7px}.metrics b{font-size:12px}.metrics small{display:block}
+}
+</style>
+<script id="core">
+@SOLVER@
+</script>
+<header><div class="wrap row">
+ <div class="brand"><svg viewBox="0 0 36 32" aria-hidden="true"><g fill="none" stroke="#8ce4d7" stroke-width="2.6" stroke-linejoin="round"><path d="M2 10 18 2 34 10 18 18Z"/><path d="M2 16 18 24 34 16M2 22 18 30 34 22"/></g></svg>DEVICE LAB <small> / SOLVER</small></div>
+ <nav><button id="source">〈/〉 求解程式</button><button id="download" disabled>下載數據 ↓</button></nav>
+</div></header>
+<main class="wrap">
+ <div class="lead row"><div><div class="kicker">MOS CAPACITOR　 /　 2D</div>
+ <h1>拆解一個半導體求解器</h1>
+ <p>改變金屬閘極的電壓，看電荷如何重排，再逐步追蹤電腦怎麼算出電容。</p></div>
+ <span id="status" class="status wait" role="status">正在準備計算</span></div>
+ <section>
+  <div class="params">
+   <div><div class="row"><label for="bias">閘極電壓 Vɢ</label><output class="num" id="biasText" for="bias"></output></div>
+    <input id="bias" type="range" min="-500" max="1200" step="1" value="1100" aria-describedby="biasHelp">
+    <div class="ticks"><span>−0.500 V</span><span id="biasHelp">← → 1 mV</span><span>+1.200 V</span></div></div>
+   <div><span class="sub">閘極長度（µm）</span><nav id="length" aria-label="閘極長度（微米）"><button>0.5</button><button>0.75</button><button>1</button><button>2</button></nav></div>
+   <div><label class="sub" for="level">橫向 × 深度網格</label><select id="level"><option value="4">32 × 42　快速</option><option value="6" selected>48 × 63　標準</option><option value="8">64 × 84　加密</option><option value="12">96 × 126　精細</option></select></div>
+   <button id="run" class="fill">重新求解 ↻</button>
+  </div>
+  <div class="numbers" id="metrics">
+   <div><span>中央表面電位</span><strong id="center">—</strong> <small>V</small></div>
+   <div><span>閘極電荷 / 深度</span><strong id="charge">—</strong> <small>nC/m</small></div>
+   <div><span>面電容</span><strong id="cap">—</strong> <small>µF/cm²</small></div>
+   <div><span>Newton 更新次數</span><strong id="steps">—</strong> <small>次</small></div>
+  </div>
+ </section>
+ <noscript>請在允許 JavaScript 的瀏覽器中開啟下載的 HTML 檔案。</noscript>
+ <div id="hint" class="row"><span id="tip">所有計算都在此瀏覽器內完成。調整設定後會自動重算。</span><nav class="mini"><button id="flat">平帶 0 V</button><button id="demo">回溯示範</button></nav></div>
+ <div id="result" hidden>
+ <div class="grid">
+  <article>
+   <div class="row"><h2><span class="index">01</span>元件剖面</h2>
+    <nav id="field" aria-label="剖面物理量"><button>電位</button><button>電子</button><button>電洞</button><button>靈敏度</button></nav>
+   </div>
+   <canvas id="map" aria-label="二維物理量圖，可點選矽表面取樣位置"></canvas>
+   <div class="flex mini"><label id="readout" for="probe"></label><input type="range" id="probe" min="0" value="0">
+    <label><input id="mesh" type="checkbox"> 格線</label><select id="zoom" aria-label="剖面範圍"><option>表面附近</option><option>右端放大</option><option>完整深度</option></select></div>
+   <p class="note" id="mapFooter"></p>
+  </article>
+  <article>
+   <div class="row"><h2><span class="index">02</span>Newton 收斂軌跡</h2><span id="stepLabel"></span></div>
+   <svg class="chart" id="trace" viewBox="0 0 472 175" role="img" aria-label="最大殘差對迭代步數，縱軸為對數"></svg>
+   <div class="seek"><button id="play" class="fill">▶ 重播</button><button id="prev" aria-label="上一步">‹</button>
+   <input type="range" id="frame" min="0" value="0" aria-label="迭代步數"><button id="next" aria-label="下一步">›</button><span id="current"></span></div>
+   <div id="logs"><div class="metrics">
+     <div><small>最大殘差</small> <b id="err"></b></div>
+     <div><small>更新量</small> <b id="update"></b></div>
+     <div><small>步長 α</small> <b id="alpha"></b></div>
+   </div><p id="logline"></p></div>
+   <p class="note" style="margin-top:8px">上方四項數字保留最終解。剖面與下方算式跟隨所選步數，靈敏度只在收斂後計算。</p>
+  </article>
+ </div>
+ <section>
+  <div class="row"><h2><span class="index">03</span>從方程式到程式碼</h2><small id="where"></small></div>
+  <div id="lesson">
+   <nav id="chapters" aria-label="計算步驟"><button>1　建立網格</button><button>2　組裝方程</button><button>3　矩陣係數</button><button>4　修正電位</button><button>5　求出電容</button></nav>
+   <div id="theory"></div><div id="worked"></div>
+  </div>
+  <details><summary>展開這一步實際執行的 JavaScript</summary><pre id="snippet"></pre></details>
+ </section>
+ <div class="grid">
+  <article>
+   <div class="row"><h2><span class="index">04</span>現算 C–V 曲線</h2><button id="sweep" class="fill">掃描 35 點</button></div>
+   <svg id="cv" class="chart" viewBox="0 0 492 183" role="img" aria-label="面電容與閘極電壓"></svg>
+   <progress id="progress" value="0" max="35" hidden></progress>
+   <p id="sweepInfo" class="note"></p>
+  </article>
+  <article>
+   <div class="row"><h2><span class="index">05</span>驗算最終解</h2><button id="check">用電荷差分驗算</button></div>
+   <div id="chargeTable"></div>
+   <p class="note">把閘壓分別增加、減少 10 µV，再各解一次。比較兩點的電荷斜率與 Jacobian 求得的微分電容。</p>
+   <p id="checkResult" role="status"></p>
+  </article>
+ </div>
+ </div>
+ <footer>理想二維 MOS 電容 · 300 K · P 型矽 10¹⁶ cm⁻³ · 氧化層厚 5 nm · 矽寬和深各 2 µm。背面接地，側面與未覆金屬的頂面絕緣。採熱平衡 Boltzmann 統計，未納入陷阱、量子修正或高頻響應。完整模型可在離線瀏覽器執行，資料留在本機。</footer>
+</main>
+<dialog id="codeBox"><div class="row"><h2>求解器原始碼</h2><button id="close">關閉 ×</button></div>
+ <p class="note">以下是這一頁實際使用的 JavaScript。使用雙精度陣列、帶狀直接法與回溯阻尼，無外部套件。</p>
+ <pre id="allCode"></pre></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const core=$("core").textContent.trim();
+$("allCode").textContent=core;
+$("source").onclick=()=>$("codeBox").showModal();
+$("close").onclick=()=>$("codeBox").close();
+const F=(v,n=3)=>Math.abs(v)<.5*10**(-n)?(0).toFixed(n):v.toFixed(n);
+const sci=v=>v===0?"0":v.toExponential(2);
+const voltage=v=>(v>0?"+":"")+F(v)+" V";
+const scale=(a,b,x,y)=>v=>x+(v-a)*(y-x)/(b-a);
+const pair=(a,b)=>`<div class="pair"><span>${a}</span><code>${b}</code></div>`;
+let d,p,gate,probe,step,field=0,chapter=1,playing,delay,first=true,position=0;
+let lengthUM=.5, sweepData=[], checked=null;
+const jobs={};
+
+function workerTask(msg,send) {
+  const {kind,res,length,gate}=msg;
+  const mesh=build(res,length);
+  if(kind==="solve") send({point:solve(mesh,gate)});
+  if(kind==="check") send({difference:verify(mesh,gate)});
+  if(kind==="sweep") {
+    for(let i=-10;i<=24;i++) {
+      const bias=i/20;
+      try {
+        const result=solve(mesh,bias);
+        send({bias,value:result.cap/mesh.width*100});
+      } catch(e) {send({bias,reason:e.message});}
+    }
+  }
+  send({done:true});
+}
+function stop(kind) {
+  const old=jobs[kind];
+  if(old) old.terminate();
+  delete jobs[kind];
+}
+function launch(kind,receive,fail) {
+  stop(kind);
+  const msg={kind,res:d.s,length:lengthUM,gate};
+  const script=core+"\n("+workerTask.toString()+")("+JSON.stringify(msg)+",x=>postMessage(x))";
+  let url;
+  try {
+    url=URL.createObjectURL(new Blob([script],{type:"text/javascript"}));
+    const worker=jobs[kind]=new Worker(url);
+    worker.onmessage=e=>{
+      if(jobs[kind]!==worker) return;
+      if(e.data.done) stop(kind);
+      receive(e.data);
+    };
+    worker.onerror=e=>{
+      if(jobs[kind]!==worker) return;
+      stop(kind);fail(e.message||"瀏覽器無法啟動運算，請下載後在瀏覽器開啟");
+    };
+  } catch(error) {
+    // A local viewer may prohibit blob workers. Use the same math on the main thread.
+    const task=jobs[kind]={terminate(){}};
+    setTimeout(()=>{
+      if(jobs[kind]!==task) return;
+      try {workerTask(msg,receive);}catch(e){fail(e.message);}
+      if(jobs[kind]===task) stop(kind);
+    },0);
+  } finally {if(url) URL.revokeObjectURL(url);}
+}
+function select(id,i){
+  Array.from($(id).children).forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+}
+function group(id,i,action){
+  select(id,i);
+  Array.from($(id).children).forEach((b,j)=>b.onclick=()=>{select(id,j);action(j);});
+}
+function nearest(a,v) {
+  let j=0;
+  for(let i=1;i<a.length;i++) if(Math.abs(a[i]-v)<Math.abs(a[j]-v)) j=i;
+  return j;
+}
+function status(t,kind=""){
+  $("status").textContent=t;
+  $("status").className="status "+kind;
+}
+function recalc(wait=0,demo=false) {
+  pause();clearTimeout(delay);stop("solve");stop("check");
+  const s=+$("level").value;
+  if(!d||d.s!==s||Math.abs(d.width*1e6-lengthUM)>1e-8) {
+    stop("sweep");sweepData=[];
+    d=build(s,lengthUM);probe=nearest(d.x,position);
+    if($("zoom").selectedIndex===1) probe=d.nx-1-d.margin;
+  }
+  gate=+$("bias").value/1000;
+  $("biasText").textContent=voltage(gate);
+  $("bias").setAttribute("aria-valuetext",voltage(gate));
+  checked=null;p=null;
+  $("checkResult").textContent="";
+  $("check").disabled=false;
+  if(!$("result").hidden) $("result").style.visibility="hidden";
+  $("download").disabled=true;
+  for(const name of ["center","charge","cap","steps"]) $(name).textContent="—";
+  status("●　求解中","wait");
+  $("tip").textContent="正在本機組裝 "+d.size.toLocaleString()+" 個節點，計算電位、載子濃度和閘極反應…";
+  delay=setTimeout(()=>{
+    const started=performance.now();
+    launch("solve",msg=>{
+      if(!msg.point) return;
+      p=msg.point;
+      const last=p.frames.at(-1);
+      $("center").textContent=F(last.v[d.center],5);
+      $("charge").textContent=F(p.charge*1e9,5);
+      $("cap").textContent=F(p.cap/d.width*100,5);
+      $("steps").textContent=p.frames.length-1;
+      $("probe").max=d.nx-1;
+      $("frame").max=p.frames.length-1;
+      $("chargeTable").innerHTML=pair("閘極電荷 Qɢ′",sci(p.charge)+" C/m")+
+        pair("矽內電荷 Qₛᵢ′",sci(p.body)+" C/m")+pair("背面電荷 Qᵦ′",sci(p.back)+" C/m")+
+        pair("三者總和的絕對值",sci(Math.abs(p.charge+p.body+p.back))+" C/m");
+      $("result").style.visibility="visible"; $("result").hidden=false;
+      $("download").disabled=false;
+      status("●　已收斂　"+Math.round(performance.now()-started)+" ms");
+      const damp=p.frames.findIndex(f=>f.alpha>0&&f.alpha<1);
+      $("tip").textContent=gate===0?"平帶時電位和淨電荷均為零。點「用電荷差分驗算」，看看為何電容仍大於零。":
+        damp>0?"按「重播」看第 "+damp+" 步。完整修正量太大，求解器縮至 "+p.frames[damp].alpha+" 倍才接受。點「修正電位」可查看試過的步長。":
+        "每一步都接受完整的 Newton 修正。試試 0.5 µm、標準網格與 +1.100 V，觀察求解器如何縮小步長。";
+      show(demo && damp>0?damp:p.frames.length-1);cvPlot();
+      if(first&&s<=6) beginSweep();
+      first=false;
+    },reason=>{
+      $("result").hidden=true;status("求解失敗","bad");$("tip").textContent=reason+"。請重新計算或調整參數。";
+    });
+  },wait);
+}
+function pause(){
+  clearInterval(playing);playing=null;$("play").textContent="▶ 重播";
+}
+function show(k) {
+  if(!p)return;
+  const end=p.frames.length-1;
+  step=Math.max(0,Math.min(end,k));
+  const f=p.frames[step];
+  $("frame").value=step;$("current").textContent=step+" / "+end;
+  $("stepLabel").textContent=step===end?"最終解":step===0?"初始猜測":"第 "+step+" 次更新";
+  $("err").textContent=sci(f.err);
+  $("update").textContent=step?sci(f.update):"—";
+  $("alpha").textContent=step?f.alpha:"—";
+  $("prev").disabled=step===0;$("next").disabled=step===end;
+  $("play").disabled=$("frame").disabled=end===0;
+  $("logline").textContent=step===end?"兩項門檻皆通過。殘差 ≤ 10⁻¹⁰，更新量 ≤ 10⁻⁸。":
+    step===0?"先固定閘極和背電極電位，其他節點從 0 V 開始。":
+    f.alpha<1?"回溯 "+(f.trials.length-1)+" 次後，接受 "+100*f.alpha+"% 的修正量。":
+    "接受完整修正，殘差或更新量仍未達停止門檻。";
+  if(step!==end && field===3){field=0;select("field",0);}
+  tracePlot();drawMap();explain();
+}
+function jump(k){pause();show(k);}
+$("frame").oninput=e=>jump(+e.target.value);
+$("play").onclick=()=>{
+  if(playing){pause();return;}
+  if(step===p.frames.length-1) show(0);
+  $("play").textContent="Ⅱ 暫停";
+  playing=setInterval(()=>{show(step+1);if(step===p.frames.length-1)pause();},950);
+};
+$("prev").onclick=()=>jump(step-1);$("next").onclick=()=>jump(step+1);
+$("flat").onclick=()=>{$("bias").value=0;recalc();};
+$("demo").onclick=()=>{
+  lengthUM=.5;select("length",0);
+  $("bias").value=1100;$("level").value="6";
+  chapter=3;select("chapters",chapter);
+  $("zoom").selectedIndex=0;field=0;select("field",0);
+  position=0;probe=d.center%d.nx;
+  recalc(0,true);
+};
+$("run").onclick=()=>recalc();
+$("level").onchange=()=>recalc();
+$("bias").oninput=()=>recalc(150);
+group("length",0,i=>{lengthUM=[.5,.75,1,2][i];recalc();});
+group("field",0,i=>{field=i;if(i===3)jump(p.frames.length-1);else drawMap();});
+group("chapters",1,i=>{chapter=i;explain();});
+function setProbe(k){probe=k;position=d.x[k];drawMap();explain();}
+$("probe").oninput=e=>{
+  const i=+e.target.value,[a,b]=bounds();
+  if(d.x[i]<a||d.x[i]>b)$("zoom").selectedIndex=0;
+  setProbe(i);
+};
+$("zoom").onchange=()=>setProbe($("zoom").selectedIndex===1?d.nx-1-d.margin:probe);
+$("mesh").onchange=()=>drawMap();
+
+function label(x,y,t,a="middle"){return `<text x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;}
+function rule(x,y,u,v,stroke="#dfe6f1",dash=""){
+  return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${stroke}" stroke-dasharray="${dash}"/>`;
+}
+function dot(x,y,color,r=4){return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="white" stroke-width="1.5"/>`;}
+function path(pairs,col){
+  let z="",move=true;
+  for(const xy of pairs){
+    if(!xy){move=true;continue;}
+    z+=(move?"M":"L")+xy.join(",");move=false;
+  }
+  return `<path d="${z}" fill="none" stroke="${col}" stroke-width="2.7" stroke-linejoin="round"/>`;
+}
+function svgX(id,e){return new DOMPoint(e.clientX,e.clientY).matrixTransform($(id).getScreenCTM().inverse()).x;}
+function tracePlot(){
+  const frames=p.frames;
+  const X=scale(0,Math.max(frames.length-1,1),57,453),Y=scale(-16,4,149,24);
+  let s=label(57,15,"‖R‖∞","start")+label(452,15,"Newton 步","end");
+  for(const level of [4,0,-5,-10,-15]){
+    const target=level===-10;
+    s+=label(48,Y(level)+4,"1e"+level,"end")+rule(57,Y(level),453,Y(level),target?"#009b82":"#dfe6f1",target?"5 4":"");
+  }
+  for(let i=0;i<frames.length;i++)if(i%Math.ceil(frames.length/11)===0) s+=label(X(i),168,i);
+  const xy=frames.map((f,i)=>[X(i),Y(Math.log10(Math.max(1e-16,f.err)))]);
+  s+=rule(X(step),24,X(step),149,"#5b70a6","3 3")+path(xy,"#365bcc");
+  xy.forEach(([x,y],i)=>s+=dot(x,y,i===step?"#e76f25":"#365bcc",i===step?6:4));
+  if(frames.length===1) s+=label(245,100,"平帶，殘差為零");
+  $("trace").innerHTML=s;
+}
+$("trace").onclick=e=>jump(Math.round(scale(57,453,0,p.frames.length-1)(svgX("trace",e))));
+function cvPlot(){
+  if(!p)return;
+  const X=scale(-.5,1.2,52,469), Y=scale(0,.8,150,28);
+  let s=label(52,16,"C (µF/cm²)","start")+label(469,16,"Vɢ (V)","end");
+  for(const v of [-.5,0,.4,.8,1.2]) s+=label(X(v),171,v)+rule(X(v),28,X(v),150);
+  for(const v of [0,.2,.4,.6,.8]) s+=label(43,Y(v)+4,v,"end")+rule(52,Y(v),469,Y(v));
+  const pairs=sweepData.map(a=>a.reason?null:[X(a.bias),Y(a.value)]);
+  s+=path(pairs,"#007766")+rule(X(gate),28,X(gate),150,"#6b7da9","4 4");
+  for(const xy of pairs)if(xy)s+=dot(...xy,"#007766",3);
+  s+=dot(X(gate),Y(p.cap/d.width*100),"#e76f25",6);
+  $("cv").innerHTML=s;
+  const running=!!jobs.sweep, failures=sweepData.filter(a=>a.reason);
+  $("progress").hidden=!running;$("progress").value=sweepData.length;
+  $("sweep").textContent=running?"停止掃描":"掃描 35 點";
+  $("sweepInfo").textContent=(sweepData.length?
+    "已算 "+sweepData.length+" / 35 點，步距 50 mV。"+(failures.length?"失敗點留空，閘壓 "+failures.map(a=>a.bias).join(", ")+" V。":""):
+    "按「掃描 35 點」逐點重解。精細網格較花時間。")+"橘點是目前解，點圖可改閘壓。";
+}
+function beginSweep(){
+  sweepData=[];
+  launch("sweep",r=>{if(!r.done)sweepData.push(r);cvPlot();},reason=>{cvPlot();$("sweepInfo").textContent=reason;});
+  cvPlot();
+}
+$("sweep").onclick=()=>{if(jobs.sweep){stop("sweep");cvPlot();}else beginSweep();};
+$("cv").onclick=e=>{$("bias").value=Math.round(scale(52,469,-500,1200)(svgX("cv",e)));recalc();};
+$("check").onclick=()=>{
+  $("check").disabled=true;$("checkResult").textContent="計算兩個鄰近工作點…";
+  launch("check",r=>{
+    if(r.done)return;
+    checked=r.difference;
+    $("checkResult").textContent="差分結果 "+F(checked/d.width*100,8)+" µF/cm²，相對差 "+sci(Math.abs(checked/p.cap-1))+"。";
+    $("check").disabled=false;
+  },reason=>{$("check").disabled=false;$("checkResult").textContent=reason;});
+};
+const palette=(()=>{
+  const colors=["132443","223e74","1d6995","12968e","57bca0","dce27d","ffc65e","f47b3b","c13240"];
+  const stops=colors.map(c=>[0,2,4].map(i=>parseInt(c.slice(i,i+2),16)));
+  return Array.from({length:256},(_,i)=>{
+    const v=i/255*(stops.length-1),j=Math.min(Math.floor(v),stops.length-2);
+    return stops[j].map((x,k)=>x+(v-j)*(stops[j+1][k]-x));
+  });
+})();
+function bracket(a,v){
+  let i=0;
+  while(i<a.length-2&&a[i+1]<v)i++;
+  return [i,(v-a[i])/(a[i+1]-a[i])];
+}
+function bounds(){
+  const tip=d.width/2;
+  if($("zoom").selectedIndex===1) return [Math.min(tip-100e-9,800e-9),Math.min(tip+100e-9,1e-6),100e-9];
+  return [-1e-6,1e-6,$("zoom").selectedIndex?2e-6:500e-9];
+}
+function drawMap(){
+  if(!p)return;
+  const canvas=$("map"), w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const ctx=canvas.getContext("2d"),r=window.devicePixelRatio||1;
+  canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);ctx.scale(r,r);
+  const L=47,R=w-22,T=34,B=h-70,M=T+26;
+  const [lo,hi,deep]=bounds();
+  const X=scale(lo,hi,L,R),Y=v=>v<0?M+v/tox*(M-T):M+v/deep*(B-M);
+  const {nx,x,y}=d;
+  const v=field===3?p.slope:p.frames[step].v;
+  const low=field?0:Math.min(gate,0);
+  const high=field===3?1:field?20:Math.max(gate,.025);
+  const pixels=ctx.createImageData(R-L,B-T);
+  const cols=Array.from({length:R-L},(_,i)=>bracket(x,lo+(hi-lo)*(i+.5)/(R-L)));
+  for(let j=0;j<B-T;j++){
+    const depth=T+j+.5-M;
+    const [b,f]=bracket(y,depth<0?tox*depth/(M-T):deep*depth/(B-M));
+    for(let i=0;i<R-L;i++){
+      const [a,t]=cols[i],k=b*nx+a;
+      const u=(v[k]*(1-t)+v[k+1]*t)*(1-f)+(v[k+nx]*(1-t)+v[k+nx+1]*t)*f;
+      const value=field===1?Math.log10(n0/1e6)+u/(vt*Math.LN10):
+                  field===2?Math.log10(p0/1e6)-u/(vt*Math.LN10):u;
+      const rgb=(field===1||field===2)&&depth<0?[216,226,238]:
+        palette[Math.round(255*Math.max(0,Math.min(1,(value-low)/(high-low))))];
+      const z=4*(j*(R-L)+i);
+      pixels.data[z]=rgb[0];pixels.data[z+1]=rgb[1];pixels.data[z+2]=rgb[2];pixels.data[z+3]=255;
+    }
+  }
+  const surface=document.createElement("canvas");
+  surface.width=R-L;surface.height=B-T;surface.getContext("2d").putImageData(pixels,0,0);
+  ctx.drawImage(surface,L,T);
+  function text(x,y,t,align="center",c="#475f7c"){
+    ctx.fillStyle=c;ctx.font=(w<420?"11":"12")+"px system-ui";ctx.textAlign=align;ctx.fillText(t,x,y);
+  }
+  const left=Math.max(L,X(-d.width/2)),right=Math.min(R,X(d.width/2));
+  ctx.fillStyle="#152942";ctx.fillRect(left,T-10,right-left,10);
+  text((left+right)/2,T-16,"閘極 "+lengthUM+" µm");
+  if($("mesh").checked){
+    ctx.strokeStyle="#e8faff69";ctx.lineWidth=.6;ctx.beginPath();
+    for(const a of x)if(a>=lo&&a<=hi){ctx.moveTo(X(a),T);ctx.lineTo(X(a),B);}
+    for(const b of y)if(b<=deep){ctx.moveTo(L,Y(b));ctx.lineTo(R,Y(b));}
+    ctx.stroke();
+  }
+  ctx.fillStyle="#ffffffa0";ctx.fillRect(L,M,R-L,1);
+  text(L-5,T+4,"−5","right");text(L-5,M+3,"0","right");
+  text(L-5,M+20,"nm","right");
+  for(const y of [deep/2,deep])text(L-5,Y(y)+4,Math.round(y*1e9),"right");
+  text(L+5,T+17,"SiO₂","left",field===1||field===2?"#22344f":"#fff");
+  for(let i=0;i<=4;i++)text(L+i*(R-L)/4,B+15,Math.round((lo+(hi-lo)*i/4)*1e9));
+  const grad=ctx.createLinearGradient(L,0,R,0);
+  for(let i=0;i<256;i+=5)grad.addColorStop(i/255,"rgb("+palette[i].join(",")+")");
+  ctx.fillStyle=grad;ctx.fillRect(L,h-34,R-L,9);
+  text(L,h-7,low.toString(),"left");text(R,h-7,high.toString(),"right");
+  text((L+R)/2,h-7,["電位 ψ (V)","log₁₀ n (cm⁻³)","log₁₀ p (cm⁻³)","∂ψ / ∂Vɢ (V/V)"][field]);
+  if(x[probe]>=lo-1e-14&&x[probe]<=hi+1e-14){
+    ctx.lineWidth=1.5;ctx.strokeStyle="white";ctx.setLineDash([4,4]);ctx.beginPath();
+    ctx.moveTo(X(x[probe]),T);ctx.lineTo(X(x[probe]),B);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="white";ctx.beginPath();ctx.arc(X(x[probe]),M,4.5,0,Math.PI*2);
+    ctx.fill();ctx.strokeStyle="#183458";ctx.stroke();
+  }
+  const z=v[d.m*nx+probe];
+  $("probe").value=probe;$("readout").textContent="x = "+F(x[probe]*1e9,1)+" nm";
+  $("probe").setAttribute("aria-valuetext",$("readout").textContent);
+  const sample=field===3?"靈敏度 "+F(z,5):field===0?"電位 "+F(z,5)+" V":
+    (field===1?"電子 "+sci(n0*Math.exp(z/vt)/1e6):"電洞 "+sci(p0*Math.exp(-z/vt)/1e6))+" cm⁻³";
+  $("mapFooter").textContent="白點為介面取樣點，"+sample+"。橫軸為 nm，氧化層另行放大。";
+}
+$("map").onclick=e=>{
+  const [lo,hi]=bounds();
+  setProbe(nearest(d.x,Math.max(lo,Math.min(hi,scale(47,$("map").clientWidth-22,lo,hi)(e.offsetX)))));
+};
+window.addEventListener("resize",drawMap);
+
+function explain(){
+  const {nx,ny,m,size,x,y,area}=d;
+  const k=m*nx+probe,f=p.frames[step],v=f.v;
+  const unit=Math.min(Math.abs(gate),vt)||vt;
+  const rho=density(v[k]/vt);
+  const response=flux(d,v)[k]*d.scale;
+  const free=size-nx-(nx-2*d.margin);
+  const previous=step?p.frames[step-1]:null;
+  const trial=f.trials.map((err,i)=>pair("α = "+2**(-i)+"　"+(i===f.trials.length-1?"採用":"退回"),sci(err)));
+  const theory=[
+    ["把材料切成控制體","金屬閘極施加電壓，背面接地。氧化層不含可移動載子，矽裡的電荷會隨電位改變。",
+     "−∇ · (ε∇ψ) = ρ　 ·　 Aᵢ = Σ Δx Δy / 4","每個矩形分四分之一面積給相鄰節點。介面上的電荷只算矽側，移動取樣點可觀察不等距格線。"],
+    ["每個節點都要守恆","朝相鄰節點流出的電位移通量加總，必須等於控制體內的電荷。兩者的差就是殘差。",
+     "Rᵢ = Σ gᵢⱼ (ψᵢ − ψⱼ) − ρᵢ Aᵢ","g = ε × 對偶面長 / 節點間距。ρ = q (p − n − N<sub>A</sub>)。電子 n = n₀ exp(ψ/Vₜ)，電洞 p = p₀ exp(−ψ/Vₜ)。"],
+    ["把方程排成矩陣的一列","這裡列出白點與四個鄰點的係數。鄰點電位若提高，向外通量便減少，因此非對角係數為負。",
+     "Jᵢᵢ = Σ gᵢⱼ + q(n+p)Aᵢ/Vₜ","白點的電位改變時，通量與載子也跟著變。電荷導數為主對角線增加正項。右側列出未尺度化的係數。"],
+    ["讓每次修正都能前進","用 Jacobian 表示電位改變時殘差的斜率，解帶狀線性系統求修正量。若最大殘差未下降，先將步長減半再試。",
+     "J Δψ = −R　 ·　 ψ⁺ = ψ + α Δψ","矽中主對角線增加 q(n+p)Aᵢ/Vₜ。圖上是無因次殘差與最大更新量。收斂附近允許通過兩項門檻的完整步。"],
+    ["在同一個工作點求導","把閘壓提高一點，矽內的電位會跟著改變。先用收斂點的 Jacobian 求每一點的電位靈敏度，再加總閘極各邊的通量導數。",
+     "J s = −∂R/∂Vɢ　 ·　 C′ = dQɢ′/dVɢ","s = ∂ψ/∂Vɢ。閘極取 1，背面取 0。計算包括閘極兩端的橫向通量。C′ 再除以閘長才是面電容。"]
+  ];
+  let matrixText="";
+  if(chapter===2){
+    const b=jacobian(d,v);
+    const coefficient=(row,off)=>sci(d.scale*b[row*(nx+1)+off])+" F/m";
+    matrixText=pair("主對角 Jᵢᵢ",coefficient(k,0))+
+      pair("左 / 右",sci(-d.scale*d.east[k-1])+" / "+sci(-d.scale*d.east[k]))+
+      pair("上 / 下",sci(-d.scale*d.south[k-nx])+" / "+sci(-d.scale*d.south[k]))+
+      pair("右端 −Rᵢ",sci(area[k]*rho-response)+" C/m")+
+      "<p>鄰點係數單位皆為 F/m。左右跨一欄，上下跨 "+nx+" 欄。求解時以此帶寬存放矩陣。</p>";
+  }
+  const work=[
+    pair("頂點數",nx+" × "+ny+" = "+size)+pair("自由電位",free)+
+    pair("矽側面積",sci(area[k])+" m²")+pair("介面下第一格",F(y[m+1]*1e9,3)+" nm")+
+    "<p>勾「格線」可查看閘極端點與介面的加密。</p>",
+    pair("局部電位 ψᵢ",F(v[k],6)+" V")+pair("電荷密度 ρᵢ",sci(rho)+" C/m³")+
+    pair("各邊通量合計",sci(response)+" C/m")+pair("矽側電荷",sci(area[k]*rho)+" C/m")+
+    pair("局部殘差 Rᵢ",sci(response-area[k]*rho)+" C/m")+
+    "<p>上圖用全域最大 |Rᵢ| 除以 Cₒₓ Lɢ V*。電壓尺度 V* = "+F(unit,6)+" V。</p>",
+    matrixText,
+    (previous?pair("前一步最大殘差",sci(previous.err))+trial.join("")+
+    pair("此點實際修正",sci(v[k]-previous.v[k])+" V"):"<p>目前是初值。按下一步，觀察求解器試過哪些步長。</p>")+
+    "<p>用上方迭代滑桿切換步數。線性系統使用帶狀 LDLᵀ 分解。</p>",
+    pair("此點靈敏度",F(p.slope[k],6)+" V/V")+pair("C′",F(p.cap*1e9,6)+" nF/m")+
+    pair("閘長 Lɢ",lengthUM+" µm")+pair("C′ / Lɢ",F(100*p.cap/d.width,7)+" µF/cm²")+
+    "<p>這裡使用最終解。可到下方用兩個鄰近偏壓獨立驗算。</p>"
+  ];
+  const names=["幾何與材料","單一節點的方程","Jacobian 第 "+k+" 列","回溯試算的最大殘差","收斂後的靈敏度"];
+  const snippets=[[build,assemble],[flux,density,evaluate],[jacobian,linear],[solve],[sensitivity,verify]];
+  const [title,desc,eq,more]=theory[chapter];
+  $("where").textContent="介面節點 "+k+"　·　x = "+F(x[probe]*1e9,1)+" nm";
+  $("theory").innerHTML="<h3>"+title+"</h3><p>"+desc+"</p><div class='eq'>"+eq+"</div><p>"+more+"</p>";
+  $("worked").innerHTML="<h3>"+names[chapter]+"</h3>"+work[chapter];
+  $("snippet").textContent=snippets[chapter].map(fn=>fn.toString()).join("\n\n");
+}
+$("download").onclick=()=>{
+  if(!p)return;
+  const data={model:"ideal MOS / 300 K",gate_V:gate,length_um:lengthUM,resolution:d.s,
+    x_m:Array.from(d.x),y_m:Array.from(d.y),interface_row:d.m,order:"y,x (x fastest)",
+    Qgate_C_m:p.charge,Qsi_C_m:p.body,Qback_C_m:p.back,C_F_m:p.cap,check_F_m:checked,
+    psi_V:Array.from(p.frames.at(-1).v),dpsi_dVg:Array.from(p.slope),
+    iterations:p.frames.map(({err,update,alpha,trials})=>({err,update,alpha,trials})),
+    sweep_units:"V, µF/cm²",sweep:sweepData};
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  link.download="MOS-"+lengthUM+"um-"+gate+"V.json";link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+};
+recalc();
+</script>
+</html>
