@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 通道縮短和能障降低的電荷檢查
+
+2026-12-26 · `compact-ml`　以 `7f71465` 為基準。[研究算例](../examples/bsim3_compare/clm.py)在固定實體長度下，分開改變輸運長度與等效閘壓。[式（420–428）與重跑程式](compact-clm.md)比較三個工作點、20 條 BSIM3 曲線及四端偏導。[三方比對方向](decisions/scientific/SDR-0003-variation.md#模型定位與比較方式)已確認。元件模擬尚未納入。
+
+從倉庫根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_clm -v`，新增 9 項通過。`python3 -B -W error -m unittest discover -v` 共 192 項通過，無失敗或跳過。2,450 個偏壓點比較 32 點換元和 192 點原座標，電流與電荷的端點偏導最大絕對差分別在 $2.88\times10^{-16}$ S 和 $3.29\times10^{-27}$ F 以內。ngspice 44.2 示範卡的 1,200 點中，1,169 點可以用非負的局部修正同時解釋電導和電荷斜率。未驗證有限偏壓的 CLM 定律、電路或暫態。
+
 ### 局部高場擴散與汲端電場
 
 2026-12-26 · `compact-ml`　以 `a83577d` 為基準。[局部斜率研究算例](../examples/bsim3_compare/local_slope.py)新增選用的場相依擴散，原預設不變。見[式（414–419）、電場圖及重跑程式](compact-diffusion.md)和[研究取捨](decisions/scientific/SDR-0003-variation.md#參考點與準靜態電荷)。

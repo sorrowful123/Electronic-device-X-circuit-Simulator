@@ -158,7 +158,13 @@ def _evaluate(vg, vd, vb, vs, length, order, secant, rho_d, *, mapped, dc_only):
         # Fixed per experiment, never switched by bias during Newton.
         orders = (32, 96) if rho_d == 1. else (48, 384)
         order = orders[0] if mapped else orders[1]
-    hs, hd, delta, k, nu, uc = sep._inputs(vg, vd, vb, vs, length, sep.VSAT)
+    inputs = sep._inputs(vg, vd, vb, vs, length, sep.VSAT)
+    return _channel(inputs, length, order, secant, rho_d, mapped=mapped, dc_only=dc_only)
+
+
+def _channel(inputs, length, order, secant, rho_d, *, mapped, dc_only):
+    """Solve one active interval with the supplied electrostatics and E_c L."""
+    hs, hd, delta, k, nu, uc = inputs
     t, a, prefix = _rule(order)
     if mapped:
         transport_h, a, j0, p0 = _map(t, a, float(hs), float(hd), delta,
@@ -181,7 +187,7 @@ def _evaluate(vg, vd, vb, vs, length, order, secant, rho_d, *, mapped, dc_only):
         result = _solve(h, n, delta, float(uc), a, rho_d)
     j, den, count, w, wh, wn, wj = result
     factor = sep.WIDTH*sep.COX*sep.VSAT
-    if dc_only and all(isinstance(x, (int, float, np.floating)) for x in (vg, vd, vb, vs)):
+    if dc_only and all(isinstance(x, (int, float, np.floating)) for x in inputs):
         return float(factor*j)
     if mapped and rho_d == 1.:
         # Differentiate (405) at fixed fractional h before quadrature.
