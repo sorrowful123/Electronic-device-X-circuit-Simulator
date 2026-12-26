@@ -118,6 +118,25 @@ print(solver.iterations, solver.matvecs, solver.applications)
 
 [資料格式](../device/pn_data.py)供 [CPU 算例](../examples/pn.py)與 [GUI 轉換器](../gui/pn.py)共用。瀏覽器的 `/pn` 以 `POST /api/pn` 提交 `na`、`nd`（m⁻³）、`segments`、`srh`。掃描結果以偏壓排序，只有成功點帶數值剖面。尚無跨分支端點模型依賴。見[使用說明](../README.md#一維矽-pn-接面)。
 
+### 二維矽漂移擴散
+
+[`Silicon2D`](../device/dd2d.py) 接收 M4 的 `Mesh2D`（m）、每區有正負號的淨摻雜（m⁻³）、兩條不共用頂點的外邊界格邊鏈及 `srh`。頂點的控制面積按區域積分摻雜。只保留正對偶長度的邊，方向由較小頂點編號指向較大編號。外加電壓施於第一條接觸，第二條接地。其餘外邊無通量。不同區域都採用相同矽參數。
+
+```python
+from examples.pn2d import junction
+
+d = junction(40, 10, partial=True, triangles=True)
+p = d.equilibrium()
+for k in range(1, 9):
+    p = d.solve_bias(p, k/20)
+print(p.bias, p.currents, p.imbalance)
+current_per_face = (p.jn + p.jp) * d.faces
+```
+
+`p.psi`、`p.n`、`p.p`、`p.recombination` 依 `d.mesh.points` 排列。`p.field`、`p.jn`、`p.jp` 是沿 `d.edges` 的分量（V/m、A/m²、A/m²）。`d.faces` 是對偶長度（m）。`p.currents` 為兩接觸電流（A/m，以流入元件為正）。`p.state` 僅含自由頂點，依序存 u、a、b′。舊解只能在同一個裝置上續算。
+
+平衡解非線性 Poisson，再檢查三式。偏壓 Newton 同時更新三個場。`assemble` 與 `solve_bias` 預設 `mode="analytic"`，用 SciPy 稀疏區塊及 Bernoulli 斜率組裝。選 `mode="sparse"` 改用 ADEngine 稀疏微分及共用 Assembly 逐邊驗證。平衡與偏壓皆可傳 `linear_solver`，預設稀疏直接法。失敗時回復試步前的預條件器，呼叫端保留上一解。[模型、單位與限制](decisions/scientific/SDR-0002-pn.md#二維矽漂移擴散)。
+
 ### 一維 Poisson 圖形介面
 
 [`python3 -B -m gui`](../gui/__main__.py) 啟動本機 Python 服務。[瀏覽器](../gui/static/app.js)管理表單、歷史快照、曲線及檔案匯出。[HTTP 入口](../gui/server.py)提供固定靜態檔案、初始預覽 `POST /api/mesh` 及求解 `POST /api/poisson`、`POST /api/pn`、`POST /api/circuit`，每筆 JSON 上限 2 MiB。求解請求在同一服務中依序執行，避免重疊使用警告處理環境。沒有資料庫。

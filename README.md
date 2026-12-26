@@ -1,6 +1,6 @@
 # Electronic-device-X-circuit-Simulator
 
-研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏矩陣組裝器，尚未聯立。
+研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[二維矽 PN 接面](#二維矽-pn-接面)、[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏線性求解入口，尚未聯立。
 
 開發元件與電路模擬器請選擇 `device-solver` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
 
@@ -10,6 +10,19 @@
 - [參考用資料夾](參考用/)　上傳程式或文件時，在 GitHub 的 `work` 分支選擇主題資料夾，再點 **Add file → Upload files**。
 
 [雙層平板範例](#用雙層介電質平板驗證二維網格)可讀取二維繪圖匯出的網格，驗證電場與介面電荷。[鏡像法範例](#用鏡像法檢查畫布大小)可比較網格間距和接地外框對電容、電場的影響。
+
+## 二維矽 PN 接面
+
+在倉庫根目錄執行[二維漂移擴散範例](examples/pn2d.py)。4 × 1 µm 矽片左 P 右 N，左端分別使用整邊和下半邊歐姆接觸，右端整邊接地。從熱平衡分開掃描到 −0.2 V 與 +0.4 V。預設開啟 SRH，可加 `--no-srh` 關閉。
+
+```sh
+python3 -B -m examples.pn2d --nx 40 --ny 10 > pn2d-rect.json
+python3 -B -m examples.pn2d --nx 40 --ny 10 --triangles > pn2d-tri.json
+```
+
+兩個分段數都用正偶數。交錯三角網格要求 Δx ≥ Δy/2。讀取 `cases.full`、`cases.lower_half` 的 `status`。成功列的 `anode_A_m`、`cathode_A_m` 以流入元件為正，乘上出平面厚度（m）得到 A。接面截面電流 `cut_A_m` 沿 +x 為正。失敗列記錄原因，同方向後續點略過，程式以非零狀態退出。
+
+這版是 Python 的固定網格、等溫穩態模型，尚未接上 CAD 操作介面。[求解與讀取場值](docs/ARCHITECTURE.md#二維矽漂移擴散) · [驗證數據](docs/DEVELOPMENT_STATUS.md#二維矽漂移擴散)
 
 ## 二維靜電與一維 PN 的求解器比較
 

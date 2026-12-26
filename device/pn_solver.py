@@ -42,9 +42,10 @@ def _norm(x):
     return float(np.max(abs(x)))
 
 
-def _newton(initial, residual, jacobian, limit, linear_solver):
+def _newton(initial, residual, jacobian, limit, linear_solver, *, require_step=False):
     state = initial.copy()
-    update = 0.
+    # A new bias predictor can have a tiny scaled residual but unbalanced currents.
+    update = np.inf if require_step else 0.
     for k in range(limit+1):
         r = residual(state)
         err = _norm(r)

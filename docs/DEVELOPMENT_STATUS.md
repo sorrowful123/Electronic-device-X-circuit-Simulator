@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-26。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-26。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。現可執行[二維矽 PN 穩態掃描](#二維矽漂移擴散)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 **元件求解方法查表**　[28 個求解步驟](DEVICE_SOLVER_GUIDE.md)與 [18 則注意事項](decisions/scientific/SDR-0012-device-checks.md)按編號對照。基準 `device-solver@fc823b8` 僅整理文件。重跑 `python3 -B -W error -m unittest discover -q`（219 項）及 `python3 -B -W error -m tests.pn_convergence`（1 項整合驗收，78 個目標點）均通過，無失敗或跳過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²，詳見 [M3 數值表](#m3-一維矽-pn-接面)。M5 實機狀態未變。
 
@@ -18,10 +18,36 @@
 | M3 一維 PN 接面漂移擴散 | 已完成 · [熱平衡、正逆偏掃描、SRH、守恆和網格驗收](#m3-一維矽-pn-接面) | [基準假設](decisions/scientific/SDR-0002-pn.md)未用量測校準，尚未接入電路 |
 | M4 固定網格二維靜電與 CAD | 首版完成 · [直邊 CAD、固定體電荷、局部電極、面電荷與重建網格](#m4-固定網格二維靜電工作台) | GUI 尚未接曲邊、斜邊、取樣手繪或三角建網 |
 | M5 先驗一維 GPU 加速 | 進行中 · [百萬段 CPU 基準、分區、Ghost Cell 圖解與 Colab](#m5-一維分區與-ghost-cell)。[65,536 段 FGMRES 與 Block Jacobi](#m5-分區預條件器重用)已通過 CPU 和 Tesla T4 數值驗證 | 百萬段全域前綴和的 GPU 驗證及端到端加速比仍待測 |
-| 二維後續 · 編號待定 | Python 已驗固定非鈍角三角形及一組混合接縫。[矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)仍在 MVP 範圍 | 動態細分、自動三角化及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
+| 二維後續 · 編號待定 | [二維矽漂移擴散](#二維矽漂移擴散)可用 Python 解整邊與局部接觸。靜電已驗固定非鈍角三角形及一組混合接縫。[矩形四元樹與 CPU／實體 GPU 比較](decisions/scientific/SDR-0005-rectangular-poisson.md)仍在 MVP 範圍 | 動態細分、自動三角化及[接縫適用範圍](decisions/scientific/SDR-0001-discretization.md#接縫模板與格心通量的適用範圍)分開驗證 |
 | GUI 圖形使用者介面 | [PN 接面工作台](decisions/technical/TDR-0005-gui.md#一維-pn-接面工作台)、[一維 Poisson](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與對應的物理條件組裝，其他分支與長期平台待定 |
 
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路已有獨立版，[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)由另一分支負責，尚未耦合。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+
+## 二維矽漂移擴散
+
+**2026-12-26 · `device-solver@4747558` 後續**　[Python 求解器](ARCHITECTURE.md#二維矽漂移擴散)在固定網格聯立 Poisson、電子和電洞連續方程。[PN 範例](../examples/pn2d.py)用 4 × 1 µm 矽片，比較左端整邊和只接下半邊，右端整邊接地。開啟 SRH，從平衡分別掃至 −0.20 V 和 +0.40 V，每步 0.05 V。下表為 +0.40 V 的陽極電流及整邊接觸的跨維度檢查。
+
+| 網格 | x、y 分段 | 整邊（µA/m） | 下半邊（µA/m） | 整邊電流除以高度與同 x 分段 M3 的最大差，含全部 13 點（A/m²） |
+| --- | ---: | ---: | ---: | ---: |
+| 矩形 | 40 × 10 | 235.5060 | 218.2753 | 8.88×10⁻¹⁶ |
+| 交錯三角形 | 40 × 10 | 235.4989 | 217.9615 | 7.06×10⁻³ |
+| 矩形 | 80 × 20 | 234.8575 | 216.3469 | 1.99×10⁻¹³ |
+| 交錯三角形 | 80 × 20 | 234.8567 | 216.1878 | 8.36×10⁻⁴ |
+
+**觀察**　細矩形網格縮短接觸後，順偏電流降 7.88%，電流線在接觸端點附近集中。逆偏 −0.20 V 時兩組依序為 −2.5500×10⁻¹⁰、−2.4923×10⁻¹⁰ A/m。+0.40 V 下，局部接觸的矩形網格加密後，垂直邊上的最大 |Jy| 從 569 增至 839 A/m²。整邊細網格的最大 |Jy| 小於 6×10⁻¹³ A/m²。應分開檢查端電流、固定區域的平均值及端點峰值。上表只驗離散解的一致性，未證明峰值收斂或製程準確度。詳見[模型及驗收門檻](decisions/scientific/SDR-0002-pn.md#二維矽漂移擴散)。
+
+**驗證**　4 組網格 × 2 組接觸 × 13 個工作點共 104 點全數通過。無因次殘差最大 5.05×10⁻¹⁷ 以內。陽極與接面截面電流差、兩端電流和的絕對值均 ≤ 1.63×10⁻¹⁹ A/m，自由頂點不平衡量的絕對值之和 ≤ 3.03×10⁻¹⁷ A/m。以解析導數、稀疏 AD、有限差分交叉檢查 Jacobian。獨立審查後加入偏壓改變時至少一次 Newton 修正與極小偏壓回歸，重跑四份 JSON 內容一致。全套 295 項含新測試 13 項，另有 1 項一維整合驗收（78 點），均通過，無失敗或跳過。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m tests.pn_convergence
+for nx in 40 80
+do
+    python3 -B -W error -m examples.pn2d --nx "$nx" --ny "$((nx/4))" > "rect-$nx.json"
+    python3 -B -W error -m examples.pn2d --nx "$nx" --ny "$((nx/4))" --triangles > "tri-$nx.json"
+done
+```
 
 ## 跨案例 Krylov 比較
 
