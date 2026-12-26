@@ -2,9 +2,11 @@
 
 **2026-12-26 · `compact-ml` · 緊湊模型與神經網路**
 
-自 `3178eec` 接續，新增[第 2 冊互動圖解](../參考用/other/MOSFET-compact-model-interactive.html)和[算例畫面](figures/compact-model.png)。直接切換弱反轉、零汲源電壓或交換源汲，可比較電流與電荷分布。採方法 A，參數見[第 2 冊](../參考用/other/MOSFET-compact-model-notes-02.pdf)第 11 頁，公式索引在第 21 頁。圖解是研究筆記的獨立附件，沒有接入共用核心、GUI 或電路。無已知待併入變更。執行 `python3 -B -m unittest -v tests.compact_model_browser`，5 項通過。[驗算範圍與瀏覽器限制](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。
+接續第 2 冊[互動圖解](../參考用/other/MOSFET-compact-model-interactive.html)，已同步 Berkeley 原始碼 `476a12e` 和手冊 `af0d927`。自 `64c804e` 建立[獨立算例](../examples/bsim3_compare)，本次補上單曲線校準、保留驗證與控制實驗。先讀[第 3 冊](../參考用/other/MOSFET-compact-model-notes-03.pdf)和[實驗報告](bsim3-comparison.md)。執行 `python3 -B -W error -m examples.bsim3_compare --output /tmp/bsim3-study` 可重新產生 18 條曲線。自動測試 133 項及互動圖 5 項通過，詳見[進度](DEVELOPMENT_STATUS.md#緊湊模型與神經網路)。無已知待併入變更，提交及遠端狀態以 Git 為準。
 
-下一步建議先檢查不同基板偏壓下的反轉電荷與閘壓導數，評估是否需要放寬固定等效厚度。非平衡參考需另列電子與電洞準費米電位的假設。原提問中的「偏電荷」原意仍待確認。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 只確認研究方向，候選公式、BSIM3 模型卡、VAE 與 PINN 架構均未選定。只在 `compact-ml` 提交及推送。元件求解器由 `device-solver` 另行開發，修改共用數學核心、GUI 或跨模組介面前先與負責人討論。以下為原開發線的歷史交接。
+長通道在高閘壓、低汲壓時，通道電荷量接近但電流相差約 63%。建議先以低汲壓電流和跨導檢查一個簡單的垂直場遷移率修正，再分開驗證基板效應、短通道和飽和輸出電導。現有資料只支持 ngspice 44.2 內建 BSIM3v3.3.0 的示範卡比較。缺少手冊第 7 章對應的製程卡與原始量測資料。[SDR-0003](decisions/scientific/SDR-0003-variation.md) 尚未選定正式模型、VAE 或 PINN 架構。非平衡電荷的準費米電位假設及「偏電荷」原意待釐清。
+
+只在 `compact-ml` 提交及推送。元件求解器由 `device-solver` 另行開發，修改共用數學核心、GUI 或跨模組介面前先與負責人討論。以下為原開發線的歷史交接。
 
 **2026-12-23 · 開發線 `work` · 二維繪圖與靜電驗證**
 

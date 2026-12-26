@@ -20,6 +20,11 @@ class Sweep:
     fixed: float
     vb: float = 0.
     capmod: int = 3
+    flat_mu: bool = False
+
+    @property
+    def control(self):
+        return self.capmod != 3 or self.flat_mu
 
 
 WIDTH = 20e-6
@@ -37,6 +42,7 @@ def sweeps():
         for gate in (.6, 1.2, 2., 3.3):
             yield Sweep(f"{channel}_out{round(10*gate)}", length, "vd", gate)
     yield Sweep("long_cap2", 5e-6, "vg", .05, capmod=2)
+    yield Sweep("long_flat_mu", 5e-6, "vg", .05, flat_mu=True)
 
 
 SWEEPS = tuple(sweeps())
@@ -83,6 +89,8 @@ def deck(sweep):
     card = Path(__file__).with_name("demo.mod").read_text(encoding="ascii")
     if sweep.capmod == 2:
         card = card.replace("capmod=3", "capmod=2")
+    if sweep.flat_mu:
+        card += "+ ua=0 ub=0 uc=0\n"
     return [
         "BSIM3 single NMOS " + sweep.name,
         f"vg g 0 {sweep.fixed if sweep.axis == 'vd' else 0}",

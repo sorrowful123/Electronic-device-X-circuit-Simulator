@@ -1,0 +1,235 @@
+\RequirePackage{fix-cm}
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=20mm,top=22mm,bottom=21mm,headheight=22pt,headsep=6pt,footskip=29pt]{geometry}
+\usepackage{fontspec,amsmath,amssymb,booktabs,array,tabularx,fancyhdr}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{hyperref,bookmark}
+\setmainfont{Noto Sans CJK TC}[BoldFont=Noto Sans CJK TC Bold]
+\newfontfamily\ser{Noto Serif CJK TC}[BoldFont=Noto Serif CJK TC Bold]
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip = 0pt plus 0.8pt
+\definecolor{ink}{HTML}{182F47}
+\definecolor{deep}{HTML}{102C44}
+\definecolor{teal}{HTML}{007772}
+\definecolor{amber}{HTML}{B7441D}
+\definecolor{fog}{HTML}{EDF5F5}
+\definecolor{faint}{HTML}{F1F5F8}
+\definecolor{sky}{HTML}{A5EADC}
+\definecolor{rust}{HTML}{FFAE76}
+\definecolor{grey}{HTML}{496478}
+\definecolor{line}{HTML}{C7D9DC}
+\definecolor{warm}{HTML}{FFF2E7}
+\hypersetup{unicode=true,colorlinks=true,linkcolor=teal,urlcolor=teal,pdftitle={MOSFET 緊湊模型筆記｜長通道候選式與 BSIM3v3.3.0},pdfauthor={Electronic Device × Circuit Simulator / compact-ml},pdfsubject={從反轉電荷、電流到小訊號導數},pdfdisplaydoctitle=true,bookmarksopen=true}
+\setlength\parindent{0pt}\setlength\parskip{5pt}
+\setlength\tabcolsep{6pt}
+\setlength\abovedisplayskip{5pt}\setlength\belowdisplayskip{5pt}
+\setlength\abovedisplayshortskip{3pt}\setlength\belowdisplayshortskip{4pt}
+\renewcommand\arraystretch{1.4}
+\renewcommand\baselinestretch{1.20}
+\setlength\emergencystretch{1em}
+\raggedbottom\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\color{teal}\fontsize{8.4}{11}\selectfont\bfseries COMPACT MODEL \ \ / \ \ MOSFET 研究筆記}
+\fancyhead[R]{\fontsize{8.4}{11}\selectfont\hyperlink{toc}{回到目錄}\quad\textcolor{grey}{compact-ml \enspace · \enspace Vol. 3}}
+\fancyfoot[L]{\color{grey}\fontsize{8.6}{10}\selectfont NMOS \quad / \quad 同條件數值對照 \quad · \quad 2026.12.26}
+\fancyfoot[R]{\color{teal}\small\bfseries \ifnum\value{page}<10 0\fi\thepage\enspace / \enspace \pageref*{last}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .5pt\hfill}}
+\newcommand{\hd}[3]{\clearpage\pdfbookmark[0]{#2}{#1}\hypertarget{#1}{}{\color{teal}\bfseries\fontsize{9.4}{12}\selectfont #3\par}\vspace{1mm}{\ser\color{deep}\bfseries\fontsize{20.7}{27}\selectfont #2\par}\vspace{1mm}}
+\newcommand{\sub}[1]{\par\vspace{2mm}{\color{teal}\bfseries\fontsize{13.4}{17}\selectfont #1\par}\nopagebreak}
+\newcommand{\capn}[1]{{\par\color{grey}\fontsize{9.4}{12.8}\selectfont #1\par}}
+\newcommand{\tip}[3][fog]{\par\vspace{2mm}\begingroup\setlength\fboxsep{10pt}\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-20pt\relax}\fontsize{10.4}{14.6}\selectfont\textcolor{deep}{\bfseries #2}\quad #3\end{minipage}}\par\endgroup}
+\newcommand{\num}[2]{\begin{equation}\label{#1}#2\end{equation}}
+\newcommand{\key}[2]{\begin{equation}\label{#1}\color{teal}\boxed{\displaystyle #2}\end{equation}}
+\newcommand{\eqn}[1]{式\,\eqref{#1}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\dv}[2]{\frac{\dd #1}{\dd #2}}
+\newcommand{\si}{\varepsilon_{\rm si}}
+\newcommand{\co}{C_{\rm ox}}\newcommand{\cdp}{C_{\rm dep}}
+\newcommand{\thm}{U_T}
+\newcommand{\Qinv}{Q_{\rm inv}}\newcommand{\Qdep}{Q_{\rm dep}}\newcommand{\Qsc}{Q_{\rm sc}}
+\newcommand{\Is}{I_{\rm spec}}
+\newcommand{\vp}{V_P}\newcommand{\ps}{\psi_s}
+\newcommand{\tabhead}{\rowcolor{fog}}
+\newcommand{\fig}[1]{\par\vspace{2mm}\noindent\makebox[\linewidth][c]{#1}\par}
+\newcommand{\toPage}[2]{\hyperlink{#1}{#2}}
+\newcommand{\smalltxt}{\fontsize{10}{13.3}\selectfont}
+\newcommand{\route}[3]{\vspace{1.35mm}\hyperlink{#1}{\textbf{#2}\hspace{5mm}\textcolor{ink}{#3}}\par}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\rules}{\arrayrulecolor{line}}
+\newcommand{\degc}{\,\mathrm{K}}
+\tikzset{ax/.style={-{Stealth[length=2.2mm]},color=grey,line width=.7pt},lb/.style={text=ink,font=\small},gridl/.style={line width=.38pt,color=line},dline/.style={dashed,line width=.65pt,color=grey}}
+\begin{document}\color{ink}
+
+\setcounter{equation}{120}
+\newcommand{\chart}[1]{\fig{\includegraphics[width=\linewidth]{figures/bsim3/#1.png}}}
+\newcommand{\um}{\,\mu{\rm m}}
+\newcommand{\us}{\,\mu{\rm S}}
+\newcommand{\ua}{\,\mu{\rm A}}
+\newcommand{\vsat}{V_{\rm dsat}}
+\newcommand{\ve}{V_{\rm dseff}}
+\newcommand{\veff}{V_{\rm gsteff}}
+\newcommand{\qch}{Q_{\rm ch}}
+\newcommand{\gds}{g_{\rm ds}}
+\newcommand{\vds}{V_{\rm DS}}
+\newcommand{\vg}{V_{\rm GS}}
+\hd{toc}{電流接近，放大器就會一樣嗎？}{第三冊 \quad / \quad 長通道候選式與 BSIM3v3.3.0 \qquad FIRST COMPARISON}
+取一顆寬 $20\um$、長 $5\um$ 的 NMOS，將源極、基板接地。固定 $\vg=1.2$ V、$\vds=3.3$ V，比較第 2 冊的候選式和 BSIM3。這個偏壓點沒參與校準。
+\par\vspace{2mm}
+{\rules\begin{tabularx}{\linewidth}{Yrr}
+\tabhead 同一工作點 & BSIM3 示範卡 & 長通道候選式\\
+通道電流 $I_D$（$\mu$A）& 51.374 & 50.591\\\midrule
+跨導 $g_m$（$\mu$S）& 200.17 & 226.86\\\midrule
+輸出電導 $\gds$（$\mu$S）& 1.131 & $\approx 0$\\\midrule
+內在閘極電容 $C_{GG}$（fF） & 290.37 & 272.95\\\bottomrule
+\end{tabularx}}
+\sub{把汲極電壓再推高一點}
+兩條曲線在此處的電流只差 $1.52\%$。如果汲極電位微升，BSIM3 的電流還會增加，候選式的電流幾乎不動。只看一個直流值，會忽略這條切線。
+\key{small}{\Delta I_D \simeq g_m\,\Delta V_G+\gds\,\Delta V_D
+\qquad (\Delta V_S=\Delta V_B=0)}
+對有電阻負載的共源級，忽略其他小訊號路徑時，增益為 $-g_m/(1/R_D+\gds)$。負載電阻越大，輸出電導越重要。這是局部線性化的推論，本次只模擬單顆電晶體。
+\sub{閱讀路線 \quad / \quad 點選跳頁}
+\route{channel}{02}{先從兩個端點的反轉電荷看出候選式的限制}
+\route{position}{03}{回到電荷片，看看三角形和 40／60 分配之間的關係}
+\route{origin}{04}{BSIM3 如何分別處理閘極控制、遷移率與輸出電導}
+\route{fit}{05}{只用一條轉移曲線，其他偏壓和尺寸留作驗證}
+\route{out}{06}{從曲線的高度讀到斜率，再看短通道}
+\route{ctrl}{07}{控制實驗分開看輸運、電容與電荷分配}
+\route{audit}{08}{檢查誤差、重跑實驗與後續研究}
+\tip[warm]{證據的範圍}{參考曲線由 ngspice 44.2 內建的 BSIM3v3.3.0 產生。手冊提供測試條件，示範卡採預設值與明列的研究設定。缺少同製程的完整參數卡與原始量測資料，因此這一冊只比較兩個模型。}
+
+\hd{channel}{從兩個電荷看出飽和區的限制}{01 \quad / \quad 回到第 2 冊式（51）至（84）\qquad CHARGE AND CURRENT}
+令 $V_G,V_D,V_S,V_B$ 是相對同一個零點的端點電位。第 2 冊方法 A 用一個參考閘基電壓 $V_R$、固定斜率因子 $n$ 和遷移率 $\mu$ 描述通道。$U_T=kT/e$，$\co$ 是單位面積氧化層電容。先算出閘極控制量，再在通道兩端各解一次正根。
+\num{pinch}{V_P=\frac{V_G-V_B-V_R}{n},\qquad u_j=\frac{V_P-(V_j-V_B)}{U_T},\quad j=s,d}
+\key{root}{q_j+\ln q_j=1+u_j,\qquad Q_{{\rm inv},j}=-n\co U_T q_j}
+$q_j$ 是無因次正數，$Q_{{\rm inv},j}$ 是帶負號的電子面電荷密度。左式隨 $q_j$ 單調增加，所以正根唯一。$u_j=0$ 時 $q_j=1$。在弱反轉，$q_j\ll1$，忽略加法項 $q_j$ 後可見指數關係 $q_j\simeq\exp(1+u_j)$。
+\sub{為什麼汲端的電荷會決定輸出電導？}
+固定幾何與溫度，將漂移與擴散合併積分。電流就是源端和汲端兩個函數值的差。
+\num{current}{I_D=I_{\rm spec}\,[F(q_s)-F(q_d)],\quad F(q)=q^2+2q,\quad I_{\rm spec}=\frac{\mu n\co W}{2L}U_T^2}
+對\eqn{root} 微分，得 $\dd q/\dd u=q/(1+q)$。又因 $F'(q)=2(1+q)$，兩者相乘只留下 $2q$。固定其他端點時，$V_D$ 只會改變 $u_d$。
+\key{slope}{g_m=\frac{2I_{\rm spec}}{nU_T}(q_s-q_d),\qquad
+\gds=\frac{2I_{\rm spec}}{U_T}q_d}
+汲極電壓升高，$u_d$ 下降。汲端電荷一旦進入指數尾端，$\gds$ 就跟著迅速趨近零。此時源端仍可維持大量電子，電流可以很大。兩件事同時成立。
+\sub{通道長度縮短十倍時}
+在相同偏壓和固定參數下，\eqn{pinch} 與\eqn{root} 都沒有 $L$。所以模型必然預測
+\num{scale}{\frac{I_D(0.5\um)}{I_D(5\um)}=10\qquad (I_D\ne0)}
+\tip{這是可檢驗的預測}{一次擬合後固定參數，改變長度。如果參考電流的比值隨偏壓改變，單獨重調一個共用的常數遷移率無法修正這個比例。}
+
+\hd{position}{電荷對電壓線性，對位置也線性嗎？}{02 \quad / \quad 電荷片的形狀 \qquad CHANNEL PROFILE}
+把垂直方向的反轉電子積成面電荷，仍然保留沿通道的位置變化。取 $x=0$ 為源端、$x=L$ 為汲端。做一個簡化的強反轉實驗，令 $V$ 是通道電位相對源端的增加量，$V_*$ 是源端可用的過驅電壓，$Q_0$ 是源端電荷密度量值。
+\num{line}{|Q(x)|=Q_0\left(1-\frac{V(x)}{V_*}\right),\qquad
+ I_D=W\mu |Q(x)|\,\dv{V}{x}}
+在固定遷移率、忽略擴散的穩態近似下，各截面必須通過同樣的電流。電荷越少，電位就得上升得越快。把右式從源端積到 $x$，再除以積到汲端的結果。令 $r=|Q(L)|/Q_0$。
+\key{profile}{\frac{x}{L}=\frac{1-(1-V(x)/V_*)^2}{1-r^2}
+ \quad\Longrightarrow\quad \frac{|Q(x)|}{Q_0}=\sqrt{1-(1-r^2)\frac{x}{L}}\quad(0\le r<1)}
+\fig{\begin{tikzpicture}[x=5.65cm,y=4.25cm]
+\foreach \o in {0,1.41}{
+\begin{scope}[shift={(\o,0)}]
+\foreach \y in {.25,.5,.75,1}{\draw[gridl] (0,\y)--(1,\y);}
+\foreach \x in {.25,.5,.75,1}{\draw[gridl] (\x,0)--(\x,1);}
+\draw[ax] (0,0)--(1.09,0);\draw[ax](0,0)--(0,1.12);
+\foreach \x/\t in {0/0,.5/0.5,1/1}{\node[lb,below] at (\x,0){$\t$};}
+\foreach \y/\t in {.5/0.5,1/1}{\node[lb,left] at (0,\y){$\t$};}
+\end{scope}}
+\draw[very thick,teal] (0,1)--(1,0);
+\fill[teal] (.5,.5)circle(2pt);
+\node[lb,above right] at (.48,.52){$0.50$};
+\node[lb] at (.5,-.19){電位變化 $V/V_*$};
+\node[lb] at (.5,1.22){\bfseries A \quad 電荷對電位};
+\node[lb,rotate=90] at (-.22,.55){$|Q|/Q_0$};
+\begin{scope}[shift={(1.41,0)}]
+\draw[amber,thick,dashed] (0,1)--(1,0);
+\draw[very thick,teal] plot[domain=0:1,samples=101] ({1-\x*\x},\x);
+\fill[teal] (.5,.7071)circle(2pt);
+\node[lb,above right] at (.47,.71){$0.707$};
+\node[lb] at (.5,-.19){通道位置 $x/L$};
+\node[lb] at (.5,1.22){\bfseries B \quad 電荷對位置};
+\node[lb,rotate=90] at (-.22,.55){$|Q|/Q_0$};
+\end{scope}
+\end{tikzpicture}}
+\capn{圖 1 \quad 取 $r\to0$ 的理想極限。圖 B 的橘虛線是假設電荷對位置線性會得到的三角形。綠實線用同一條電流連續條件求得。這張示意圖使用簡化強反轉模型。}
+\sub{這條彎曲的線和 40／60 有關嗎？}
+用位置權重將通道電荷分給汲端，令 $\xi=x/L$。三角形給出 $1/3$，而根號曲線給出
+\num{part}{\frac{Q_D}{\qch}=\frac{\int_0^1\xi\sqrt{1-\xi}\,\dd\xi}
+ {\int_0^1\sqrt{1-\xi}\,\dd\xi}=\frac{4/15}{2/3}=\frac25}
+\tip{極限的用途}{理想夾止點處的場會發散，因此不能用這條式子描述汲端局部高場。保留擴散後，端點仍有正根，電荷分配要由實際分布重算。第 7 頁圖 D 就能看到差異。}
+
+\hd{origin}{BSIM3 在哪些地方多做了計算？}{03 \quad / \quad 手冊第 3 章與 Berkeley 原始碼 \qquad MODEL STRUCTURE}
+\sub{閘極先改變反轉，再影響輸運}
+BSIM3 先將基板偏壓、幾何與汲極電場的影響放入臨界電壓 $V_{\rm th}$，再平滑求出有效過驅電壓 $\veff$。手冊式（3.1.14–15）用下式近似沿通道的電荷密度，$V_F(y)$ 是通道準費米電位相對源端的變化。這裡取電荷量值。
+\num{charge}{|Q_{\rm ch}(y)|=|Q_{\rm ch,s0}|\left(1-\frac{V_F(y)}{V_b}\right),\qquad
+ V_b=\frac{\veff+2U_T}{A_{\rm bulk}}}
+這裡的 $V_b$ 是手冊的電壓尺度，請和基板端點電位 $V_B$ 分開讀。即使電荷對 $V_F$ 是線性的，$V_F$ 對位置 $y$ 也未必線性，通道電荷沒有預設的三角形。
+\sub{電荷更多，每個電子也可能移動得更慢}
+本次採用 mobMod = 1。以下將程式的一般分支寫成兩步，$E_*$ 是模型採用的場尺度。$U_A,U_B,U_C$ 為遷移率模型係數。
+\num{field}{E_*=\frac{\veff+2V_{\rm th}}{t_{\rm ox}},\qquad
+ D=E_*(U_A+U_C V_{\rm bseff}+U_B E_*)}
+\key{mob}{\mu_{\rm eff}=\frac{\mu_0(T)}{1+D}\qquad(D\geq-0.8)}
+原始碼在另一側另作平滑延伸。若只將三個係數設為零，\eqn{mob} 的分母回到 1，速度飽和與輸出電導的其他機制仍然存在。這就是第 7 頁的第一組對照。
+\sub{飽和後，外加汲壓還能從哪裡影響電流？}
+令 $t=\vsat-\vds-\delta$。手冊式（3.6.4）用具有電壓單位的 $\delta$ 平滑連接兩區。
+\num{smooth}{\ve=\vsat-\tfrac12\left(t+\sqrt{t^2+4\delta\vsat}\right),\qquad
+ \Delta V=\vds-\ve}
+將手冊式（3.6.1）中的通道電流及串聯電阻項合記為 $I_{\rm base}$，可看出
+\num{early}{I_D=I_{\rm base}(\ve)\left(1+\frac{\Delta V}{V_A}\right)
+ \left(1+\frac{\Delta V}{V_{\rm ASCBE}}\right)}
+即使 $\ve$ 已趨近飽和值，額外汲壓仍會進入電流式。$V_A$ 含通道長度調變、汲極引致能障降低等影響，各項也可能隨偏壓改變。單一斜率無法分辨每項貢獻。
+\capn{對讀 b3ld.c 第 540、604–641、733–777、889–902、1122–1136 行。上式只展示計算結構，數值由 ngspice 的完整實作給出。}
+
+\hd{fit}{只用一條曲線的一部分校準}{04 \quad / \quad 相同的偏壓、尺寸與溫度 \qquad TRANSFER CURVES}
+取 $W=20\um$、$L=5\um$、$t_{\rm ox}=9$ nm、$T=300.15$ K。固定 $V_D=0.05$ V、$V_S=V_B=0$。將圖 A 的淡綠區每隔 10 mV 取樣，範圍 $0.10$ 至 $1.20$ V，扣除和輸出曲線交會的 $0.60$、$1.20$ V，共 109 點。只對通道電流取對數擬合。
+\num{fitloss}{\min_{V_R,n,\mu}\;\frac1{109}\sum_{i=1}^{109}
+ \left[\log_{10}\frac{I_{D,i}^{\rm candidate}}{I_{D,i}^{\rm BSIM3}}\right]^2}
+\chart{transfer}
+\capn{圖 2 \quad 上排為對數電流軸，每一大格相差千倍。下排使用線性軸，右圖的縱軸範圍是左圖的十倍。藍實線為 BSIM3，綠虛線為候選式。圖 B、C、D 都沒參與校準。}
+\sub{固定這三個數字，換一個工作條件}
+\num{fitparams}{V_R=0.776539\ {\rm V},\qquad n=1.36723,\qquad\mu=0.0538500\ {\rm m^2/(V\,s)}}
+校準區的對數均方根差為 0.02826 dec。$V_R$ 是\eqn{root} 所定義的參考點，和 BSIM3 的 VTH0 各有自己的定義。這裡也沒有把 $n$ 直接設為 NFACTOR。
+\tip{從圖 B 讀基板效應}{只把基板降到 $-1$ V，在 $\vg=1.2$ V，BSIM3 預測 $3.626\ua$，候選式為 $1.974\ua$。固定 $n$ 限制了基板偏壓對源端電荷的影響，接下來要分開檢查耗盡曲率及反轉電荷近似。}
+
+\hd{out}{整條輸出曲線揭露了什麼？}{05 \quad / \quad 輸出電導與跨導效率 \qquad SMALL SIGNAL}
+固定 $V_G=1.2$ V，從 $V_D=0$ 掃到 $3.3$ V。請先看左上兩條曲線在哪裡相遇，再看左下同一段偏壓的斜率。右上只改變通道長度，右下則切回掃閘壓。
+\chart{output}
+\capn{圖 3 \quad 左下使用對數軸。綠虛線越過圖框下緣後仍往零下降。右下為每安培偏壓電流能得到的跨導，電流為零時不取比值。}
+\sub{為什麼弱反轉區的跨導效率有平臺？}
+將\eqn{slope} 除以\eqn{current}，只要 $I_D\ne0$，共同的 $q_s-q_d$ 就消去。
+\key{efficiency}{\frac{g_m}{I_D}=\frac{2}{nU_T(2+q_s+q_d)}
+ \ \xrightarrow[q_s,q_d\ll 1]{}\ \frac{1}{nU_T}\simeq 28.28\ {\rm V}^{-1}}
+弱反轉斜率相近，不能保證高閘壓電流也接近。左下在 $\vds=3.3$ V，候選式的解析 $\gds$ 約 $4.89\times10^{-55}$ S。雙精度直接相減已看不到這麼小的斜率，電路上可視為零。BSIM3 則仍有 $1.131\us$。
+\tip[warm]{改變長度的驗證}{在同一組端點偏壓，通道縮短十倍後，BSIM3 的電流從 $51.374$ 升至 $384.65\ua$，只增加到原來的 7.49 倍。候選式由 $50.591$ 升至 $505.91\ua$，恰好十倍。短通道電流高估約 $31.5\%$。}
+
+\hd{ctrl}{電流的差距來自電荷還是輸運？}{06 \quad / \quad 兩個獨立的控制實驗 \qquad SENSITIVITY}
+沿用長通道。圖 A 至 C 均固定 $\vds=0.05$ V、$V_B=0$，只改變 BSIM3 的指定設定。圖 D 改掃汲壓。整頁都沿用\eqn{fitparams}，沒有重新擬合。
+\chart{controls}
+\capn{圖 4 \quad 橘點線的意義分兩組。A、B 將 $U_A,U_B,U_C$ 歸零。C 保留原來的遷移率，單獨由 capMod = 3 切換至 2。D 只比較兩個原模型，兩端等電位時汲端分得一半電荷。}
+\sub{A、B \quad 高閘壓的電荷已很接近，電流卻差了六成}
+$\vg=3.3$ V 時，BSIM3 和候選式的通道電荷量值分別為 913.9、911.6 fC，電流卻為 60.2、98.2 $\mu$A。僅關閉\eqn{field} 的遷移率修正後，BSIM3 電流升至 $127.9\ua$。優先檢查遷移率有實驗依據，但這次切換仍無法單獨決定誤差來源。
+\sub{C、D \quad 直流電流相同，充電行為仍可不同}
+在 $\vg=1.2$ V，BSIM3 切換電容模型後 $C_{GG}$ 從 355.7 變成 382.1 fF，$I_D$ 維持 $13.708\ua$。候選式為 356.9 fF。capMod = 3 用電荷重心距離 $T_{\rm cen}$ 修正電容。
+\num{centroid}{C_{\rm cen}=\frac{\si}{T_{\rm cen}},\qquad
+ C_{\rm ox,eff}=\frac{\co C_{\rm cen}}{\co+C_{\rm cen}},\qquad C_{ij}=\frac{\partial Q_i}{\partial V_j}}
+\capn{手冊第 4.3、4.4 節。電荷重心和第 2 冊用濃度積分定義的等效厚度是不同的量。切換 capMod 也會改變其他電荷公式。圖 D 於 $\vds=3.3$ V 分別為 40.00\% 和 38.83\%。}
+
+\hd{audit}{保留曲線、誤差與下一步}{07 \quad / \quad 如何重做這個實驗 \qquad REPRODUCIBILITY}
+\label{last}
+\sub{換一段偏壓，差距有多大？}
+低閘壓看 $0.10$ 至 $0.50$ V，以十進對數衡量倍數誤差。兩邊都至少 $10^{-15}$ A 才計入。高閘壓看 $1.50$ 至 $3.30$ V，用參考電流均方根作為尺度。下面各列 $V_B=V_S=0$。
+\num{metric}{E_{\rm low}={\rm RMS}\left[\log_{10}\frac{I_{\rm cand}}{I_{\rm ref}}\right],\qquad
+ E_{\rm high}=\frac{{\rm RMS}(I_{\rm cand}-I_{\rm ref})}{{\rm RMS}(I_{\rm ref})}}
+{\rules\begin{tabularx}{\linewidth}{Yrrr}
+\tabhead 長度與用途 & 汲壓（V） & $E_{\rm low}$（dec） & $E_{\rm high}$\\
+$5\um$，含校準點的曲線 & 0.05 & 0.0286 & 47.45\%\\\midrule
+$5\um$，保留驗證 & 3.30 & 0.0477 & 71.24\%\\\midrule
+$0.5\um$，保留驗證 & 0.05 & 1.5562 & 64.84\%\\\midrule
+$0.5\um$，保留驗證 & 3.30 & 1.0535 & 135.77\%\\\bottomrule
+\end{tabularx}}
+\capn{第一列高閘壓區是同一條曲線上的外推。表中百分比是整段電流的正規化均方根差，不能解讀為每一點都高估相同百分比。零汲壓另看絕對差，8 條輸出曲線皆為 0 A。}
+\sub{重跑和查核}
+在專案根目錄執行下列指令。需要 Python、NumPy、SciPy、Matplotlib、中文字型與 libngspice。逐點電流使用元件通道讀值，避免電源支路內的接面及數值導通分量。
+\par{\small\ttfamily python3 -B -m examples.bsim3\_compare --output /tmp/bsim3-study\par}
+使用 1 mV 間距掃描 18 組曲線，以五點差分檢查各掃描方向的電流及電荷導數。以該導數內點峰值歸一化，最大偏差 $2.34\times 10^{-5}$ 以內。每 10 mV 匯出一筆，共 5,958 筆。詳細偏壓與誤差索引見 docs/bsim3-comparison.md。
+\sub{建議的實驗順序}
+先以低汲壓的 $I_D$ 和 $g_m$ 檢驗一個可解釋的遷移率修正。再用保留的長度、基板偏壓和輸出斜率分辨其他機制。若要比較真實元件，應取得同一製程的參數卡和量測資料，另外留出未參與設計的元件。
+\tip{來源與致謝}{UC Berkeley BSIM Research Group，BSIM3v3.3 Manual，2005，第 3、4、7 章與附錄 A，以及 BSIM3v3.3.0 的 b3ld.c、b3set.c、b3temp.c。手冊圖 7-1 的氧化層厚度取代 15 nm 預設值。原始碼供核對公式，執行版本為 ngspice 44.2 內建模型。}
+\end{document}
