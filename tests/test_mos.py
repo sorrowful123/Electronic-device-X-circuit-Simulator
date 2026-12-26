@@ -3,6 +3,7 @@
 import unittest
 
 import numpy as np
+from scipy.sparse.linalg import cg
 
 from device.mos import COX, EPS_OX, MOSCapacitor, NA, TOX, reference
 from device.pn import EPS, NI, Q
@@ -14,7 +15,7 @@ class ReferenceTests(unittest.TestCase):
         flat = reference(0.)
         self.assertEqual((flat.surface, flat.charge), (0., 0.))
         self.assertAlmostEqual(flat.capacitance, .0018537146, places=10)
-        for gate in (-1e-10, 1e-10):
+        for gate in (-1e-10, 1e-10, -1e-35, 1e-35):
             point = reference(gate)
             self.assertGreater(point.charge*gate, 0.)
             self.assertAlmostEqual(point.charge/gate, flat.capacitance, delta=1e-11)
@@ -50,6 +51,31 @@ class MOSSolveTests(unittest.TestCase):
         for gate in (-1e-14, 1e-14):
             point = device.solve(gate, flat)
             self.assertAlmostEqual(point.charge/gate, flat.capacitance, delta=1e-12)
+
+    def test_return_to_flatband_from_biased_point(self):
+        for cells in (0, 5):
+            device = MOSCapacitor(oxide_cells=cells)
+            for bias in (-.025, .025):
+                previous = device.solve(bias)
+                flat = device.solve(0., previous)
+                with self.subTest(cells=cells, bias=bias, gate=0.):
+                    self.assertEqual((flat.charge, flat.surface), (0., 0.))
+                for gate in (-1e-19, -1e-14, 1e-14, 1e-19):
+                    with self.subTest(cells=cells, bias=bias, gate=gate):
+                        point = device.solve(gate, previous)
+                        self.assertAlmostEqual(point.charge/gate, flat.capacitance, delta=1e-12)
+
+    def test_small_gate_with_absolute_linear_tolerance(self):
+        def iterative(matrix, rhs):
+            step, info = cg(matrix, rhs, rtol=1e-13, atol=1e-10)
+            self.assertEqual(info, 0)
+            return step
+
+        for cells in (0, 5):
+            with self.subTest(cells=cells):
+                device = MOSCapacitor(oxide_cells=cells)
+                point = device.solve(-1e-14, linear_solver=iterative)
+                self.assertAlmostEqual(point.charge/point.gate, point.capacitance, delta=1e-11)
 
     def test_interface_half_cell_and_fields(self):
         device = MOSCapacitor(256, oxide_cells=5)

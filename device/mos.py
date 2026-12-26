@@ -1,7 +1,7 @@
 """Ideal 1D SiO₂ / p-Si MOS capacitor in thermal equilibrium (SI units)."""
 
 from dataclasses import dataclass
-from math import copysign, expm1, hypot, isfinite, log, sqrt
+from math import copysign, expm1, hypot, isfinite, log, sqrt, ulp
 from numbers import Integral
 
 import numpy as np
@@ -65,7 +65,8 @@ def reference(gate: float) -> Reference:
 
     # Tighten the bracket before evaluating the exponential at large biases.
     end = copysign(min(abs(gate)/VT, 100.), gate)
-    u = brentq(mismatch, min(0., end), max(0., end), xtol=1e-30)
+    # Let relative tolerance govern even when the entire bracket is tiny.
+    u = brentq(mismatch, min(0., end), max(0., end), xtol=ulp(0.))
     charge, slope = _first_integral(u)
     return Reference(VT*u, charge, COX*slope/(COX+slope))
 
@@ -145,26 +146,37 @@ class MOSCapacitor:
         """Damped Newton solve, with a converged point on this device as optional seed."""
         gate = _gate_voltage(gate)
         limit = _count(max_iterations, "max_iterations")
-        if previous is None:
+        if previous is not None and (not isinstance(previous, Point) or previous.device is not self):
+            raise ValueError("previous point must belong to this capacitor")
+        # Scale both the voltage unknown and Gauss's law by the same voltage.
+        # Otherwise an iterative solver's absolute tolerance can accept a
+        # zero step on a nonzero gate perturbation near flat band.
+        unit = min(VT, abs(gate)) or VT
+        ratio = unit/VT
+        # Prefer the nearer of the known flat-band solution and the supplied
+        # bias. An absolute Newton tolerance can swamp a tiny return voltage.
+        if previous is None or abs(gate) < abs(gate-previous.gate):
             initial = np.zeros(self._g.size-1)
             old_gate = 0.
         else:
-            if not isinstance(previous, Point) or previous.device is not self:
-                raise ValueError("previous point must belong to this capacitor")
-            initial = previous.psi[int(self.oxide_cells > 0):-1]/VT
+            initial = previous.psi[int(self.oxide_cells > 0):-1]/unit
             old_gate = previous.gate
 
-        def residual(u):
-            displacement = -self._g*np.diff(np.r_[gate, VT*u, 0.])
+        def residual(z):
+            displacement = -self._g*np.diff(np.r_[gate, unit*z, 0.])
             r = np.diff(displacement)
-            r[self._si] -= self._sheet(u)
-            return r/(COX*VT)
+            r[self._si] -= self._sheet(ratio*z)
+            return r/(COX*unit)
+
+        def jacobian(z):
+            return self._jacobian(ratio*z)
 
         with solver_trial(linear_solver):
-            u, count, error, change = _newton(initial, residual, self._jacobian, limit,
-                                               linear_solver, require_step=gate != old_gate)
+            z, count, error, change = _newton(initial, residual, jacobian, limit, linear_solver,
+                                              require_step=gate != old_gate)
+            u = ratio*z
             cap = self._capacitance(u, linear_solver)
-            volts = np.r_[gate, VT*u, 0.]
+            volts = np.r_[gate, unit*z, 0.]
             displacement = -self._g*np.diff(volts)
             charge, back = float(displacement[0]), -float(displacement[-1])
             silicon = float(self._sheet(u).sum())
