@@ -55,6 +55,20 @@ class TransistorTests(unittest.TestCase):
         self.assertGreater(measured[2], measured[1])
         self.assertGreater(measured[1], 1e4*measured[0])
 
+    def test_biased_contacts_remain_neutral_and_equipotential(self):
+        d = NMOS()
+        eq = d.equilibrium(.9)
+        p = d.solve(eq, .9, .05)
+        for contact, voltage in zip(d.contacts, (.05, 0., 0.)):
+            np.testing.assert_allclose(p.n[contact]*p.p[contact], NI**2, rtol=2e-14)
+            np.testing.assert_allclose(p.n[contact], eq.n[contact], rtol=2e-14)
+            np.testing.assert_allclose(p.p[contact], eq.p[contact], rtol=2e-14)
+            np.testing.assert_allclose(p.psi[d.offset+contact]-eq.psi[d.offset+contact],
+                                       voltage, atol=1e-14)
+            along = np.isin(d.edges, contact).all(axis=1)
+            np.testing.assert_array_equal(p.jn[along], 0.)
+            np.testing.assert_array_equal(p.jp[along], 0.)
+
     def test_jacobian_on_perturbed_state(self):
         d = NMOS(.5, 1)
         z = d.equilibrium(.75).state

@@ -8,7 +8,7 @@ from pathlib import Path
 QUICK = (0., .5, .9, 1.2)
 # These tolerances compare methods on identical meshes only.
 LIMITS = {"Id": (1e-15, 1e-4), "Is": (1e-15, 1e-4), "Ib": (1e-15, 1e-4),
-          "cut": (1e-15, 1e-4), "center_V": (2e-6, 0.),
+          "cut": (1e-15, 1e-4), "back_right": (1e-15, 1e-4), "center_V": (2e-6, 0.),
           "center_n": (0., 1e-4), "center_p": (0., 1e-4)}
 
 

@@ -22,13 +22,22 @@ def _attach(case, raw):
     vertical = vertical[np.argsort(i[vertical])]
     if len(horizontal) != ny*(nx-1) or len(vertical) != (ny-1)*nx:
         raise ValueError("expected rectangular transport mesh")
+    expected = {f"{k}_psi" for k, row in enumerate(case["points"]) if row["status"] == "ok"}
+    if {key for key in raw if key.endswith("_psi")} != expected:
+        raise ValueError("summary and field point sets mismatch")
     for k, row in enumerate(case["points"]):
         if row["status"] != "ok":
             continue
-        current = raw[f"{k}_jn"]+raw[f"{k}_jp"]
-        row["map"] = dict(psi=_encoded(raw[f"{k}_psi"][-nx*ny:]),
-                          n=_encoded(np.log10(raw[f"{k}_n"]*1e-6)),
-                          p=_encoded(np.log10(raw[f"{k}_p"]*1e-6)),
+        psi, n, p, jn, jp = (raw[f"{k}_{name}"] for name in ("psi", "n", "p", "jn", "jp"))
+        if (psi.shape != (nx*len(case["y_m"]),) or not n.shape == p.shape == (nx*ny,)
+                or not jn.shape == jp.shape == i.shape
+                or psi[case["probe"]] != row["center_V"] or n[nx//2] != row["center_n"]
+                or p[nx//2] != row["center_p"]):
+            raise ValueError(f"summary and fields mismatch at point {k}")
+        current = jn+jp
+        row["map"] = dict(psi=_encoded(psi[-nx*ny:]),
+                          n=_encoded(np.log10(n*1e-6)),
+                          p=_encoded(np.log10(p*1e-6)),
                           jx=_encoded(current[horizontal]), jy=_encoded(current[vertical]))
 
 

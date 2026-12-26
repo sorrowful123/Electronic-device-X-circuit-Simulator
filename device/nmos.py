@@ -112,6 +112,9 @@ class NMOS(_SiliconBox):
         # Store a = log(n/ni)-u + shift. Subtract shifts AFTER differencing
         # to resolve tiny quasi-Fermi drops in both conducting extensions.
         shift = self._right*(drain/VT)
+        # The entire back contact is grounded, including its right half.
+        # Its physical electron quasi-Fermi variable a-shift must vanish.
+        a[self.body] = shift[self.body]
         b[self.drain] = drain/VT
         v = u[self.offset:]
         i, j = self.edges.T
