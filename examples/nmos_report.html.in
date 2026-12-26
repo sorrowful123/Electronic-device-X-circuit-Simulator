@@ -1,0 +1,252 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二維 nMOS｜低汲壓實驗室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f9;color:#142942;font:15px/1.6 system-ui,"Noto Sans CJK TC",sans-serif}
+header{background:#10243c;color:white}main,.wrap{width:min(1190px,94%);margin:auto}
+.wrap,.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.wrap{padding:15px 0;font-size:13px}.brand{color:#85e5d2;font-weight:800;letter-spacing:2px}
+h1{font-size:clamp(25px,3vw,35px);margin:22px 0 2px;letter-spacing:-.5px}
+h2{font-size:18px;margin:0}p{margin:6px 0}.sub,small,footer{color:#516781;font-size:13px}
+.box,article{background:white;border-radius:14px;border:1px solid #d9e3ef;padding:18px;min-width:0}
+.box,.columns{margin:14px 0}.columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.controls,.metrics{display:grid;gap:18px;grid-template-columns:2fr 1fr 1fr 1fr}
+input,select{font:inherit;color:inherit;accent-color:#294cd8}select,.upload{padding:7px 10px;border:1px solid #cbd9e7;border-radius:7px;background:#f7faff;cursor:pointer}
+.controls select,input[type=range]{width:100%;margin:5px 0;display:block}
+input[type=range]{height:24px}.metrics{grid-template-columns:repeat(4,1fr);padding-top:15px;border-top:1px solid #dce6f0;margin-top:13px}
+.metrics b,#vg{font:700 clamp(17px,2vw,23px)/1.6 ui-monospace,monospace;display:block;letter-spacing:-.5px}
+.metrics span,#vg,h2 i,.blue{color:#2246c7}h2 i{font:700 15px monospace;margin-right:9px}
+.metrics small{display:block}.tag{background:#dff6ef;color:#006558;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:650}
+canvas{display:block;width:100%;height:274px;margin:8px 0}.line{cursor:crosshair}
+.hint{background:#e8f0ff;color:#1f478c;border-radius:7px;padding:8px 12px;font-size:14px}
+label{font-size:14px}label:has(input[type=checkbox]){white-space:nowrap}
+.stats{display:grid;grid-template-columns:1fr 1fr;column-gap:15px;margin:10px 0}
+.stats div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;border-bottom:1px solid #e2ebf3;padding:7px 0;font-size:13px}
+code{font:600 14px/1.5 monospace}#diff{background:#142e4a;color:white;padding:12px;border-radius:7px;font-variant-numeric:tabular-nums;margin-top:9px}
+.teal{color:#007769}.upload{color:#2141a5;font-weight:600}.upload:focus-within{outline:2px solid blue}
+#compare{width:1px;height:1px;opacity:0;position:absolute}footer{padding:3px 0 30px}
+@media(max-width:900px){.columns{grid-template-columns:1fr}.controls,.metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.stats{grid-template-columns:1fr}article,.box{padding:12px}.controls,.metrics{gap:9px}.controls label:first-child{grid-column:span 2}.metrics b{font-size:16px}canvas{height:240px}.row{gap:6px}.metrics small{font-size:12px}.wrap{gap:3px}}
+</style>
+<header><div class="wrap"><span class="brand">DEVICE LAB　/　nMOS</span><span>二維漂移擴散　 ·　 300 K　 /　 DC</span></div></header>
+<main>
+<div class="row"><h1>閘極如何控制通道電流？</h1><span id="status" class="tag"></span></div>
+<p class="sub">離線研究報告　·　移動閘壓或點曲線，查看同一工作點的剖面、端電流與數值誤差。每個點都來自獨立求解。</p>
+<div class="box">
+<div class="controls">
+<label><span class="row">閘壓 Vɢ <output id="vg"></output></span><input id="gate" type="range" min="0" step="1"></label>
+<label>閘長 Lɢ<select id="length"><option value="0.5">0.5 µm</option><option value="1.0">1 µm</option></select></label>
+<label>汲壓 Vᴅ<select id="drain"><option value="0.05">50 mV</option><option value="0">0 V 平衡</option></select></label>
+<label>網格<select id="level"></select></label>
+</div>
+<div class="metrics">
+<div><small>汲電流 Iᴅ / W　(A/m)</small><b id="id" class="blue"></b></div>
+<div><small>中央表面電位　(V)</small><b id="psi"></b></div>
+<div><small>中央電子濃度　(cm⁻³)</small><b id="nc"></b></div>
+<div><small>Newton 更新次數</small><b id="steps"></b></div>
+</div></div>
+<div class="columns">
+<article>
+<div class="row"><h2><i>01</i>轉移特性</h2><label><input type="checkbox" id="log" checked> 對數電流</label></div>
+<canvas id="line" class="line" aria-label="兩種閘長的汲電流對閘壓曲線"></canvas>
+<div class="row"><strong class="blue">●　0.5 µm</strong><strong class="teal">◆　1 µm</strong><small>1 A/m = 1 µA/µm</small></div>
+<p id="ratio" class="hint"></p>
+</article>
+<article>
+<div class="row"><h2><i>02</i>矽內剖面</h2>
+<select id="field" aria-label="物理量"><option value="n">電子濃度</option><option value="p">電洞濃度</option><option value="psi">電位</option><option value="jx">橫向電流 Jₓ</option><option value="jy">垂直電流 Jᵧ</option></select></div>
+<canvas id="map" aria-label="矽內物理量分布"></canvas>
+<div class="row"><label><input type="checkbox" id="full"> 完整深度</label><label><input type="checkbox" id="mesh"> 格線</label><small id="dims"></small></div>
+<p id="read" class="hint">移動指標或點擊剖面取樣。</p>
+</article>
+<article>
+<h2><i>03</i>端電流與守恆</h2>
+<div id="stats" class="stats"></div>
+<p class="sub">電流流入元件為正，單位 A/m。閘極絕緣。截面誤差比較中央右側第一個垂直切面與汲極、右半背面注入的總電流。殘差和更新量皆無因次。</p>
+</article>
+<article>
+<h2><i>04</i>換方法後，結果差多少？</h2>
+<p id="meshDelta"></p>
+<div class="row"><label class="upload">載入另一份 nmos.json<input type="file" id="compare" accept=".json"></label><small>只在本機讀取</small></div>
+<div id="diff" aria-live="polite"></div>
+<p class="sub">這裡只比對所選工作點的汲電流和中央電位。完整數值驗收請執行 nmos_compare.py。</p>
+</article>
+</div>
+<div class="box"><h2><i>05</i>怎麼讀這組結果</h2>
+<p id="trend"></p><p id="off"></p><p id="warn"></p>
+</div>
+<footer>源極、基板接地。側面接觸至深 40 nm，n⁺ 接面深 80 nm。5 nm SiO₂ 位於剖面上方。圖中虛線為摻雜邊界，藍線為閘極投影。採固定遷移率與 SRH，未校準製程、高場或穿隧效應。剖面用單精度副本內插，原始數據保留雙精度。</footer></main>
+<script id="source" type="application/json">@DATA@</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("source").textContent);
+const $=id=>document.getElementById(id),set=(id,s)=>$(id).textContent=s;
+const levels=Array.from(new Set(data.cases.map(c=>c.level))).sort((a,b)=>a-b);
+for(const l of levels) $("level").add(new Option("第 "+l+" 級",l));
+$("level").value=levels.at(-1);
+const gates=Array.from(new Set(data.cases[0].points.map(p=>p.Vg))).sort((a,b)=>a-b);
+$("gate").max=gates.length-1;$("gate").value=gates.indexOf(.9)>=0?gates.indexOf(.9):0;
+const colors=["#264bd3","#008075"],sizes=[.5,1];
+let level,lengthUM,vg,vd,c,p,other=null,info="",probe=null;
+const find=(l,s=level,doc=data)=>doc.cases.find(q=>q.length_um===l&&q.level===s);
+const point=(q,g=vg,d=vd)=>q?.points.find(r=>r.Vg===g&&r.Vd===d);
+const ok=r=>r?.status==="ok";
+const num=x=>x===0?"0":Math.abs(x)<.001||Math.abs(x)>999?x.toExponential(5):x.toPrecision(6);
+const pc=x=>(100*x).toPrecision(3)+"%";
+function ctx(id){
+ const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,k=devicePixelRatio||1;
+ canvas.width=w*k;canvas.height=h*k;
+ const b=canvas.getContext("2d");b.scale(k,k);b.font="12px system-ui";b.fillStyle="#526980";
+ const text=(s,x,y,align="center")=>{b.textAlign=align;b.fillText(s,x,y)};
+ const line=(x,y,u,v,color="#dce5ee",width=1)=>{b.beginPath();b.strokeStyle=color;b.lineWidth=width;b.moveTo(x,y);b.lineTo(u,v);b.stroke()};
+ return {b,w,h,text,line};
+}
+function chart(){
+ const {b,w,h,text,line}=ctx("line"), log=$("log").checked&&vd!==0, top=29, bottom=h-36;
+ const x=g=>49+(w-73)*g/1.2;
+ const vals=sizes.flatMap(l=>find(l).points.filter(r=>ok(r)&&r.Vd===vd).map(r=>r.Id));
+ const floor=log?Math.min(-1,Math.floor(Math.log10(Math.min(...vals.filter(a=>a>0),1)))):0;
+ const ceil=log?Math.ceil(Math.log10(Math.max(...vals,10))):Math.max(1,Math.ceil(Math.max(...vals,0)*1.07));
+ const y=v=>bottom-(bottom-top)*((log?Math.log10(v):v)-floor)/(ceil-floor);
+ text("Iᴅ / W  (A/m)",2,14,"left");text("Vɢ (V)",w-4,14,"right");
+ for(let t=0;t<=5;t++){
+  const v=log?Math.round(floor+(ceil-floor)*t/5):ceil*t/5;
+  const yy=y(log?10**v:v);line(49,yy,w-24,yy);text(log?"1e"+v:v.toFixed(1),43,yy+4,"right");
+ }
+ for(let i=0;i<=6;i++)text((i/5).toFixed(1),x(i/5),h-12);
+ line(x(vg),top,x(vg),bottom,"#dc7934",1.3);
+ sizes.forEach((l,k)=>{
+   let prev=null;
+   for(const g of gates){
+     const r=point(find(l),g);
+     if(!ok(r)||(log&&r.Id<=0)){prev=null;continue}
+     const u=x(g),v=y(r.Id);
+     if(prev)line(...prev,u,v,colors[k],2);
+     b.save();b.translate(u,v);b.fillStyle=colors[k];b.beginPath();
+     if(k){b.rotate(Math.PI/4);b.rect(-2.5,-2.5,5,5)}else b.arc(0,0,3.2,0,Math.PI*2);
+     b.fill();b.restore();prev=[u,v];
+   }
+ });
+ if(ok(p)&&(!log||p.Id>0)){
+  b.beginPath();b.arc(x(vg),y(p.Id),5,0,Math.PI*2);b.fillStyle="#ed782f";b.fill();b.strokeStyle="white";b.stroke();
+ }
+}
+$("line").onclick=e=>{
+ const g=1.2*(e.offsetX-49)/($("line").clientWidth-73);
+ $("gate").value=gates.reduce((j,v,i)=>Math.abs(g-v)<Math.abs(g-gates[j])?i:j,0);draw();
+};
+function map(){
+ const {b,w,h,text,line}=ctx("map"),f=$("field").value;
+ probe=null;
+ if(!ok(p)){text("此點沒有收斂結果",w/2,h/2);set("read",p?.reason||"無資料");return}
+ const raw=atob(p.map[f]), vals=new Float32Array(Uint8Array.from(raw,z=>z.charCodeAt(0)).buffer);
+ const x=c.x_m.map(t=>t*1e9),y=c.y_m.slice(c.interface).map(t=>t*1e9);
+ const left=40,right=Math.round(w)-18,top=44,bot=h-54,depth=$("full").checked?2000:210;
+ const X=u=>left+(right-left)*(u-x[0])/(x.at(-1)-x[0]),Y=v=>top+(bot-top)*v/depth;
+ const xx=u=>x[0]+(u-left)/(right-left)*(x.at(-1)-x[0]),yy=v=>(v-top)*depth/(bot-top);
+ const mid=a=>a.slice(1).map((v,k)=>(v+a[k])/2);
+ const U=f==="jx"?mid(x):x,V=f==="jy"?mid(y):y;
+ function interp(a,t){
+  let i=0;while(i<a.length-2&&a[i+1]<t)i++;
+  return [i,Math.max(0,Math.min(1,(t-a[i])/(a[i+1]-a[i])))];
+ }
+ const current=f.startsWith("j"), log=d=>Math.sign(d)*Math.log10(1+Math.abs(d));
+ const max=current?Math.max(1,vals.reduce((a,v)=>Math.max(a,Math.abs(v)),0)):0;
+ const lo=current?-log(max):f==="psi"?-.05:0,hi=current?log(max):f==="psi"?1:19;
+ const ramp=current?[[19,57,153],[23,143,180],[243,246,250],[244,156,81],[181,40,36]]:
+ [[14,34,61],[23,76,147],[1,148,149],[225,213,98],[233,77,39]];
+ function paint(buf,k,value){
+  const v=Math.max(0,Math.min(4,(value-lo)/(hi-lo)*4)),j=Math.min(3,Math.floor(v));
+  for(let i=0;i<3;i++)buf[k+i]=ramp[j][i]+(ramp[j+1][i]-ramp[j][i])*(v-j);
+  buf[k+3]=255;
+ }
+ const W=right-left,H=bot-top;
+ const pixel=document.createElement("canvas");pixel.width=W;pixel.height=H+9;
+ const dest=pixel.getContext("2d"),img=dest.createImageData(W,H+9);
+ const cols=Array.from({length:W},(_,j)=>interp(U,xx(j+left+.5)));
+ function sample([i,t],[j,r]){
+  const k=j*U.length+i,down=k+U.length;
+  return (1-r)*((1-t)*vals[k]+t*vals[k+1])+r*((1-t)*vals[down]+t*vals[down+1]);
+ }
+ for(let j=0;j<H+9;j++){
+  const row=interp(V,yy(j+top+.5));
+  for(let i=0;i<W;i++){
+   let v=sample(cols[i],row);
+   paint(img.data,4*(j*W+i),j>=H?lo+i/(W-1)*(hi-lo):current?log(v):v);
+  }
+ }
+ dest.putImageData(img,0,0);b.drawImage(pixel,0,0,W,H,left,top,W,H);b.drawImage(pixel,0,H,W,9,left,bot+20,W,9);
+ if($("mesh").checked){
+  for(const u of x)line(X(u),top,X(u),bot,"#ffffff68",.65);
+  for(const v of y)if(v<=depth)line(left,Y(v),right,Y(v),"#ffffff68",.65);
+ }
+ const a=X(-lengthUM*500),z=X(lengthUM*500);
+ b.setLineDash([4,3]);b.strokeStyle="#fff";b.lineWidth=1.25;
+ for(const [s,e] of [[left,a],[right,z]]){
+  b.beginPath();b.moveTo(s,Y(80));b.lineTo(e,Y(80));b.lineTo(e,top);b.stroke()
+ }
+ b.setLineDash([]);line(a,top-5,z,top-5,colors[0],5);
+ line(left,top,left,Y(40),"#df792b",4);line(right,top,right,Y(40),"#df792b",4);
+ text("源 S",(left+a)/2,22);text("閘 G",(a+z)/2,22);text("汲 D",(z+right)/2,22);
+ for(const v of [0,depth/2,depth])text(v,left-5,Y(v)+4,"right");
+ text("nm",left-4,22,"right");for(const v of [x[0],0,x.at(-1)])text(Math.round(v),X(v),bot+14);
+ const unit=current?"A/m²":f==="psi"?"V":"log₁₀ (cm⁻³)";
+ text(current?num(-max):lo,left,h-6,"left");text(current?"0　A/m²":unit,(left+right)/2,h-6);
+ text(current?num(max):hi,right,h-6,"right");
+ set("read",current?(vd?"正向朝右或向下。色階為對稱對數，點圖讀取電流密度。":"熱平衡，所有電流均為零。"):"橫向與深度單位為 nm。點圖讀取內插值。");
+ probe=(u,v)=>{
+  if(u<left||u>right||v<top||v>bot)return;
+  const val=sample(interp(U,xx(u)),interp(V,yy(v)));
+  set("read","x "+xx(u).toFixed(1)+" nm，深 "+yy(v).toFixed(1)+" nm　·　"+
+     (current||f==="psi"?num(val)+" "+unit:num(10**val)+" cm⁻³"));
+ };
+}
+$("map").onpointermove=$("map").onclick=e=>probe?.(e.offsetX,e.offsetY);
+function compare(){
+ if(!other){set("diff",info||"載入新方法的結果，切換工作點查看差值。");return}
+ try{
+  const q=find(lengthUM,level,other),r=point(q);
+  if(!q||["x_m","y_m","interface","probe"].some(k=>JSON.stringify(c[k])!==JSON.stringify(q[k])))
+    throw Error("網格或取樣點不同。");
+  if(!ok(r)||!ok(p)||![r.Id,r.center_V].every(Number.isFinite))throw Error("此工作點未求解或缺少數據。");
+  const delta=r.Id-p.Id;
+  set("diff","新方法與基準比較　ΔIᴅ "+(p.Id?pc(delta/p.Id):num(delta)+" A/m")+"　·　Δψ "+num(r.center_V-p.center_V)+" V");
+ }catch(e){set("diff",e.message)}
+}
+$("compare").onchange=async()=>{
+ const file=$("compare").files[0];if(!file)return;
+ try{
+  const doc=JSON.parse(await file.text());
+  const same=k=>Object.keys(data[k]).every(n=>doc[k]?.[n]===data[k][n])&&Object.keys(data[k]).length===Object.keys(doc[k]).length;
+  if(doc.format!==data.format||!same("model")||!same("units")||!Array.isArray(doc.cases))throw Error();
+  other=doc;
+ }catch(e){other=null;info="檔案格式、模型或單位不相容。"}
+ compare();
+};
+function draw(){
+ level=+$("level").value;lengthUM=+$("length").value;vd=+$("drain").value;vg=gates[+$("gate").value];
+ c=find(lengthUM);p=point(c);$("log").disabled=!vd;
+ set("vg",vg.toFixed(3)+" V");set("id",ok(p)?num(p.Id):"—");
+ set("psi",ok(p)?p.center_V.toFixed(5):"—");set("nc",ok(p)?num(p.center_n*1e-6):"—");
+ set("steps",ok(p)?p.iterations:"—");set("status",ok(p)?"●　已收斂　·　"+c.unknowns.toLocaleString()+" 個未知數":"未求得有效解");
+ set("dims",(c.x_m.length-1)+" × "+(c.y_m.length-1)+" 格，含氧化層");
+ chart();map();compare();
+ const pair=(g,d)=>sizes.map(l=>point(find(l),g,d));
+ const [a,b]=pair(vg,vd);
+ set("ratio",!ok(a)||!ok(b)?"此組缺少有效解。":!vd?"零汲壓，閘極可改變電荷分布，無直流傳輸。":"同閘壓下，0.5 µm 的汲電流是 1 µm 的 "+(a.Id/b.Id).toFixed(3)+" 倍。");
+ $("stats").replaceChildren();
+ for(const [t,k] of Object.entries({汲極:"Id",源極:"Is",基板:"Ib",閘極:"Ig",端電流和:"kcl",截面誤差:"cut_error",最大殘差:"residual",最大更新:"update",內部失衡總量:"imbalance",截面電流:"cut"})){
+   const el=document.createElement("div"),out=document.createElement("code");
+   el.textContent=t;out.textContent=ok(p)?num(p[k]):"—";el.append(out);$("stats").append(el);
+ }
+ const s=levels.at(-1),t=levels[0],fine=point(find(lengthUM,s)),coarse=point(find(lengthUM,t));
+ set("meshDelta",s!==t&&ok(fine)&&ok(coarse)&&fine.Id?
+  "第 "+t+" 級與第 "+s+" 級的汲電流相差 "+pc(Math.abs(coarse.Id/fine.Id-1))+"，以第 "+s+" 級為分母。":"零電流或缺少兩級有效解時，不計算網格相對差。");
+ const on=pair(1.2,.05),off=pair(0,.05);
+ set("trend",on.every(ok)?"在 50 mV 汲壓、1.2 V 閘壓下，短閘與長閘分別提供 "+on.map(r=>r.Id.toFixed(3)).join(" 和 ")+" µA/µm。切換線性刻度可放大導通區的差別。":"導通區比較缺少有效工作點。");
+ set("off",off.every(ok)?"關閉時，短閘的汲電流是長閘的 "+(off[0].Id/off[1].Id).toFixed(2)+" 倍。此時基板電流不能忽略，應一起檢查三個矽接觸。":"關閉區比較缺少有效工作點。");
+ set("warn","兩個結構的源汲延伸區各固定為 250 nm，總寬隨閘長改變。關閉電流差異本身不足以判定穿通。");
+}
+for(const name of ["level","length","drain","field","mesh","full","gate","log"])$(name).oninput=draw;
+window.addEventListener("resize",draw);draw();
+</script></html>
