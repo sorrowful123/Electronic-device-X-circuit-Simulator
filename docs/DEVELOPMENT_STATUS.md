@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 通道橫向電通量與端點響應
+
+2026-12-26 · `compact-ml`　以 `609c8a4` 為基準。[聯立式](../examples/bsim3_compare/lateral.py)以固定端點求解一維邊值問題，分開反轉電荷與位移通量，支援兩種 Dual Number 端點偏導及小幅汲端電位擾動。另做[電阻與遷移率對照](../examples/bsim3_compare/access.py)。見[推導、圖與重跑程式](compact-lateral.md)和[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)。原模型未改。
+
+從根目錄執行 `python3 -B -W error -m unittest tests.test_bsim3_lateral -v`，新增 12 項通過。`python3 -B -W error -m unittest discover -v` 共 210 項通過，無失敗或跳過。348 個工作點調緊容差並交換源汲，電流與電荷偏導最大絕對差小於 $8.41\times10^{-12}$ S 和 $1.20\times10^{-21}$ F。另以 ngspice 44.2 比較 20 條示範曲線及其 `uc=0` 對照。尚未測完整電路、暫態或二維元件。
+
 ### 漸變通道近似與汲端曲率
 
 2026-12-26 · `compact-ml`　以 `beeb682` 為基準。[獨立算例](../examples/bsim3_compare/gradual.py)由原局部輸運解重建耗盡區電位。[式（429–437）、截面圖與重跑程式](compact-gradual.md)比較局部與全域 Poisson 殘差，以及 20 條 BSIM3 示範曲線。沒有修改原電流、電荷或端點偏導。[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)仍待元件模擬驗證。
