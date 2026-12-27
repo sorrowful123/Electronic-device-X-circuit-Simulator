@@ -19,6 +19,17 @@
 
 ## 緊湊模型與神經網路
 
+### 全連接 VAE 與反相器試算
+
+2026-12-27 · `compact-ml`　基準 `2097925`。[全連接 VAE 的研究目標](decisions/scientific/SDR-0003-variation.md#全連接-vae-與電路模擬)已確認。下表是手動指定參數後的 [V1.1 反相器](../examples/bsim3_compare/bench.py)直流結果。尚未訓練 VAE，參考閘壓偏移是靈敏度試例，無實測分布或老化意義。
+
+| NMOS 標稱寬度 | 參考閘壓偏移 0 mV | 參考閘壓偏移 +10 mV | 切換電壓變化 |
+| --- | ---: | ---: | ---: |
+| 10 μm | 1.65857 V | 1.66335 V | +4.78 mV |
+| 12 μm | 1.61790 V | 1.62295 V | +5.05 mV |
+
+重跑時沿用 `inverter()` 的 PMOS、負載、300.15 K、3.3 V 電源和兩管的 1 μm 長度。只改 NMOS 的 `width` 和 `reference`，後者以 0.8405846781 V 為基準。在 1.3–1.9 V 間用 `scipy.optimize.brentq` 解 `Bench.dc` 的 $V_{\rm out}(V_{\rm in})-V_{\rm in}=0$。四點的輸出與輸入差均小於 2 pV，再將輸出也固定在該電壓，輸出節點電流絕對值均低於 4 fA。從倉庫根目錄執行 `OPENBLAS_NUM_THREADS=1 python3 -B -W error -m unittest tests.test_compact tests.test_compact_bench`，既有 20 項全數通過。
+
 ### 老化與神經網路研究方向
 
 2026-12-27 · `compact-ml`　基準 `12657ae`。[已確認研究範圍與資料來源](decisions/scientific/SDR-0003-variation.md#老化研究與神經網路訓練資料)。MOSFET 老化理論和傳統等效電路獨立研究。初期神經網路採用未老化的緊湊模型資料。網路架構、參數分布及老化模型尚待決定。僅更新文件，可用 `git diff --check 12657ae HEAD -- docs` 核對格式。
