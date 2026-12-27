@@ -1,6 +1,6 @@
 # Electronic-device-X-circuit-Simulator
 
-研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上分別執行[二維 nMOS](#二維-nmos)、[二維 MOS 電容](#二維-mos-電容)、[一維 MOS 電容](#一維-mos-電容)、[二維矽 PN 接面](#二維矽-pn-接面)、[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏線性求解入口，尚未聯立。
+研究半導體元件、電路與製程變異的耦合模擬。目前可在 CPU 上執行[二維 nMOS](#二維-nmos)、[二維 MOS 電容](#二維-mos-電容)、[一維 MOS 電容](#一維-mos-電容)、[二維矽 PN 接面](#二維矽-pn-接面)、[二維靜電與 CAD](#二維靜電與-cad)、[電路 DC 與暫態](#電路-dc-與暫態)、[一維矽 PN 接面](#一維矽-pn-接面)及一維 Poisson 求解。各路徑共用稀疏線性求解入口。[嵌套式 DC 實驗](#nmos-串聯電阻的嵌套式-dc-實驗)已能求解單顆 nMOS 與電阻的工作點。
 
 開發元件與電路模擬器請選擇 `device-solver` 分支，從 [AGENTS.md](AGENTS.md) 開始。外部 Skill 可替換，沒有外掛也可直接讀取文件。
 
@@ -59,6 +59,8 @@ python3 -B -m examples.nmos_load --level 2 --gate .9 --initial .05 --method adjo
 ```
 
 [範例](examples/nmos_load.py)列出每次試算的汲壓、汲電流、電導、KCL 殘差與下一步修正。電路先用 MNA 計算給定電流下的負載電壓，外層 Newton 再以 `1 + R gds` 更新汲壓。另從平衡態獨立重算電流，用 Brent 法驗證交點。兩條路徑的汲壓相差超過 10 pV 時，程式會回報失敗。此例只處理單一自由汲極，無需載入其他分支。
+
+`--initial` 指外層電路的起始汲壓。`--seed previous` 預設沿用前次 TCAD 解，`--seed equilibrium` 每次從平衡態重算。極高阻抗下可比較兩種策略，例如 `python3 -B -m examples.nmos_load --gate 1.2 --load 1e12 --initial .05 --seed equilibrium`。[實驗紀錄](docs/DEVELOPMENT_STATUS.md#嵌套式-dc-負載線)包含未收斂案例。替換模型時用雙精度回傳 A、S，並檢查導數與電流一致。負載與元件斜率近乎抵銷時，單靠殘差無法保證電壓精度。
 
 ## 二維 MOS 電容
 

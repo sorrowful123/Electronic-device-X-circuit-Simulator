@@ -61,8 +61,13 @@ def solve_load(evaluate, resistance, *, initial=0., max_iterations=30):
         if not all(map(isfinite, (kcl, error, tangent))):
             raise CircuitError("non-finite load residual or derivative")
         # A small residual alone can hide a large voltage error near R*gds=-1.
+        # When the two slopes cancel to roundoff even a zero voltage residual
+        # cannot certify the intersection. Still allow bisection away from it.
+        unresolved = abs(tangent) <= 2*ulp(1.)
         if (abs(error) <= 1e-12 and abs(kcl)*r <= 16*ulp(VDD)+1e-10*abs(VDD-vd)
                 and abs(error) <= 1e-11*abs(tangent)):
+            if unresolved:
+                raise CircuitError("load slope cancellation prevents resolving the voltage")
             trace.append(Trial(vd, current, slope, vload, kcl, 0., "converged"))
             return tuple(trace)
         if iteration == max_iterations:
@@ -71,7 +76,7 @@ def solve_load(evaluate, resistance, *, initial=0., max_iterations=30):
             hi = vd
         else:
             lo = vd
-        target = vd-error/tangent if tangent else vd
+        target = vd if unresolved else vd-error/tangent
         mode = "newton"
         if (not lo <= target <= hi or target == vd
                 or any(t.drain == target for t in trace)):
@@ -93,16 +98,23 @@ def load_line(current, resistance):
     return brentq(residual, 0., VDD, xtol=1e-15)
 
 
-def tcad(equilibrium, width, resistance, *, method="direct", initial=0.):
-    """Run one fixed-gate TCAD experiment. Width in metres, load in ohms."""
+def tcad(equilibrium, width, resistance, *, method="direct", initial=0., seed="previous"):
+    """Run one fixed-gate TCAD experiment. Width in metres, load in ohms.
+
+    Choose continuation from the previous inner solve or restart every inner
+    solve from thermal equilibrium. Do not silently switch after a failure.
+    """
     width = _real(width, "width in metres", positive=True)
     if equilibrium.drain or equilibrium.source or equilibrium.body:
         raise ValueError("expected an equilibrium point with grounded D, S and B")
+    if seed not in ("previous", "equilibrium"):
+        raise ValueError("expected previous or equilibrium as the inner seed")
     previous = equilibrium
 
     def evaluate(v):
         nonlocal previous
-        trial = previous.device.solve(previous, equilibrium.gate, v)
+        start = previous if seed == "previous" else equilibrium
+        trial = start.device.solve(start, equilibrium.gate, v)
         slope = conductance(trial, method=method)[0, 0]
         previous = trial
         return width*trial.currents[0], width*slope
@@ -118,11 +130,12 @@ def main():
     parser.add_argument("--level", type=int, default=1)
     parser.add_argument("--load", type=float, default=20e3, help="resistance in ohms")
     parser.add_argument("--method", choices=("direct", "adjoint"), default="direct")
+    parser.add_argument("--seed", choices=("previous", "equilibrium"), default="previous")
     parser.add_argument("--initial", type=float, default=0., help="starting Vd in V")
     args = parser.parse_args()
     device = NMOS(args.length_um, args.level)
     eq = device.equilibrium(args.gate)
-    trace = tcad(eq, args.width, args.load, method=args.method, initial=args.initial)
+    trace = tcad(eq, args.width, args.load, method=args.method, initial=args.initial, seed=args.seed)
     print("k    Vd (V)        Id (A)       gds (S)      KCL (A)       update (V)    mode")
     for k, trial in enumerate(trace):
         print(f"{k:2} {trial.drain:12.6g} {trial.current:12.6g} {trial.gds:12.6g} "

@@ -67,6 +67,17 @@ class LoadTests(unittest.TestCase):
         trace = solve_load(curve, 1., max_iterations=5)
         self.assertAlmostEqual(trace[-1].drain, .025, delta=1e-12)
 
+    def test_rounded_zero_residual_with_unresolved_tangent_is_not_a_solution(self):
+        # At this cancellation level the circuit and device voltages can round
+        # to the same number many mV away from the exact intersection.
+        r = 20e3
+
+        def evaluate(v):
+            return (.05-v+2e-16*(v-.025))/r, (-1.+2e-16)/r
+
+        with self.assertRaisesRegex(CircuitError, "slope"):
+            solve_load(evaluate, r)
+
     def test_tcad_scaling_state_and_independent_reference(self):
         d = NMOS(.5, 1)
         eq = d.equilibrium(.9)
@@ -86,3 +97,17 @@ class LoadTests(unittest.TestCase):
             tcad(eq, 0., r)
         with self.assertRaises(ValueError):
             tcad(fresh, width, r)
+
+    def test_equilibrium_seed_resolves_high_load_from_supply(self):
+        # The drain is only ~117 pV. Continuation from high bias can leave a
+        # current error large enough to stall the 1 TΩ voltage check.
+        d = NMOS(.5, 1)
+        eq = d.equilibrium(1.2)
+        trace = tcad(eq, 1e-6, 1e12, initial=.05, seed="equilibrium")
+        self.assertAlmostEqual(trace[-1].current, 5e-14, delta=2e-22)
+        self.assertLess(abs(trace[-1].kcl)*1e12, 1e-12)
+        # The zero-bias slope is an independent small-signal check here.
+        linear = .05/(1.+1e6*conductance(eq)[0, 0])
+        self.assertAlmostEqual(trace[-1].drain, linear, delta=1e-17)
+        with self.assertRaises(ValueError):
+            tcad(eq, 1e-6, 20e3, seed="other")
