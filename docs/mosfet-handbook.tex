@@ -1,0 +1,828 @@
+% Build from repository root with python3 -B docs/build-mosfet-handbook.py
+\RequirePackage{fix-cm}
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=21mm,top=23mm,bottom=22mm,headheight=22pt,headsep=11pt,footskip=28pt]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{fontspec,amsmath,amssymb,graphicx,booktabs,array,tabularx,fancyhdr,tikz}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage{hyperref,bookmark}
+\setmainfont{Noto Sans CJK TC}[BoldFont=Noto Sans CJK TC Bold]
+\newfontfamily\ser{Noto Serif CJK TC}[BoldFont=Noto Serif CJK TC Bold]
+\setmonofont{DejaVu Sans Mono}[Scale=.87]
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip=0pt plus .8pt
+\definecolor{ink}{HTML}{193448}
+\definecolor{navy}{HTML}{102C44}
+\definecolor{sea}{HTML}{006E69}
+\definecolor{lite}{HTML}{EAF5F3}
+\definecolor{muted}{HTML}{476175}
+\definecolor{line}{HTML}{CBDDDE}
+\definecolor{blue}{HTML}{2558A3}
+\definecolor{orange}{HTML}{B44C1A}
+\definecolor{sand}{HTML}{FFF2E5}
+\hypersetup{unicode=true,pdftitle={MOSFET 緊湊模型｜從四端公式回到載子物理},pdfauthor={Electronic Device × Circuit Simulator},colorlinks=true,linkcolor=sea,urlcolor=blue,pdfdisplaydoctitle=true}
+\pagestyle{fancy}\fancyhf{}
+\newcommand\partnamehere{導讀}
+\fancyhead[L]{\color{sea}\bfseries\fontsize{8.6}{11}\selectfont MOSFET \ / \ 緊湊模型\quad\textcolor{muted}{研究合編本}}
+\fancyhead[R]{\fontsize{8.6}{11}\selectfont\textcolor{muted}{\partnamehere}\quad\hyperlink{contents}{回目錄}}
+\fancyfoot[L]{\color{muted}\fontsize{8.4}{12}\selectfont ELECTRONIC DEVICE \ \textcolor{sea}{×}\ CIRCUIT SIMULATOR \quad / \quad 2026.12}
+\fancyfoot[R]{\color{sea}\bfseries\small\thepage\hspace{1.5mm}\textcolor{muted}{/ \pageref*{last}}}
+\renewcommand\headrule{\hbox to\headwidth{\color{line}\leaders\hrule height .6pt\hfill}}
+\setlength\parindent{0pt}\setlength\parskip{6pt}
+\setlength\emergencystretch{1em}
+\setlength\tabcolsep{6pt}
+\renewcommand\arraystretch{1.34}
+\renewcommand\theequation{M\arabic{equation}}
+\raggedbottom
+\newcommand{\pg}[4]{\clearpage\renewcommand\partnamehere{#2}\pdfbookmark[0]{#3}{b#1}\hypertarget{#1}{}\label{pg#1}{\color{sea}\bfseries\fontsize{10}{14}\selectfont #2\par}\vspace{2pt}{\ser\bfseries\color{navy}\fontsize{21}{28}\selectfont #3\par}\vspace{2pt}{\color{muted}\fontsize{11}{18.5}\selectfont #4\par}\vspace{2pt}}
+\newcommand{\sh}[1]{\par\vspace{4pt}{\bfseries\color{sea}\fontsize{13.5}{18}\selectfont #1\par}\nopagebreak}
+\newcommand{\note}[2]{\par\vspace{4pt}\begingroup\setlength\fboxsep{10pt}\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-20pt\relax}\fontsize{10.4}{17.1}\selectfont #2\end{minipage}}\par\endgroup}
+\newcommand{\idea}[1]{\note{lite}{#1}}
+\newcommand{\warn}[1]{\note{sand}{#1}}
+\newcommand{\capn}[1]{\par{\color{muted}\fontsize{9.4}{14.5}\selectfont #1\par}}
+\newcommand{\E}[2]{\begin{equation}\label{#1}#2\end{equation}}
+\newcommand{\ea}[2]{\E{#1}{\begin{aligned}#2\end{aligned}}}
+\newcommand{\go}[2]{\hyperlink{#1}{#2}}
+\newcommand{\see}[1]{\hyperlink{#1}{第 \pageref*{pg#1} 頁}}
+\newcommand{\fig}[2]{\par\smallskip\includegraphics[width=\linewidth]{docs/figures/compact-#1.png}\capn{#2}}
+\newcommand{\td}[1]{\textcolor{sea}{\bfseries #1}}
+\newcommand{\nav}[3]{\noindent\hyperlink{#1}{\makebox[9mm][l]{\bfseries\pageref*{pg#1}}{\bfseries #2}}\hfill{\small\color{muted}#3}\par}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ox}{C_{\mathrm{ox}}}
+\newcommand{\ut}{U_T}
+\newcommand{\sat}{v_{\mathrm{sat}}}
+\newcommand{\me}{\mu_{\mathrm{eff}}}
+\newcommand{\epss}{\varepsilon_{\mathrm{Si}}}
+\newcommand{\dv}{\mathrm{d}}
+\newcommand{\ii}{\mathbf I}
+\newcommand{\qq}{\mathbf Q}
+\newcommand{\vv}{\mathbf V}
+\newcommand{\vx}{V_{DS}}
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\src}[2]{\href{https://github.com/sorrowful123/Electronic-device-X-circuit-Simulator/blob/746ce3972285fe6c553206b6d456b9ac952d7408/#1}{#2}}
+\newcommand{\pb}[2]{\href{https://github.com/sorrowful123/Electronic-device-X-circuit-Simulator/blob/bb9b2d08e3789fdd8de0977308f3e669edb0751f/#1}{#2}}
+\newcommand{\bottomline}[1]{\par\vfill{\color{line}\hrule height .6pt}\vspace{3pt}\capn{#1}}
+\begin{document}
+\fontsize{11}{19.2}\selectfont
+\setlength\abovedisplayskip{6pt}\setlength\belowdisplayskip{6pt}
+\setlength\abovedisplayshortskip{4pt}\setlength\belowdisplayshortskip{4pt}
+\color{ink}
+\thispagestyle{empty}\pdfbookmark[0]{先讀模型公式}{opening}\hypertarget{opening}{}
+{\color{sea}\bfseries MOSFET \quad / \quad COMPACT MODEL \hfill 研究合編本 \quad 2026.12}
+\par\vspace{3mm}\textcolor{sea}{\rule{22mm}{2.4pt}}\par\vspace{2mm}
+{\ser\bfseries\fontsize{30}{40}\selectfont\color{navy} 從四端公式回到載子物理\par}
+{\color{muted}\fontsize{13}{21}\selectfont V1.0、V1.1 的推導與計算 \quad / \quad 自洽 Poisson–Boltzmann 電荷模型\par}
+\vspace{4mm}
+\td{01 \quad 電路在每個工作點要算什麼？}
+\E{intro}{\boxed{\displaystyle \ii_{\mathrm{port}}(t)=\ii(\vv,T)+
+              \frac{\dv}{\dv t}\qq(\vv,T)}}
+電流正向指向元件。先算流過通道與各支路的電流，再看四端電荷如何隨時間改變。電路中的直流、增益與開關延遲，都從這個關係出發。
+
+\td{02 \quad 穩態通道電流從哪裡來？}
+\E{master}{\boxed{\displaystyle
+ I_{\rm ch}=W\ox\sat\,j,\qquad
+ aU_c j=\int_{h_d}^{h_s}\frac{p(h,j)}{n(h)}\,\dv h}}
+第一式把歸一化電流 $j$ 換成安培。第二式沿通道加總各截面的輸運貢獻，並要求它們能排進長度 $aL$ 內。端點的反轉電荷決定上下限，漂移與擴散共同決定被積函數。
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\fill[lite] (0,0) rectangle (15,3.7);
+\fill[sea!14] (2,.58) -- (2,2.93) .. controls (5,2.88) and (10.9,2.8) .. (13,.85) -- (13,.58) --cycle;
+\draw[sea,line width=1.7pt] (2,2.93) .. controls (5,2.88) and (10.9,2.8) .. (13,.85);
+\draw[muted,->] (2,.58)--(14,.58) node[right]{$x$};
+\draw[muted,->] (2,.58)--(2,3.34) node[above right]{$h(x)$};
+\draw[sea,dashed] (13,.58)--(13,.85);
+\fill[sea] (2,2.93) circle(2pt) node[left]{$h_s$};
+\fill[sea] (13,.85) circle(2pt) node[right]{$h_d$};
+\node[below] at (2,.55){源極};\node[below] at (13,.55){汲極};
+\node[sea] at (6.7,1.65){曲線下的面積決定反轉電荷};
+\draw[orange,->,thick] (9.7,3.18) node[left]{電荷重心決定分配} -- (10.7,2.35);
+\end{tikzpicture}
+\end{center}
+\capn{示意圖。$h$ 為反轉面電荷量除以氧化層單位面積電容，單位 V。真實形狀由方程求出。}
+\idea{\td{讀這本書的兩條路}\quad 從 \go{overview}{V1 公式總表} 逐項往回推，或直接讀 \go{pbstart}{PB 更新}，看看當垂直方向的載子改由積分求得，弱反轉電流為何不同。}
+\vspace{3mm}
+\sh{合編範圍}
+主文以已實作的四端 V1.0 和 V1.1 為基準，另用一章說明長通道 PB 候選式。算例一追蹤一顆短通道 NMOS 的電流與偏導，算例二追蹤弱反轉電子量如何影響電流。書末附五冊原始推導。
+\vfill
+{\color{muted}\small ELECTRONIC DEVICE × CIRCUIT SIMULATOR \hfill \go{contents}{閱讀目錄 \quad / \quad 02}}
+\pg{contents}{導讀 \quad / \quad READING GUIDE}{怎麼讀這份合編本}{先挑一個想弄懂的量。點選頁碼或章名可跳轉，主文每頁右上角可回到此頁。}
+\begingroup\setlength\parskip{2.5pt}
+\sh{I \quad 看懂公式中的每一項}
+\nav{overview}{V1 的一頁公式}{端點、輸運、電荷}
+\nav{symbols}{符號、方向與單位}{面電荷與端電荷}
+\nav{sheet}{電荷片近似}{從二維載子到一維通道}
+\nav{depl}{垂直電場與耗盡區}{由 Poisson 方程導出平方根}
+\nav{exp}{弱反轉與強反轉}{指數、有效厚度與閘極控制}
+\nav{gate}{基板效應與 DIBL}{參考閘壓、短通道與參數}
+\nav{ends}{兩個端點的求根}{零汲壓、隱微分與穩定差值}
+\sh{II \quad 從輸運推回電流與端電荷}
+\nav{dd}{漂移、擴散與通道形狀}{為何出現積分}
+\nav{acm}{長通道解析解}{ACM、兩個極限與電荷重心}
+\nav{mob}{垂直場與遷移率}{D-Avg 的權重}
+\nav{speed}{速度飽和與分離輸運}{局部場的單調性}
+\nav{clm}{通道長度調變}{平滑啟動與 DIBL 分工}
+\nav{solve}{電流迭代及偏導}{Gauss 積分與 Newton}
+\nav{ward}{Ward–Dutton 分配}{縮短通道後的四端電荷}
+\sh{III \quad 電路與更新}
+\nav{example}{算一顆 NMOS}{端點、電流、電荷、Jacobian}
+\nav{temp}{溫度、PMOS 與寄生支路}{接面、漏電、電路組裝}
+\nav{bench}{反相器與 BSIM3}{工作點、誤差與待解問題}
+\nav{pbstart}{自洽 PB 電荷模型}{垂直剖面、偏導、低場通道}
+\nav{pbex}{兩次算同一顆長通道元件}{厚度、電流與網格}
+\nav{pbmob}{電流相同，跨導會相同嗎？}{電導、散射與校準}
+\nav{history}{研究選擇與延伸課題}{剖面、接面與橫向場}
+\nav{smooth}{可微性和數值風險}{舊式（344）、接合與差分}
+\nav{vae}{神經網路的訓練資料}{方案 B 與電路偏導}
+\nav{index}{資料來源與五冊原稿}{版本、式號對讀與原始筆記}
+\endgroup
+\bottomline{主文式號加 M，避免與五冊原稿及研究文件重號。原稿完整附在主文之後，保留原頁碼與當時的研究結論。請用 PDF 書籤跨冊查閱。}
+
+\pg{overview}{01 \quad / \quad 主模型總覽}{V1 的一頁公式}{以下是本徵 NMOS 的計算順序。凡有 $x$ 的積分都沿實體通道。有 $h$ 的積分則改用反轉電荷作座標。外部支路另見 \see{temp}。}
+\sh{第一步 \quad 以閘極平衡決定兩個端點}
+在 $i=s,d$ 分別代入電子準費米電壓 $V_{iB}$。令 $y_i=\sqrt{\psi_i}$，$K$ 為有效閘極驅動。靜電關係同時給出局部斜率 $n(h)$。
+\ea{sumh}{
+K&=h_i+\psi_i+\gamma\sqrt{\psi_i},&
+h_i&=N\ut\exp[(\psi_i-\psi_0-V_{iB})/\ut],\\
+n(h)&=1+\gamma/(2\sqrt{\psi}),&
+\nu&=1+\gamma/(y_s+y_d).}
+\sh{第二步 \quad 以場強決定輸運尺度與有效長度}
+垂直場決定平均遷移率 $\me$。電子準費米電位降與表面電位降的差，提供通道長度調變（CLM）的驅動量。$\ell$ 是長度尺度，$a$ 是保留比例。
+\ea{suml}{\me&=\frac{\mu_0}{1+\theta\bar F},\quad U_c=\frac{\sat L}{\me},
+\quad\delta=\vx-\frac{h_s-h_d}{\nu},\\
+\ell&=\lambda_L\,\frac{\delta^2}{\sqrt{\delta^2+16\ut^2}+4\ut}
+\frac{h_s+h_d}{h_s+h_d+4N\ut},\qquad a=\frac{L}{L+\ell}.}
+\sh{第三步 \quad 求同一條通道的電流與座標}
+把 $h(t)=h_s-t\Delta h$，$\Delta h=h_s-h_d$ 代入。固定 $j$ 時每個截面可獨立解出 $p$。再調整 $j$，直到式 \eqref{master} 成立。
+\ea{sumj}{
+p&=n\ut+\frac{hp}{\sqrt{p^2+j^2}},\qquad w=p/n,\qquad
+aU_cj=\Delta h\int_0^1 w\,\dv t,\\
+\xi(t)&=\frac{\int_0^t w\,\dv t'}{\int_0^1 w\,\dv t'},\qquad
+x/L=u_s+a\xi,\qquad I_{\rm ch}=W\ox\sat j.}
+\sh{第四步 \quad 積分成四端電荷}
+令 $Q'_m(x)=-\ox h(x)$ 為每單位面積的移動電荷。把兩端延伸區也算進去，得到
+\ea{sumq}{(Q_D,Q_S)&=W\int_0^L (x/L,1-x/L)\,Q'_m(x)\,\dv x,\\
+Q_B&=-W\ox\gamma\int_0^L\sqrt{\psi(x)}\,\dv x,\qquad Q_G=-Q_D-Q_S-Q_B.}
+\bottomline{V1 以電荷為積分變數，同時求表面電位。$K$、$\bar F$、$u_s$ 的具體公式分別見 \see{gate}、\see{mob} 與 \see{clm}。}
+
+\pg{symbols}{01 \quad / \quad 物理量}{哪些是密度，哪些是整顆的電荷？}{先選定座標與符號，才能從載子濃度一路積分到電路中的電荷。}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\fill[blue!6] (0,0) rectangle (15.4,2.95);
+\fill[blue!17] (2.6,2.95) --(12.8,2.95)--(12.8,.75) .. controls (10,1.2) and (5,1.55) .. (2.6,1.66)--cycle;
+\fill[sea!32] (0,2.05) rectangle (2.6,2.95);
+\fill[sea!32] (12.8,2.05) rectangle (15.4,2.95);
+\fill[sea] (2.6,2.95) -- (12.8,2.95)--(12.8,2.89) .. controls (8,2.8) and (4,2.7) .. (2.6,2.68)--cycle;
+\fill[orange!22] (2.6,2.95) rectangle (12.8,3.42);
+\fill[navy] (2.6,3.42) rectangle (12.8,4.08);
+\node[white] at (7.7,3.77){閘極 G};\node at (7.7,3.18){氧化層};
+\node at (1.3,2.52){源極 S};\node at (14.1,2.52){汲極 D};
+\node[blue] at (8.2,2.04){耗盡區};\node at (8,.49){p 型基板 B};
+\draw[->,thick] (2.6,4.43)--(12.8,4.43) node[right]{$x$};
+\node[above] at(2.6,4.43){$0$};\node[above]at(12.8,4.43){$L$};
+\draw[->,thick] (3.3,2.95)--(3.3,.64) node[below]{$z$};
+\draw[orange,->,thick] (4.5,1.1) node[right]{反轉電子} --(4.35,2.82);
+\end{tikzpicture}
+\end{center}
+\capn{圖 1　$n$ 通道截面示意，寬度 $W$ 垂直紙面。$z$ 由界面往矽內，$x$ 從源到汲。色帶只代表區域，不作深度比例尺。}
+\sh{沿深度積一次，再沿通道積一次}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}\toprule
+量 & 單位 & 定義或角色\\\midrule
+$n_e(x,z),p_h(x,z)$ & m$^{-3}$ & 電子與電洞的體積濃度。$q>0$ 是基本電荷量。\\
+$Q'_m,Q'_b$ & C/m$^2$ & 帶符號的反轉與基板面電荷。撇號指每單位面積。\\
+$\ox$ & F/m$^2$ & $\varepsilon_{\rm ox}/t_{\rm ox}$，單位面積氧化層電容。\\
+$h=-Q'_m/\ox$ & V & NMOS 反轉層電荷量的電壓表示。\\
+$Q_G,Q_D,Q_B,Q_S$ & C & 四個電路端點的總電荷。\\
+$n,\nu,N$ & 1 & 局部、端點割線、參考點的三個斜率因子。\\
+$p,j,U_c$ & V & 場的輔助變數、歸一化電流、臨界場乘長度。\\
+\bottomrule\end{tabularx}
+\sh{偏壓與正方向}
+$V_{AB}=V_A-V_B$。取基板為電位零點，$\psi$ 為矽中靜電位，$V_n$ 為電子準費米電壓。源汲接觸處 $V_n$ 分別為 $V_{SB}$、$V_{DB}$。熱電壓 $\ut=k_BT/q$，在 300.15 K 取 $25.8642$ mV。
+\idea{電子在正向 NMOS 中從源移向汲，汲端傳統電流以流入為正。全書端點次序固定為 G、D、B、S，反偏用 $V_{SB}>0$ 表示。}
+
+\pg{sheet}{02 \quad / \quad 電荷片近似}{把電子沿深度積起來，留下了什麼？}{Charge Sheet Approximation 把深度分布濃縮成每單位面積的電荷，垂直電場仍然控制它的大小。}
+\sh{從三維的一片薄體積開始}
+在 $x$ 取長度 $\dv x$，截面寬度為 $W$。對局部背景電子濃度 $n_{\rm bg}$ 扣除後，令
+\ea{sheetq}{
+Q'_m(x)&=-q\int_0^\infty [n_e(x,z)-n_{\rm bg}(x)]\,\dv z,\\
+\dv Q_m&=WQ'_m(x)\,\dv x,\qquad Q_m=Q_D+Q_S.}
+括號內是每立方公尺多出的電子數。沿 $z$ 積分後成為每平方公尺的數目，乘 $-q$ 才得到帶符號的反轉電荷。反轉區常忽略很小的體內背景。PB 更新會保留這項扣除。
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\fill[lite] (0,0)rectangle(6.4,3.95);
+\fill[sea!30] (.7,.6) --(.7,3.55) .. controls (1.4,1.18) and (2.7,.65) .. (5.8,.6) --cycle;
+\draw[sea,thick] (.7,3.55) .. controls (1.4,1.18) and (2.7,.65) .. (5.8,.6);
+\draw[->] (.7,.6)--(6,.6) node[below]{$z$};\draw[->] (.7,.6)--(.7,3.77);
+\node at(3.65,3.18){$n_e-n_{\rm bg}$};\node at(3.65,1.78){面積是片電子數};
+\draw[-{Stealth[length=3mm]},orange,very thick] (6.8,2)--(8.85,2)node[midway,above]{$-q\int\dv z$};
+\fill[blue!6] (9.25,0)rectangle(15.65,3.95);
+\draw[navy,line width=4pt] (9.8,3.15)--(15.1,3.15);
+\draw[sea,line width=3.2pt] (9.8,2.38)--(15.1,2.38);
+\foreach \xx in {10.1,10.85,11.6,12.35,13.1,13.85,14.6}{\node[sea] at(\xx,2.01){$-$};}
+\node at(12.45,1.02){同一段的 $Q'_m(x)$};\node at(12.45,2.81){氧化層};
+\end{tikzpicture}
+\end{center}
+\capn{圖 2　左圖為局部深度分布，右圖為等量的電荷片。兩圖描述同一個 $x$，未規定沿通道如何變化。}
+\sh{三個簡化各自負責什麼？}
+\td{電荷片}\quad 積分移動載子，保留總量。若要精確計算電荷重心造成的閘電容偏移，還需要深度資訊。
+
+\td{漸變通道}\quad 在矽內的 Poisson 方程中忽略橫向曲率，逐片解垂直靜電。這一近似在汲端強場附近最值得重查。
+
+\td{準靜態}\quad 端電荷跟隨當前偏壓。若激勵快到載子來不及重新分布，須再建通道動態。
+\warn{電荷片在截面上看起來像一條線，實際是有寬度的薄層。閘壓會改變垂直載子分布，源汲偏壓則驅動橫向輸運，兩者共同塑造 $Q'_m(x)$。}
+
+\pg{depl}{02 \quad / \quad 垂直靜電}{平方根耗盡電荷怎麼來？}{先把可移動電子拿開，考慮均勻摻雜、受體完全游離的 p 型矽。在寬度 $z_d$ 內假設電洞已被排空，外側立即回到電中性。}
+\sh{由空間電荷積分兩次}
+令 $\psi(0)=\psi_s$，深處的電位與電場皆為零。在 $0<z<z_d$，$\rho=-qN_A$。由 $\psi''=-\rho/\epss$ 和 $E_z=-\psi'$ 得
+\ea{poisson}{ E_z(z)&=\frac{qN_A}{\epss}(z_d-z),\qquad
+\psi(z)=\frac{qN_A}{2\epss}(z_d-z)^2,\\
+z_d&=\sqrt{\frac{2\epss\psi_s}{qN_A}},\qquad
+Q'_b=-qN_Az_d=-\sqrt{2q\epss N_A\psi_s}.}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\foreach \x/\title in {0/{空間電荷 $\rho$},5.35/{電場 $E_z$},10.7/{電位 $\psi$}}{
+\begin{scope}[shift={(\x,0)}]
+\node[anchor=west] at(0,3.15){\title};
+\draw[->] (.3,.48)--(4.68,.48)node[right]{$z$};
+\draw[->] (.3,.48)--(.3,2.85);
+\draw[dashed,muted] (3.72,.48)--(3.72,2.68);
+\node[below] at (3.72,.46){$z_d$};
+\end{scope}}
+\fill[orange!18] (.32,.5)rectangle(3.72,2.41);
+\draw[orange,thick] (.3,2.41)--(.3,.5)--(3.72,.5)--(3.72,2.41)--(4.55,2.41);
+\node at(2.04,1.49){$-qN_A$};\node[right] at(3.78,2.69){$0$};
+\draw[sea,very thick] (5.65,2.6)--(9.07,.48)--(9.9,.48);
+\draw[blue,very thick] (11,2.6)..controls(12.14,1.19)and(13.28,.48)..(14.42,.48)--(15.24,.48);
+\end{tikzpicture}
+\end{center}
+\capn{圖 3　各圖縱軸獨立。左圖上方水平線為零電荷，下方是負的固定受體電荷。理想階梯使電場呈直線、電位呈拋物線。}
+\sh{和氧化層串起來}
+忽略界面陷阱，將固定功函數差與固定電荷折入平帶電壓 $V_{\rm FB}$。電中性給出 $Q'_g=-(Q'_m+Q'_b)$，氧化層壓降為 $Q'_g/\ox$，故
+\ea{square}{V_{GB}-V_{\rm FB}&=\psi_s+\gamma\sqrt{\psi_s}+h,\\
+\gamma&=\sqrt{2q\epss N_A}/\ox .}
+固定有效閘壓，微分上式可得局部斜率 $-\dv h/\dv\psi=1+\gamma/(2\sqrt\psi)$。它隨截面改變，只有在給定參考點附近才能用一個常數代替。
+\idea{V1 用有效係數 $\gamma$。把它換算成等效濃度是建立比較卡的一種方法。真實的非均勻摻雜仍需另外取得濃度剖面。}
+\bottomline{下一步把移動電子放回來。\go{pbstart}{PB 更新}放寬這裡的電洞突變假設，仍沿用相同的閘極電壓平衡。}
+
+\pg{exp}{02 \quad / \quad 載子統計}{電子濃度是指數，電荷為何會變成線性？}{關鍵在於橫軸。電子濃度對表面電位呈指數關係。但閘壓只有一部分用來提升表面電位，另一部分落在氧化層。}
+\sh{第一層近似 \quad 從表面濃度到面電荷}
+在非簡併、等溫且 $V_n$ 沿深度近乎固定時，電子能帶下移 $q\psi$，準費米能階相對平衡值位移 $-qV_n$。設平衡基板電子濃度為 $n_0$，局部表面取 $\psi$，由 Boltzmann 統計得
+\E{boltz}{n_s=n_0\exp[(\psi-V_n)/\ut].}
+若深處電子可忽略，把片電子數寫成 $t_{\rm eq}n_s$。先把等效厚度 $t_{\rm eq}$ 近似為常數。在 $V_n=0,\ \psi=\psi_0$，選定 $h_0=N\ut$ 作為電荷尺度。兩工作點相除，消去共同係數，得
+\E{exph}{\frac{h}{h_0}\simeq\frac{n_s}{n_0\exp(\psi_0/\ut)}
+=\exp[(\psi-\psi_0-V_n)/\ut].}
+V1 採用右式作為模型方程。$h_0$ 是參考點的選擇，Boltzmann 統計本身無法指定厚度或 $N$。在 \go{pbstart}{PB 更新}中，可由垂直場和濃度剖面算出厚度隨偏壓的變化。
+\sh{第二層關係 \quad 換成閘極電壓來看}
+固定 $V_n$。由式 \eqref{square} 得 $\dv K=n\,\dv\psi+\dv h$，式 \eqref{exph} 給出 $\dv h=(h/\ut)\dv\psi$。兩式聯立，在幾何與汲壓固定時 $\dv K=\dv V_{GB}$，所以
+\E{gh}{\frac{\partial\psi}{\partial V_{GB}}=\frac{\ut}{h+n\ut},\qquad
+\frac{\partial h}{\partial V_{GB}}=\frac{h}{h+n\ut}.}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+區域 & 局部條件 & 每增加一點閘壓會發生什麼？\\\midrule
+弱反轉 & $h\ll n\ut$ & $\dv\ln h/\dv V_{GB}\simeq 1/(n\ut)$，若 $n$ 緩變，電荷約呈指數增加。\\
+中度反轉 & $h=n\ut$ 附近 & 在等號處，電荷的電壓表示 $h$ 取得一半的增量。\\
+強反轉 & $h\gg n\ut$ & $\dv h/\dv V_{GB}\to1$，新增閘壓大多落在氧化層，面電荷近似線性。\\
+\bottomrule\end{tabularx}
+\idea{在 300.15 K 且 $n\simeq1.33$ 時，每增加約 $n\ut\ln 10=79.2$ mV，弱反轉電荷增為十倍。同一元件的源端和汲端可以同時處於不同反轉程度。}
+
+\pg{gate}{02 \quad / \quad 有效閘壓}{閘極、基板和汲極怎麼一起控制電荷？}{先用同一個源端電荷定義比較點，再把短通道勢壘變化加入。這能分辨來自耗盡層的效應和對照資料所需的修正。}
+\sh{基板效應可以從耗盡式推出}
+固定 $h_s=N\ut$，式 \eqref{exph} 要求 $\psi_s=\psi_0+V_{SB}$。將其代入閘極平衡，並用 $V_{GS}=V_{GB}-V_{SB}$ 相減。保持 $\vx$ 與幾何不變，所需閘源電壓的增加量為
+\E{body}{\Delta V_{GS}\big|_{h_s}=\gamma\left(\sqrt{\psi_0+V_{SB}}-\sqrt{\psi_0}\right).}
+反偏擴大耗盡區，閘極要多補償一些離化受體電荷。式中 $\psi_0$ 的下標是參考點，$\psi_s$ 的下標是源端。用 $N=n(\psi_0)$ 可固定 $\gamma=2(N-1)\sqrt{\psi_0}$。
+\sh{V1 如何把短通道資訊放進來}
+令 $l=L/(1\,\mu{\rm m})$ 為長度的純數值。有效閘壓 $K$ 吸收參考點位移與勢壘降低效應。下式各電壓以 V 代入，$d$ 是模型卡的 \code{dibl} 倍率。
+\ea{gatek}{
+\rho_L&=\exp[-l/(2\cdot0.085292860567)],\qquad
+w_D=\frac{\vx^2}{\sqrt{\vx^2+0.025^2}+0.025},\\
+\Delta K_L&=-0.0822180697(1/l-1)
++(\rho_L+2\rho_L^2)(0.3965381452+0.0732483490\,d\,w_D),\\
+K&=V_{GB}-V_R+\Delta K_L+\psi_0+\gamma\sqrt{\psi_0}+N\ut .}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}\toprule
+參數 & 研究卡標稱值 & 含義\\\midrule
+$V_R$ & $0.8405846781$ V & 扣除幾何修正前的閘壓參考值。\\
+$\psi_0$ & $0.90$ V & 表面電位參考值。\\
+$N,\gamma$ & $1.3327610371,\ 0.63137\sqrt{\rm V}$ & 參考斜率因子和耗盡係數。\\
+$d$ & $1$ & 僅縮放勢壘降低中隨汲壓變化的部分。\\
+\bottomrule\end{tabularx}
+\sh{如何看待這些係數}
+汲端電場滲入通道時，源端勢壘降低，$K$ 增加，源端電荷也會提高。$\rho_L$ 描述效應隨長度衰減。$w_D$ 是 $\sqrt{\vx^2+0.025^2}-0.025$ 的有理化形式，零點斜率為零且源汲互換不變。
+\warn{式 \eqref{gatek} 的長度函數、平滑尺度和數字屬研究卡的半經驗選擇。固定電荷的式 \eqref{body} 則來自兩個靜電方程。這兩種依據應分開檢驗。}
+
+\pg{ends}{02 \quad / \quad 端點算法}{怎麼同時求出表面電位與反轉電荷？}{在同一顆元件的兩端，分別將 $V_n$ 設成 $V_{SB}$ 與 $V_{DB}$。先對實數求根，再利用根所滿足的方程求導。}
+\sh{用正根和上界控制指數}
+以 $y=\sqrt\psi$ 作未知數，令 $b=\psi_0+V_n,\ h_0=N\ut$。從式 \eqref{sumh} 消掉 $h$ 得
+\ea{newton}{
+f(y)&=y^2+\gamma y+h_0\exp[(y^2-b)/\ut]-K,\qquad
+f'(y)=\gamma+2y(1+h/\ut),\\
+y_0&=\min\left(\frac{2K}{\sqrt{\gamma^2+4K}+\gamma},\
+\sqrt{b+\ut\ln(K/h_0)}\right),\qquad y_{r+1}=y_r-\frac{f(y_r)}{f'(y_r)}.}
+兩個上界各自來自丟掉一個非負項。取較小者也限制指數項不超過 $K$。正半軸上 $f$ 遞增且凸，有根時 Newton 法可從上方靠近。$K\le0$ 或第二個根號內非正，就超出此耗盡模型的正根範圍。
+\sh{對已收斂的解微分}
+固定溫度與幾何。把 $\dv K=n\,\dv\psi+\dv h$ 和 $\ut\,\dv h=h(\dv\psi-\dv V_n)$ 視為二元線性方程，解得
+\E{dh}{\dv h=\frac{h(\dv K-n\,\dv V_n)}{h+n\ut},\qquad
+\dv\psi=\frac{\ut\,\dv K+h\,\dv V_n}{h+n\ut}.}
+這就是送給 Dual Number 的局部線性關係。初猜用了 $\min$，但最後的導數取自式 \eqref{dh}，與 Newton 走了幾步無關。
+\sh{源汲幾乎等電位時，避免兩個近似值相減}
+兩端 $K$ 相同。用平方差因式分解得 $\psi_d-\psi_s=\Delta h/\nu$。另一方面，由指數式相除得 $\vx=\Delta h/\nu+\ut\ln(h_s/h_d)$。引入對數平均 $m$ 後
+\ea{delta}{
+z_i&=(\psi_i-\psi_0-V_{iB})/\ut,\qquad X=(z_s-z_d)/2,\\
+m&=\frac{h_s-h_d}{\ln(h_s/h_d)}
+=\frac{h_s+h_d}{2}\frac{\tanh X}{X},\qquad
+\Delta h=\vx\,\frac{m}{\ut+m/\nu}.}
+取 $\tanh X/X$ 在零點的極限 1。計算 $X$ 直接使用指數的引數。差值本身用最後一式，微分用 $\dv h_s-\dv h_d$。
+\idea{當 $\vx=0$，$\Delta h=0$ 而 $\partial\Delta h/\partial V_D=h_s/(\ut+h_s/n_s^{\ast})$，其中 $n_s^{\ast}=n(h_s)$。電流為零仍可以有有限的通道電導。}
+
+\pg{dd}{03 \quad / \quad 橫向輸運}{為什麼汲極電流會寫成積分？}{穩態下若通道沒有側向漏流，每個截面必須通過同一個電流。電荷少的地方就得有更大的驅動力。這項空間限制給出電流的大小。}
+\sh{把漂移與擴散合成一個驅動量}
+電子的傳統電流密度為 $J_{n,x}=q\mu n_e E_x+qD_n\partial_x n_e$。用 $E_x=-\partial_x\psi$、低場 Einstein 關係 $D_n=\mu\ut$，假設薄層內的電場可用表面值、遷移率可用單一平均值。沿深度積分並換成汲端流入的方向，得到
+\E{dd1}{\frac{I_D}{W\ox}=\mu\left(h\frac{\dv\psi}{\dv x}-\ut\frac{\dv h}{\dv x}\right)
+=\mu h\frac{\dv V_n}{\dv x}.}
+最後一步使用 $\ut\,\dv\ln h=\dv\psi-\dv V_n$。平衡時 $V_n$ 為常數，漂移與擴散恰好抵銷。
+\sh{積分其實在消去未知的電位分布}
+固定 $K$ 使 $\dv\psi=-\dv h/n(h)$。把式 \eqref{dd1} 乘上 $\dv x$，從 $0$ 到 $L$ 相加。左側因電流守恆變成 $I_D L$，所以低場下
+\E{dd2}{I_D=\frac{\mu W\ox}{L}\int_{V_{SB}}^{V_{DB}} h\,\dv V_n
+=\frac{\mu W\ox}{L}\int_{h_d}^{h_s}\left(\ut+\frac{h}{n(h)}\right)\dv h .}
+固定 $n$ 時右式可以直接積完。V1 的高速輸運會讓積分內也出現電流未知數，見 \see{speed}。電路求 Jacobian 則是對最終的關係再做一次線性化。
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\draw[->] (1,.25)--(8.5,.25) node[right]{$x/L$};
+\draw[->] (1,.25)--(1,3.42) node[above right]{$h/h_s$};
+\draw[muted,dotted] (1,2.95)--(7.9,2.95)--(7.9,.25);
+\draw[sea,very thick,domain=0:1,samples=55] plot ({7.9-6.9*\x*\x},{.25+2.7*\x});
+\draw[orange,thick,dashed](1,2.95)--(7.9,.25);
+\node[left] at (1,2.95){1};\node[below] at(7.9,.25){1};\node[left] at(1,.25){0};
+\node[anchor=west,sea] at(9.5,2.68){漂移主導的極限};
+\node[anchor=west] at(9.5,1.98){$\sqrt{1-x/L}$};
+\node[anchor=west,orange] at(9.5,1.25){擴散主導的極限};
+\node[anchor=west] at(9.5,.55){$1-x/L$};
+\end{tikzpicture}
+\end{center}
+\capn{圖 4　取 $h_d/h_s\to0$，固定 $n$ 且忽略速度飽和。純漂移下 $h\,\dv h/\dv x$ 固定，故 $h^2$ 沿 $x$ 線性。純擴散下 $\dv h/\dv x$ 固定，才得到三角形。}
+\idea{形狀是解出來的。若先假設三角形，就已經替電荷重心和小訊號電容選好了答案。}
+
+\pg{acm}{03 \quad / \quad 長通道極限}{把積分算完，能否找回熟悉的電流式？}{暫時令 $n$ 與 $\mu$ 為常數，忽略 CLM、DIBL 和高場效應。這是一組可以手算、也能用來檢查程式的極限。}
+\sh{用一條連續式跨越反轉區}
+取 $\hat q=h/(n\ut)$，$\beta=\mu W\ox/L$。以 $\psi_0$ 為中心將 $\psi+\gamma\sqrt\psi$ 一階展開，令 $H=K-\psi_0-\gamma\sqrt{\psi_0}$。以 $\psi-\psi_0=V_n+\ut\ln(h/h_0)$ 代回得
+\E{acm1}{\hat q+\ln\hat q=\frac{H-nV_n}{n\ut}+\ln\frac{h_0}{n\ut}.}
+當 $n=N$，最後一項消失。這是 ACM 類電荷模型常見的「電荷加對數」結構。積掉式 \eqref{dd2} 的常數與一次項，得到正向電流減反向電流的形式
+\ea{acm2}{I_D&=\beta(h_s-h_d)\left(\ut+\frac{h_s+h_d}{2n}\right)\\
+&=\beta n\ut^2\left[f(\hat q_s)-f(\hat q_d)\right],\qquad
+f(q)=q+q^2/2.}
+\sh{兩個可以直接驗算的偏壓極限}
+\td{弱反轉}\quad 電荷小，表面電位沿通道幾乎不變，故 $h_d/h_s\simeq\exp(-\vx/\ut)$。忽略二次項可得
+\E{acmweak}{I_D\simeq\beta\ut h_s(1-\exp[-\vx/\ut]),\qquad g_m/I_D\simeq1/(n\ut).}
+\td{強反轉}\quad 電荷大時先忽略對數項，以 $h_s\simeq V_{\rm ov}$ 定義有效過驅。兩端仍強反轉時 $h_d\simeq V_{\rm ov}-n\vx$。令汲端電荷趨近零可估算飽和值
+\E{acmstrong}{I_D\simeq\beta(V_{\rm ov}\vx-n\vx^2/2),\qquad
+I_{\rm sat}\simeq\beta V_{\rm ov}^2/(2n).}
+接近汲端夾止時，上述強反轉展開會失準。式 \eqref{acm2} 本身仍有擴散項，無須在某個臨界電壓切換公式。
+\sh{手算端電荷的分配}
+令 $r=x/L$。若圖 4 的輪廓為 $(1-r)^b$，則歸給汲端的比例為
+\E{centroid}{\frac{Q_D}{Q_m}=\frac{\int_0^1 r(1-r)^b\,\dv r}{\int_0^1(1-r)^b\,\dv r}=\frac{1}{b+2}.}
+\idea{均勻電荷取 $1/2$，三角形取 $1/3$，平方根輪廓取 $2/5$。熟悉的 40/60 分配有具體條件，其他工作點要重新算重心。}
+
+\pg{mob}{03 \quad / \quad 遷移率}{垂直場怎樣降低橫向電流？}{載子被閘極拉近界面時，散射會改變。V1 把這種影響集中到每個偏壓點的一個有效遷移率。先算代表性的垂直場，再決定遷移率。}
+\sh{為什麼反轉電荷只乘一半？}
+由 Gauss 定律，薄層靠基板一側的場強約為 $|Q'_b|/\epss$，靠閘極一側約為 $(|Q'_b|+|Q'_m|)/\epss$。若按載子電荷加權，越過薄層時累計電荷從零增至 $|Q'_m|$，其平均為一半。把場乘 $\epss/\ox$，得到以伏特表示的場量
+\E{efffield}{F=\frac{\epss}{\ox}E_{\rm eff}\simeq\gamma y+\tfrac12 h,\qquad
+y=\sqrt\psi,\quad h=K-y^2-\gamma y.}
+這裡假設薄層內耗盡背景近乎固定。實際散射對深度及載子種類的敏感度，可能使這個權重改變。
+\sh{沿通道平均時，應該按照什麼加權？}
+低場式 \eqref{dd1} 在單一遷移率下給出 $\dv x\propto h\,\dv V_n$。研究卡 D-Avg 採用此權重，並沿用到高場。由 $\dv V_n=2y\,\dv y-\ut\,\dv h/h$ 和 $\dv h=-(2y+\gamma)\dv y$ 得
+\ea{fbar}{
+h\,\dv V_n&=J_y\,\dv y,\qquad J_y=2y(h+\ut)+\gamma\ut,\\
+\bar F&=\frac{\int_{y_s}^{y_d} F J_y\,\dv y}{\int_{y_s}^{y_d} J_y\,\dv y},\qquad
+\me=\frac{\mu_0}{1+\theta\bar F}.}
+若額外的散射率與平均場近似成正比，逆遷移率可取為場的一次函數。分母的 $\theta$ 吸收場單位轉換與強度。它需要由資料估計。
+\sh{三個取樣點已經足夠}
+設 $y=(1-t)y_s+t y_d$，分子和分母共用的 $y_d-y_s$ 消掉。$J_y$ 最高三次，$FJ_y$ 最高五次。三點 Gauss–Legendre 對五次以內的多項式精確，故可取
+\E{gauss3}{t_i=\tfrac12+\{-\sqrt{0.15},0,\sqrt{0.15}\},\qquad
+\bar F=\frac{\sum_i b_i F_i J_{y,i}}{\sum_i b_i J_{y,i}},\quad (b_1,b_2,b_3)=(5,8,5).}
+\idea{當 $y_s=y_d$，三點重疊，平均值自然回到端點值。標稱 NMOS 取 $\mu_0=0.0662325092$ m$^2$/(V·s)，$\theta=0.7048746518$ V$^{-1}$。這組低場權重保留了快速計算的好處，高場下仍要驗證。}
+
+\pg{speed}{03 \quad / \quad 速度飽和}{為何要把漂移和擴散分開？}{高場會限制漂移速度。若連擴散電流也套用同一速度上限，可能把汲端稀薄區中由濃度梯度承擔的電流一起限制住。}
+\sh{先寫一個可以檢查的局部輸運定律}
+取 $E=\dv\psi/\dv x$ 為正向電位梯度，$E_c=\sat/\me$，$e=E/E_c$。低場要求漂移速度約為 $\me E$，大場要求其量值趨近 $\sat$。V1 以平滑函數連接這兩個極限，並暫時保留低場擴散係數。
+\ea{speedlaw}{v_{\rm dr}&=\sat\,\frac{e}{\sqrt{1+e^2}},\qquad
+D_n=\me\ut,\qquad \frac{\dv h}{\dv x}=-nE,\\
+j&=\frac{I_{\rm ch}}{W\ox\sat}
+=\underbrace{h\frac{e}{\sqrt{1+e^2}}}_{\text{漂移}}
++\underbrace{n\ut e}_{\text{擴散}},\qquad
+\left.\frac{\partial j}{\partial e}\right|_h=\frac{h}{(1+e^2)^{3/2}}+n\ut>0.}
+最後的不等式保證固定 $h$ 時每個 $j$ 對應唯一的場。很強的場下漂移項被限制在 $\pm h$，擴散仍可承擔電流。標稱電子 $\sat=67543.486$ m/s。
+\sh{用 $p$ 消去局部場，零場也能計算}
+將 $p$ 定為 $h/\sqrt{1+e^2}+n\ut$，所以 $j=pe$。用 $e=j/p$ 代回，且 $p>0$，便得到
+\E{pfield}{p=n\ut+\frac{hp}{\sqrt{p^2+j^2}},\qquad n\ut\le p\le n\ut+h .}
+這個寫法在 $j=0$ 直接得到 $p=n\ut+h$。避免以 $j/e$ 求零場值，也避免在夾止處求負數的平方根。
+\sh{把每一小段的長度加起來}
+由 $\dv h/\dv x=-nE_c j/p$ 得 $E_cj\,\dv x=-(p/n)\dv h$。主通道兩端相距 $aL$，因此
+\E{lengthj}{a\underbrace{(E_cL)}_{U_c}j=\int_{h_d}^{h_s}\frac{p}{n}\,\dv h.}
+這就是開頭的式 \eqref{master}。低場極限 $p/n\to\ut+h/n$，令 $a=1$ 可回到式 \eqref{dd2}。左右兩側單位皆為 V$^2$。
+\warn{保留擴散係數對應研究中的 $\rho_D=1$。局部單調性便於求根，仍無法證明高場下的擴散符合實際器件，也無法單獨保證整顆元件的 $g_{ds}$ 永遠為正。}
+
+\pg{clm}{03 \quad / \quad 通道長度調變}{飽和後，電流為何還有斜率？}{汲極再加壓時，通道電荷變小，靠汲端的高場區可能向源端延伸。將主要輸運距離縮短，相同端電位差就能推動更大的電流。}
+\sh{先找一個不必硬切飽和區的驅動量}
+由式 \eqref{delta}，下列差值能量出準費米電壓降中，有多少來自濃度梯度。為了讓源汲互換後縮短量相同，採用偶函數 $D$。再用反轉強度 $S$ 減弱弱反轉區的效果。
+\ea{activation}{
+\delta&=\vx-\Delta h/\nu=\ut\ln(h_s/h_d),\\
+D&=\frac{\delta^2}{\sqrt{\delta^2+(4\ut)^2}+4\ut},\qquad
+S=\frac{h_s+h_d}{h_s+h_d+4N\ut},\\
+\ell&=\lambda_L DS,\qquad u=\frac{\ell}{L+\ell},\qquad a=1-u=\frac{L}{L+\ell}.}
+$D\simeq\delta^2/(8\ut)$ 在零點斜率為零。$aL$ 永遠為正，實際縮短為 $uL$。$\ell$ 是控制縮短的尺度，只有 $\ell\ll L$ 時才近似等於 $uL$。分配到物理兩端的比例為
+\E{orientation}{o=\frac{\vx}{\sqrt{\vx^2+\ut^2}},\qquad u_d=u(1+o)/2,\qquad u_s=u-u_d .}
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth]
+\begin{scope}[x=5cm,y=8.5cm,shift={(-1.25,-3.20)}]
+\foreach \v in {3.2,3.3,3.4,3.5,3.6}{\draw[line](1.25,\v)--(3.3,\v);\node[left]at(1.25,\v){\v};}
+\foreach \v in {1.25,1.5,2,2.5,3,3.3}{\node[below]at(\v,3.2){\v};}
+\draw[->](1.25,3.2)--(3.39,3.2)node[right]{$\vx$ (V)};
+\draw[->](1.25,3.2)--(1.25,3.67)node[above right]{$I_D$ (mA)};
+\draw[sea,very thick]plot[mark=*,mark size=1.35pt] coordinates{(1.25,3.25289)(1.5,3.28453)(1.75,3.32580)(2,3.36863)(2.25,3.41125)(2.5,3.45339)(2.75,3.49499)(3,3.53603)(3.3,3.58453)};
+\draw[orange,thick,dashed]plot[mark=*,mark size=1.35pt] coordinates{(1.25,3.25028)(1.5,3.26866)(1.75,3.27118)(2,3.27352)(2.25,3.27586)(2.5,3.27820)(2.75,3.28055)(3,3.28289)(3.3,3.28571)};
+\node[right,sea]at(3.34,3.56){50 nm/V};
+\node[right,orange]at(3.34,3.28){關閉 CLM};
+\end{scope}
+\end{tikzpicture}
+\end{center}
+\capn{圖 5　以 \go{example}{算例一}的 NMOS 重算，固定 $V_G=3$ V、$V_B=-2$ V、$V_S=0$。兩條曲線皆保留 DIBL。汲壓由 2.0 增至 3.3 V 時，開啟 CLM 後電流增加約 0.216 mA。}
+\warn{DIBL 改變 $K$，CLM 改變輸運長度和電荷位置。兩者都會影響固定電流下量到的閘壓，若只量一條曲線，參數可能互相補償。式 \eqref{activation} 的係數 4 和 $\lambda_L$ 仍需校準。}
+
+\pg{solve}{03 \quad / \quad 數值計算}{電流藏在積分裡，Jacobian 怎麼算？}{先在每個積分點求局部的 $p$，再找滿足長度的 $j$。收斂後直接微分兩層方程，讓端點電壓的變化一路傳到電流。}
+\sh{內層 \quad 固定 $j$，求每一點的場}
+令 $t\in[0,1]$，$h=h_s-t\Delta h$。用 $y=2(K-h)/(\sqrt{\gamma^2+4(K-h)}+\gamma)$ 回算 $n$。在每一點從 $p_0=h+n\ut$ 開始 Newton 迭代，$r=\operatorname{hypot}(p,j)$。
+\ea{localnewton}{R(p)&=p-n\ut-hp/r,\qquad D_p=1-hj^2/r^3,\qquad p\gets p-R/D_p,\\
+w&=p/n,\quad w_h=\frac{p}{nrD_p},\quad
+w_n=\frac{\ut/D_p-w}{n},\quad w_j=-w_h\,\frac{hj}{r^2}.}
+在根上，$h/r=1-n\ut/p<1$，故 $D_p>0$。下標表示另外兩個自變數固定時的偏導，如 $w_h$ 來自 $\partial R/\partial h=-p/r$。取 $n$ 的偏導後還需計入 $n$ 隨 $h,K$ 的改變。
+\sh{外層 \quad 用長度殘差限定搜尋範圍}
+以固定的 96 點 Gauss–Legendre 求積近似 $\langle f\rangle=\int_0^1 f(t)\,\dv t$，令 $Z=\langle w\rangle$，$B=aU_c$。因為 $p\le n\ut+h$，根位於零與線性漂移解之間。
+\ea{outer}{j_{\rm lin}&=\Delta h\,\langle\ut+h/n\rangle/B,\qquad
+R_j=\Delta h Z-Bj,\\
+D_j&=B-\Delta h\langle w_j\rangle,\qquad j_{\rm next}=j+R_j/D_j.}
+在此區間 $j$ 與 $\Delta h$ 同號，故 $D_j>0$。依殘差符號縮小區間。若步伐跨出區間或殘差降得太慢，改取中點。固定節點讓不同工作點的積分近似保持一致。
+\sh{隱微分 \quad 收斂後才求靈敏度}
+對 $Bj=\Delta h Z$ 取全微分。將 $\dv j$ 的項移到同一側，其餘項分別來自積分上下限、權重及輸運長度。
+\E{dj}{\boxed{\displaystyle
+\dv j=\frac{Z\,\dv\Delta h+\Delta h\langle w_h\,\dv h+w_n\,\dv n\rangle-j\,\dv B}{D_j}}}
+其中 $\dv h=(1-t)\dv h_s+t\,\dv h_d$，$\dv n=-\gamma(\dv K-\dv h)/[2y^2(2y+\gamma)]$。$\dv B$ 同時包含 CLM 與遷移率偏導。
+\idea{最後將 $\dv j$ 乘 $W\ox\sat$。四個端電壓的 Dual Number 可同時帶入式 \eqref{dj}。積分負責解元件，微分負責把元件的響應交給電路。}
+
+\pg{ward}{03 \quad / \quad 端電荷}{Ward–Dutton 怎樣把面電荷分給兩端？}{兩個相同的電荷團若位於通道不同位置，對兩端的充放電貢獻也不同。保留總量之外，還要保留它們沿通道的一階矩。}
+\sh{從連續方程理解位置權重}
+令每單位長度的帶符號電荷為 $\lambda=WQ'_m$，沿 $+x$ 的傳統電流為 $i(x)$。無局部產生或複合時 $\partial_t\lambda=-\partial_x i$。乘 $x/L$ 再分部積分可得
+\E{wardorigin}{\frac{\dv}{\dv t}\int_0^L\frac{x}{L}\lambda\,\dv x
+=-i(L)+\frac1L\int_0^L i(x)\,\dv x.}
+汲端流入電流 $-i(L)$ 可分成平均輸運貢獻和上式左側的充電項。源端對應 $1-x/L$，兩個權重處處相加為 1。這給出式 \eqref{sumq}。
+\sh{由輸運積分取得實體位置}
+由式 \eqref{lengthj} 得主通道的歸一化長度微元 $\dv\xi=w\,\dv t/Z$。將 $w$ 在 Gauss 節點的插值多項式逐段積到各節點即可算出 $\xi(t)$。令 $A=WL\ox$，先按完整面積定義
+\ea{rawq}{\xi(t)&=\frac{\int_0^t w(t')\,\dv t'}{Z},\qquad
+q_m=-A\frac{\langle h w\rangle}{Z},\\
+q_D&=-A\frac{\langle \xi h w\rangle}{Z},\qquad
+q_B=-A\gamma\frac{\langle y w\rangle}{Z}.}
+此處小寫 $q_m,q_D,q_B$ 單位皆為 C。當 $\vx=0$，$w$ 是常數，$\xi=t$，沒有除以零電流的步驟。
+\sh{加回兩端延伸區}
+主通道的位置為 $x/L=u_s+a\xi$，長度微元再乘 $a$。兩邊延伸區近似維持相鄰端點面密度。源邊 $\int_0^{u_s}r\,\dv r=u_s^2/2$，汲邊 $\int_{1-u_d}^1r\,\dv r=u_d(1-u_d/2)$。於是
+\ea{charges}{Q_m&=a q_m-A(u_sh_s+u_dh_d),\\
+Q_D&=a(u_s q_m+a q_D)-A[u_s^2h_s/2+u_d(1-u_d/2)h_d],\\
+Q_B&=a q_B-A\gamma(u_s y_s+u_d y_d),\\
+Q_S&=Q_m-Q_D,\qquad Q_G=-Q_m-Q_B.}
+\idea{$a=1$ 時回到原分配。計算偏導時要一起微分 $\xi$、$w$、$a$、$u_s$、$u_d$。只微分電荷密度會漏掉電荷重心的移動。}
+
+\pg{example}{04 \quad / \quad 算例一}{從四個電壓算出電流、電荷和偏導}{取標稱本徵 NMOS，$W=20\,\mu{\rm m}$，$L=0.55\,\mu{\rm m}$，$T=300.15$ K。開啟 DIBL 和 CLM，關閉外部支路。依 G、D、B、S 輸入 $(3,1.81,-2,0)$ V。}
+\sh{沿著前面的式號逐步代值}
+\begin{tabularx}{\linewidth}{@{}l X@{}}\toprule
+步驟 & 結果\\\midrule
+閘壓 \eqref{gatek} & $V_{GB}=5$ V，$V_{SB}=2$ V，$V_{DB}=3.81$ V，$K=5.648236$ V。\\
+端點 \eqref{newton} & $\psi_s=2.998543$ V，$\psi_d=4.333856$ V，$\nu=1.165565$。\\
+反轉 \eqref{exph} & $h_s=1.556395$ V，$h_d=1.6653\times10^{-8}$ V。汲端已很稀薄。\\
+垂直場 \eqref{fbar} & $\bar F=1.684448$ V，$\me=0.0302801$ m$^2$/(V·s)，$U_c=1.226841$ V。\\
+縮短 \eqref{activation} & $\delta=0.474687$ V，$D=0.382373$ V，$S=0.918618$，$u=3.0944\%$，主通道長 $532.981$ nm。\\
+電流 \eqref{lengthj} & $j=0.643651$ V，$\ox=3.836814$ mF/m$^2$，$I_D=3.336067$ mA。\\
+\bottomrule\end{tabularx}
+\sh{看四端是否互相抵銷}
+由式 \eqref{charges} 與 \eqref{dj} 算出帶符號的電荷及汲電流對各端的偏導。四個電荷相加為零。$g_{mb}$ 是對 $V_B$ 求導，若改對 $V_{SB}$ 且固定源極，符號要反轉。
+\ea{demoq}{\qq&=(95.7011,\ -19.3258,\ -48.9469,\ -27.4284)\ {\rm fC},\\
+\frac{\partial I_D}{\partial\vv}&=(2885.48,\ 171.31,\ 602.78,\ -3659.57)\ \mu{\rm S}.}
+再將每個電荷對四個端點電壓微分，列是電荷，欄是電壓。以下保留帶符號的矩陣，不改用電容表常見的非對角負號。
+\E{democ}{C=\frac{\partial\qq}{\partial\vv}\simeq
+\begin{pmatrix}
+36.143&-2.809&-0.752&-32.582\\
+-16.465&2.813&-2.972&16.624\\
+-1.018&-0.475&7.141&-5.648\\
+-18.660&0.471&-3.417&21.606
+\end{pmatrix}{\rm fF}.}
+\idea{每一欄的和為零，源於電荷守恆。每一列的和為零，源於四端一起平移不改變電位差。以四捨五入前的值檢查。$C_{GD}$ 與 $C_{DG}$ 不相等，因為端電荷的響應包含偏壓驅動的通道重分配。}
+\bottomline{重算入口為 \src{docs/compact-v1.md}{V1 四端算例}，使用 \src{examples/bsim3_compare/compact.py}{MOS.evaluate} 和四個獨立的 Dual Number。}
+
+\pg{temp}{04 \quad / \quad V1.1}{溫度、PMOS 和寄生電荷怎麼加入？}{V1.0 描述本徵通道。V1.1 保留同一套端點方程，再讓參數隨環境溫度變化，並提供可選的外部支路。}
+\sh{PMOS 先鏡射，再把輸出變回原方向}
+令 $\sigma=+1$ 表示 NMOS，$\sigma=-1$ 表示 PMOS。對應的研究卡使用載子種類各自的低場遷移率與飽和速度。將內部計算寫成函數 $\mathcal M$，
+\E{polarity}{(\ii,\qq)(\vv)=\sigma\mathcal M(\sigma\vv),\qquad
+\partial_{\vv}(\ii,\qq)=\sigma^2\mathcal M'(\sigma\vv).}
+兩個符號在導數裡抵銷。示範 PMOS 的 $\mu_0$ 取 NMOS 的一半，$\sat$ 取其 0.8 倍。這項鏡射直接沿用耗盡參數與參考電壓大小。
+\sh{哪些是物理關係，哪些要靠量測？}
+令 $T_0=300.15$ K，$r=T/T_0$。$\ut=k_BT/q$ 來自熱統計。其餘冪次與斜率用來模擬溫度升高時散射增強、參考閘壓移動的趨勢。
+\ea{thermal}{\ut&=U_{T0}r,\qquad\mu_0(T)=\mu_0(T_0)r^{-3/2},\\
+\sat(T)&=v_{\rm sat}(T_0)r^{-1/2},\qquad
+V_R(T)=V_R(T_0)-(1.5\,{\rm mV/K})(T-T_0).}
+每個工作點固定 $T$，目前未求自熱，也未回傳對溫度的導數。
+\sh{從微分電容積回接面電荷}
+對 $x=D,S$，令 $v=V_B-V_x$，$\phi=0.8$ V，$z=v-\phi/2$。突變接面的耗盡寬度與 $\sqrt{\phi-v}$ 成正比，故 $C_j(v)=WC'_{j0}/\sqrt{1-v/\phi}$。以 $Q_{Bx}(0)=0$ 積分，超過 $\phi/2$ 用接點的二階 Taylor 展開。
+\ea{jcharge}{Q_{Bx}&=WC'_{j0}\begin{cases}
+2v/(1+\sqrt{1-v/\phi}),&v\le\phi/2,\\
+\phi/(1+1/\sqrt{2})+\sqrt2 z[1+z/(2\phi)],&v>\phi/2,
+\end{cases}\\
+Q_{Gx}&=WC'_{\rm ov}(V_G-V_x).}
+兩段接合時 $Q,C,\dv C/\dv v$ 連續，正偏不必越過根號定義域。重疊區取固定電容。研究值為 $C'_{j0}=5\times10^{-10}$ F/m、$C'_{\rm ov}=2\times10^{-10}$ F/m。
+\idea{啟用外部支路後，獨立電路算例在 D、S 各串 $R=(100\,\Omega\cdot\mu{\rm m})/W$，另解內部電位。譬如寬度 $20\,\mu{\rm m}$ 對應每側 $5\,\Omega$。本徵公式使用內部端電壓。}
+
+\pg{branches}{04 \quad / \quad V1.1}{漏電支路的方向和微分怎麼處理？}{以下沿用 NMOS 內部座標。所有支路都成對加入兩個端點，流出一端的電流會在另一端出現相反號。支路參數均為示範值。}
+\sh{基板與源汲的 pn 接面}
+低注入時，少數載子在接面邊緣的濃度隨偏壓呈指數變化。扣去平衡濃度，得到理想二極體的 $\exp(v/\ut)-1$。將本徵濃度平方的溫度趨勢近似為 $T^3\exp[-E_g/(k_BT)]$，以 $E_g/q=1.12$ V 估算
+\ea{diode}{I_s&=W I'_0 r^3\exp[1.12\,{\rm V}\,(1/U_{T0}-1/\ut)],\\
+I_{Bx}^{\rm pn}&=I_s\,\operatorname{expm1}(v/\ut),\qquad I'_0=5\times10^{-10}\ {\rm A/m}.}
+$\operatorname{expm1}$ 可避免小偏壓時相減失去精度。當 $v/\ut>40$，改用在 40 的切線延伸，使一階導數連續，並限制 Newton 試探步的指數增長。
+\sh{穿隧啟動與撞擊游離}
+用長度 $t_{\rm ox}=9$ nm 上的端點平均場，取 Fowler–Nordheim 型的場平方與指數啟動。撞擊游離以通道電流和 CLM 中的 $D$ 為尺度。$o$ 見式 \eqref{orientation}。
+\ea{leak}{E_x&=(V_G-V_x)/t_{\rm ox},\quad
+I_{Gx}=\tfrac12 WL A_g E_x|E_x|\exp(-B_g/|E_x|),\\
+I_{\rm ii}&=\alpha I_{\rm ch}\,o\,\exp(-V_i/D),\qquad
+I_{Bx}=I_{Bx}^{\rm pn}-\tfrac12(1\pm o)I_{\rm ii}.}
+汲端用 $+$，源端用 $-$。$A_g=5\times10^{-7}$ A/V$^2$，$B_g=2.6\times10^{10}$ V/m，$\alpha=0.001$，$V_i=3$ V。依此單位，兩項最後都是 A。每條 $I_{Gx}$ 加到 G，$I_{Bx}$ 加到 B，兩者的和由 $x$ 端扣回。
+\sh{看到絕對值，先檢查整個函數}
+令 $f(E)=E|E|\exp(-B_g/|E|)$。在 $E\ne0$ 時兩側分別微分，都得到
+\E{zeroact}{f'(E)=(2|E|+B_g)\exp(-B_g/|E|)\longrightarrow0\qquad(E\to0).}
+取 $f(0)=f'(0)=0$。同理 $\exp(-V_i/D)$ 在 $D\to0^+$ 的值和斜率均趨零。程式在啟動值已小到接近浮點下溢前回傳零，避開中間運算的除零。
+\warn{由數學極限可判斷一階光滑性。要拿這些支路估算待機功耗、崩潰或壽命，仍需氧化層電場、機制判別與實測校準。}
+
+\pg{bench}{04 \quad / \quad 電路驗證}{電路怎麼使用同一組電流和電荷？}{將端點依節點相加。若 B、S 短接，兩端的電流、電荷以及相應矩陣列與欄都要合併。以小寫粗體表示已組裝的節點量。}
+\sh{三種分析共享同一個線性化}
+直流在自由節點求 $\mathbf i=0$。對式 \eqref{intro} 做小訊號線性化，以 $\exp(\mathrm i\omega t)$ 表示正弦擾動，就得到導納。暫態則對電荷差直接套用後向 Euler。
+\ea{stamp}{
+G&=\partial\mathbf i/\partial\mathbf v,\qquad C=\partial\mathbf q/\partial\mathbf v,\qquad Y=G+\mathrm i\omega C,\\
+\mathbf f_{k+1}&=\mathbf i_{k+1}+(\mathbf q_{k+1}-\mathbf q_k)/\Delta t,\qquad
+J_{k+1}=G_{k+1}+C_{k+1}/\Delta t.}
+每次 Newton 解 $J\,\Delta\mathbf v=-\mathbf f$。$\mathbf q_k$ 固定在已接受的上一時刻。非線性電容下以電荷差計算，能把兩端之間搬動的電荷確實計入。
+\fig{v1}{圖 6　\src{docs/compact-v1.md}{獨立 CMOS 反相器算例}。電源 3.3 V，$L=1\,\mu{\rm m}$，NMOS 與 PMOS 寬度分別為 10 和 20 $\mu{\rm m}$，負載 0.5 pF。依序為 DC、AC 與脈波響應。}
+\sh{如何分辨電路殘差和時間誤差}
+輸入 1.65 V 時，輸出 2.161 V，低頻增益 $-58.87$ V/V，幅值降至低頻的 $1/\sqrt2$ 時約 8.10 MHz。輸入在 1 至 2 ns 上升、6 至 7 ns 下降，以 1.65 V 交越點內插延遲。\par
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+步長 & 輸出下降延遲 & 輸出上升延遲 & 最大 KCL 殘差\\\midrule
+100 ps & 619.4 ps & 569.4 ps & 0.814 pA\\
+50 ps & 641.9 ps & 592.1 ps & 0.937 pA\\
+25 ps & 653.0 ps & 603.3 ps & 0.935 pA\\
+\bottomrule\end{tabularx}
+\idea{每步 KCL 殘差都小於 1 pA。步長從 50 降到 25 ps 時，下降延遲仍變了 11.1 ps。非線性迭代收斂與時間離散收斂要分開檢查。此處使用獨立 Bench。}
+
+\pg{compare}{04 \quad / \quad 模型比較}{和 BSIM3 比，該看哪一條曲線？}{電流接近時，斜率或電荷分配仍可能相差很大。先說明參數怎麼選，再看固定參數後的另一批工作點。}
+\sh{用輸出電導選 CLM，另外檢查其他量}
+研究基準為 ngspice 44.2 的 BSIM3v3.3.0 示範卡。每條曲線取 1.8 至 3.3 V 的 16 個等距汲壓，先用參考量的峰值正規化，再跨曲線取中位數。
+\E{nrmse}{\epsilon_X=\frac{\sqrt{\sum_{i=1}^{16}(X_i-X_i^{\rm ref})^2/16}}{\max_i|X_i^{\rm ref}|}.}
+先用 10 條 NMOS 曲線在 0、15、25、50、75、100 nm/V 中選擇，$g_{ds}$ 誤差中位數在 50 時最低，為 44.06\%。接著固定參數，另取四種長度 0.55、1.8、2.8、4.7 $\mu{\rm m}$，兩種閘壓 3、3.25 V 和兩種基板反偏 0、2 V。PMOS 鏡射偏壓。\par
+\begingroup\small\setlength\tabcolsep{4.4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}\toprule
+另測組 & $\lambda_L$ & $I_D$ & $g_m$ & $g_{ds}$ & $g_{mb}$ & $Q_G$ & $C_{GD}$\\\midrule
+NMOS & 0 & 8.63 & 8.09 & 56.92 & 96.36 & 17.93 & 0.325\\
+NMOS & 50 & 8.83 & 8.30 & \td{26.84} & 97.03 & 18.97 & 3.423\\
+PMOS & 0 & 8.98 & 7.37 & 58.84 & 97.99 & 18.77 & 0.297\\
+PMOS & 50 & 9.25 & 7.94 & \td{27.85} & 99.13 & 19.31 & 3.429\\
+\bottomrule\end{tabular*}\endgroup
+\capn{$\lambda_L$ 單位 nm/V。$I_D$ 至 $Q_G$ 欄為百分比。$C_{GD}=\partial Q_G/\partial V_D$ 可能很小，最後一欄採絕對 RMSE 中位數，單位 fF。完整條件見 \src{docs/compact-v1.md}{原始對照}。}
+\sh{一個能看出差異的工作點}
+$L=1.8\,\mu{\rm m}$、$W=20\,\mu{\rm m}$、$(V_G,V_D,V_B,V_S)=(3,2.5,-2,0)$ V。V1 與 BSIM3 的電流各為 1.451 與 1.504 mA，但 $g_{mb}$ 為 305.94 與 152.01 $\mu$S。用 1 mV 步長做五點差分也得到參考值 152.01 $\mu$S。
+\idea{CLM 改善了輸出電導，閘汲電荷偏導的誤差卻變大。就算關閉 CLM，基板跨導仍有差距。要分辨原因，應分開測量耗盡電荷和遷移率對反偏的響應。}
+\warn{早期 \src{docs/compact-v1-mos2d.csv}{DEVSIM 短通道 12 點}採用另一套閘邊界、摻雜和固定遷移率。下一章使用專案的長通道二維資料。兩批資料的偏壓與物理設定不同，不能合併排名。}
+
+\pg{pbstart}{05 \quad / \quad 本次更新}{PB 如何從同一個場求出兩種電荷？}{本章整理專案負責人參與的 \pb{docs/pb-channel.md}{長通道 nMOS 更新}。自洽 Poisson–Boltzmann（PB）模型已在 device-solver 獨立實作。compact-ml 的 V1.1 仍使用式 \eqref{sumh}。}
+\sh{先寫出這次要解的方程}
+這一章用 $\eta=\psi/\ut$ 表示無因次電位，$\eta_s$ 代表表面。用 $\mathcal D$ 表示有號垂直電位移，避免與 CLM 的 $D$ 混淆。$Q'_{\rm Si}$ 是整個矽側面電荷。
+\E{pbgate}{\boxed{\displaystyle V_{GB}-V_{\rm FB}=\ut\eta_s+\frac{\mathcal D(\eta_s)}{\ox},
+\qquad Q'_{\rm Si}=-\mathcal D(\eta_s)=Q'_n+Q'_p.}}
+和式 \eqref{square} 相比，相同之處是閘極電壓平衡。這次由載子分布算出 $\mathcal D$，再把總電荷分成電子和電洞兩份。耗盡區的電洞可逐漸減少。
+\sh{把電洞與電子一起放進 Poisson 方程}
+取半無限、均勻受體、完全游離的 p 型矽，理想氧化層，等溫且非簡併。電洞準費米電位取零，電子 $V_n$ 在同一垂直切片內固定。深處平衡值滿足
+\ea{pbcarrier}{p_0-n_0&=N_A,\qquad p_0 n_0=n_i^2,\qquad n_v=n_0\exp(-V_n/\ut),\\
+p_h&=p_0e^{-\eta},\qquad n_e=n_ve^\eta,\\
+\rho&=q[p_0(e^{-\eta}-1)-n_v(e^\eta-1)].}
+最後一式扣掉每片當地的電子背景 $n_v$，並固定 $p_0$。非零汲壓時這是低注入近似。在 0 至 50 mV 的對照中，背景修正小於 $10^{-14}N_A$。
+\sh{第一次積分就能得到場，不必先建深度網格}
+由 $\mathcal D=-\epss\,\dv\psi/\dv z$ 和 $\dv\mathcal D/\dv z=\rho$ 消去 $z$，得到 $\mathcal D\,\dv\mathcal D=-\epss\ut\rho\,\dv\eta$。體內 $\eta=\mathcal D=0$。定義 $R(x)=e^x-1-x$，積到任意 $\eta$ 得
+\E{pbfield}{\mathcal D(\eta)=\operatorname{sgn}(\eta)
+\sqrt{2\epss q\ut\,[p_0R(-\eta)+n_vR(\eta)]}.}
+\idea{正表面電位時，電場朝矽內，$\mathcal D>0$，矽側淨電荷為負。式 \eqref{pbfield} 的平方根來自對電場方程做第一次積分，裡面同時包含電洞和電子的貢獻。}
+
+\pg{pbparts}{05 \quad / \quad 垂直電荷}{從總電荷中分出真正導電的電子}{知道 $\mathcal D$ 就知道總電荷。弱反轉時，少量的反轉電子埋在大得多的耗盡電荷中。要估算電流，最好直接把電子那一項積出來。}
+\sh{用電位替代深度作積分變數}
+由 $\dv z=-\epss\ut\,\dv\eta/\mathcal D(\eta)$，從界面往矽內走時，電位由 $\eta_s$ 回到零。反轉電子依式 \eqref{sheetq} 扣掉局部背景。將上下限反轉，得到
+\ea{pbparts}{
+Q'_n&=-q\epss\ut n_v\int_0^{\eta_s}\frac{e^\eta-1}{\mathcal D(\eta)}\,\dv\eta,\\
+Q'_p&=q\epss\ut p_0\int_0^{\eta_s}\frac{e^{-\eta}-1}{\mathcal D(\eta)}\,\dv\eta
+=-\mathcal D(\eta_s)-Q'_n.}
+兩式相加，利用 $\dv\mathcal D/\dv\eta=-\epss\ut\rho/\mathcal D$ 即可驗證閘極平衡。程式直接求較小的 $Q'_n$，再由總量回算 $Q'_p$。$Q'_p<0$ 描述反轉時的電洞缺額，等效於未被中和的受體電荷。
+\sh{與平方根耗盡式接起來}
+在 $\eta_s\gg1$ 且電子對場的貢獻仍小時，$R(-\eta_s)\simeq\eta_s-1$，$p_0\simeq N_A$。因此
+\E{pbdepl}{\mathcal D_s\simeq\sqrt{2\epss q N_A(\psi_s-\ut)}.}
+與突變耗盡式比較，電洞尾端使有效電位少了約一個熱電壓。固定閘壓時，部分差額會轉成更大的表面電位。這一近似只用來辨認趨勢，靠近平帶或深反轉要回到完整式。
+\sh{何時指數的斜率會改變？}
+若反轉很深，電子項主導根號，則 $\mathcal D_s\simeq\sqrt{2\epss q\ut n_v}\,e^{\eta_s/2}$，且 $|Q'_n|\simeq\mathcal D_s$。雖然表面濃度仍與 $e^{\eta_s}$ 成正比，面電荷卻約與 $e^{\eta_s/2}$ 成正比。用下式量出這個差別
+\E{teq}{t_{\rm eq}=\frac{|Q'_n|}{q n_s},\qquad n_s=n_v e^{\eta_s}\quad(\eta_s>0).}
+\idea{在上述強反轉極限，$t_{\rm eq}$ 隨 $e^{-\eta_s/2}$ 減少。電子更集中在界面附近，固定厚度的假設會逐漸失準。這個厚度是等量矩形的寬度，與電荷重心深度有不同定義。}
+\bottomline{式 \eqref{pbparts} 的兩個面電荷使用 C/m$^2$。在累積區，電子缺額對應正 $Q'_n$，不能把它當成可導電的反轉片。}
+
+\pg{pbnumerics}{05 \quad / \quad PB 算法}{平帶附近的零除如何消去？}{平帶時電位、場和超額電子濃度同時為零。先把共同的小量提出來，求根和電荷積分就都能使用有限的函數值。}
+\sh{把有號平方根寫成平滑乘積}
+設 $R_2(x)=R(x)/x^2$，$A_1(x)=(e^x-1)/x$。利用 Taylor 級數得 $R_2(x)=1/2+x/6+O(x^2)$，$A_1(0)=1$。把式 \eqref{pbfield} 寫成以下乘積即可消去奇點。
+\ea{pbh}{H(\eta)&=\sqrt{2\epss q\ut[p_0 R_2(-\eta)+n_v R_2(\eta)]},\\
+\mathcal D(\eta)&=\eta H(\eta),\qquad
+H(0)=\sqrt{\epss q\ut(p_0+n_v)},\qquad
+\frac{e^\eta-1}{\mathcal D(\eta)}=\frac{A_1(\eta)}{H(\eta)}.}
+實作使用指數餘項及 \code{expm1}，在極小引數套用上述展開。以零和 $(V_{GB}-V_{\rm FB})/\ut$ 夾住閘平衡根，另一端限制在 $[-100,100]$，用 Brent 法求根。對式 \eqref{pbparts} 用 64 點 Gauss–Legendre 求積。
+\sh{閘極平衡的偏導}
+令 $f_n=n_vR_2(\eta)/[p_0R_2(-\eta)+n_vR_2(\eta)]$，即電子項占 $H^2$ 的比例。固定 $\eta$ 時，$\partial_{V_n}n_v=-n_v/\ut$。微分位移和閘極平衡得
+\ea{pbder}{
+\mathcal D_\psi&=\frac{\epss q[p_0 A_1(-\eta)+n_v A_1(\eta)]}{H},\qquad
+\mathcal D_{V_n}=-\frac{\mathcal D f_n}{2\ut},\\
+\dv\psi_s&=\frac{\ox\,\dv V_{GB}-\mathcal D_{V_n}\,\dv V_n}{\ox+\mathcal D_\psi}.}
+$\mathcal D_\psi>0$，所以閘壓是表面電位的單調函數。分母就是氧化層與矽側微分電容之和。
+\sh{移動上限和積分內部都要微分}
+定義 $P(\eta)=n_v A_1(\eta)/H(\eta)$。用 Leibniz 法則，第一項是上限移動，第二項是電子背景及場隨 $V_n$ 改變。
+\E{dqn}{\dv Q'_n=-q\epss\left[
+ P(\eta_s)\,\dv\psi_s-
+ \int_0^{\eta_s}P(\eta)(1-f_n/2)\,\dv\eta\ \dv V_n\right].}
+\idea{再用 $\dv Q'_p=-\dv\mathcal D_s-\dv Q'_n$。這裡消去的是垂直切片的可去奇點。四端模型如何處理累積區，仍是另一個問題。}
+
+\pg{pblow}{05 \quad / \quad PB 通道}{換了垂直電荷，橫向電流怎麼算？}{PB 的等效厚度會變化。要避免再把固定厚度的關係帶回去，從各深度的準費米電壓梯度直接積分。以下使用低場、等溫和固定遷移率。}
+\sh{從局部電子通量回到通道}
+低場下，$n_e=n_0\exp[(\psi-V_n)/\ut]$ 代入漂移擴散式，靜電位梯度抵銷，得 $J_{n,x}=-q\mu n_e\,\partial_x V_n$。以超額電子作為通道載子並扣除背景，沿深度積分後，有 $I_D=\mu W(-Q'_n)\dv V_n/\dv x$。
+\ea{pbid}{V_n(s)&=V_{SB}+s\vx,\quad w_{\rm PB}(s)=-Q'_n(s),\quad
+M=\int_0^1 w_{\rm PB}(s)\,\dv s,\\
+I_D&=\frac{\mu W}{L}\,\vx M,\qquad
+r(s)=\frac{x(s)}{L}=\frac{\int_0^s w_{\rm PB}(t)\,\dv t}{M}.}
+這裡 $s$ 是準費米電壓路徑上的比例，$r$ 才是空間位置。式 \eqref{pbid} 和式 \eqref{dd2} 使用同一個低場原理。每個 $s$ 點都要先解一次垂直閘平衡。
+\sh{同一批積分點同時給出電荷和偏導}
+用 24 點 Gauss–Legendre，各權重記為 $b_i$，令 $m_i=b_i w_{{\rm PB},i}/M$。將 Lagrange 插值基底從 0 積到 $s_i$，求得 $r_i$。用 $\dv r=w_{\rm PB}\dv s/M$ 改寫式 \eqref{sumq} 得
+\ea{pbq}{(Q_m,Q_D,Q_B)&\simeq WL\sum_i m_i(Q'_{n,i},\ r_iQ'_{n,i},\ Q'_{p,i}),\\
+Q_S&=Q_m-Q_D,\qquad Q_G=-Q_m-Q_B,\\
+\dv I_D&=\frac{\mu W}{L}(M\,\dv\vx+\vx\,\dv M).}
+對 $Q_D$ 微分時，位置、權重及面密度三者都會變。當 $\vx=0$ 且存在反轉層，所有切片相同，$r=s$，源汲等分，$g_{ds}=\mu WM/L$。
+\sh{哪些選項可以接回來？}
+選填的 $\theta$ 使用 $-(Q'_p+Q'_n/2)/\ox$ 的空間平均。選填的 CLM 以 $\delta=\vx-(\psi_d-\psi_s)$ 直接驅動式 \eqref{activation}，主電流除以 $a$ 並重算兩端延伸電荷。兩項預設皆關閉。
+\warn{程式限制 $|V_n/\ut|<100$ 且 $n_v/p_0\le10^{-6}$。當 $V_{GB}\le V_{\rm FB}$，四端近似取中點切片，矽側總電荷全歸 B，令 $I_D,Q_D,Q_S$ 為零。切片在平帶光滑，四端分配跨過這條界線的導數仍須另外檢查。}
+
+\pg{pbex}{05 \quad / \quad 算例二}{表面電位只差幾毫伏，影響有多大？}{對齊組的長通道 NMOS 取 $L=5\,\mu{\rm m}$、$W=20\,\mu{\rm m}$、$t_{\rm ox}=9$ nm、27 °C。源極和基板接地。先把汲壓設為零，觀察閘中央的垂直剖面。}
+\sh{固定相同的材料和閘極邊界}
+$N_A=1.7\times10^{23}$ m$^{-3}$，$n_i\simeq1.45\times10^{16}$ m$^{-3}$，$V_{\rm FB}=-0.7101173$ V。對照的舊式用相同 $N_A$ 換算 $\gamma$，取 $\psi_0=0.87459363$ V 及 $N=n(\psi_0)$。因此這裡的舊式是材料對齊後的平方根近似，和 \see{gate} 的原始卡有別。
+\par
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+$V_G=0.65$ V & 對齊舊式 & 自洽 PB & 二維 TCAD（L4）\\\midrule
+表面電位 (V) & 0.803098 & 0.809474 & 0.809397\\
+$|Q'_{\rm Si}|$ ($\mu$C/m$^2$) & 2137.18 & 2112.72 & 2113.01\\
+$|Q'_n|$ ($\mu$C/m$^2$) & 8.3243 & 10.0195 & 10.2166\\
+等效厚度 (nm) & 1.3748 & 1.2933 & 1.3227\\
+\bottomrule\end{tabularx}
+\sh{先估濃度，再回到面電荷}
+PB 相對舊式的表面電位增加 6.376 mV。同一材料且 $V_n=0$ 時，表面濃度比由 Boltzmann 因子決定。電荷還要乘上厚度比。
+\E{ratioex}{\frac{n_{s,\rm PB}}{n_{s,\rm old}}\simeq e^{6.376/25.864}=1.280,\qquad
+\frac{|Q'_{n,\rm PB}|}{|Q'_{n,\rm old}|}\simeq 1.280\times\frac{1.2933}{1.3748}=1.204.}
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth,x=8cm,y=3.3cm,shift={(-.2,-.7)}]
+\foreach \v in {.8,1.0,1.2,1.4,1.6}{\draw[line](.2,\v)--(1.5,\v);\node[left]at(.2,\v){\v};}
+\foreach \v in {.2,.4,.6,.8,1.0,1.2,1.4}{\node[below]at(\v,.7){\v};}
+\draw[->](.2,.7)--(1.55,.7) node[right]{$V_G$ (V)};
+\draw[->](.2,.7)--(.2,1.84) node[above right]{$t_{\rm eq}$ (nm)};
+\draw[orange,thick,dashed](.2,1.3748)--(1.5,1.3748) node[right]{對齊舊式};
+\draw[sea,thick]plot[mark=*,mark size=1.1pt]coordinates{(.2,1.7085)(.3,1.5864)(.4,1.4855)(.5,1.4003)(.6,1.3271)(.65,1.2933)(.7,1.2593)(.8,1.1844)(.9,1.1062)(1,1.0331)(1.1,.9672)(1.2,.9083)(1.3,.8557)(1.4,.8084)(1.5,.7659)};
+\foreach \xx/\yy in {.2/1.7377,.3/1.6156,.4/1.5147,.5/1.4297,.6/1.3564,.65/1.3227,.7/1.2888,.8/1.2142,.9/1.1367,1/1.0645,1.1/.9994,1.2/.9412,1.3/.8892,1.4/.8426,1.5/.8007}{\draw[blue,line width=.7pt] (\xx,\yy) circle[radius=2.15pt];}
+\node[blue,right]at(1.5,1.19){$\circ$ TCAD};
+\node[sea,right]at(1.5,1.02){$\bullet$ PB};
+\end{tikzpicture}
+\end{center}
+\capn{圖 7　由重算的 PB-charge 表選取同一組 L4 閘壓。PB 跟隨二維解的厚度變化，仍有數百分之一 nm 的差距。L4 是空間網格加密層級。}
+\idea{PB 的總電荷比舊式略小，負責導電的電子量卻增加約 20\%。只看總電荷會錯過這個方向相反的變化。}
+
+\pg{pbgrid}{05 \quad / \quad 算例二}{把汲壓升到 25 mV，電流改善了多少？}{保持上一頁的材料，固定電子遷移率 0.067 m$^2$/(V·s)。同樣用低場式 \eqref{pbid}，分別代入舊式和 PB 算出的片電荷。比較基準是專案二維漂移擴散解。}
+\sh{先算一個工作點}
+在 $V_G=0.65$ V、$\vx=25$ mV，PB 的通道平均權重 $M=I_DL/(\mu W\vx)\simeq6.5672\,\mu{\rm C/m^2}$。它低於零汲壓時的 $10.0195\,\mu{\rm C/m^2}$，因為靠汲端的反轉電子變少。四端計算給出
+\ea{pbexample}{I_D&=44.0004\ {\rm nA},\quad g_m=1.17757\ \mu{\rm S},\quad
+g_{ds}=1.06835\ \mu{\rm S},\\
+\qq&=(211.05346,\ -0.30095,\ -210.35102,\ -0.40149)\ {\rm fC}.}
+若把零汲壓的片電荷直接乘上整段汲壓，會估出約 67.1 nA。25 mV 已接近一個熱電壓，沿通道的變化值得保留。
+\sh{用六個弱反轉點驗證同一個結論}
+\begingroup\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}\toprule
+$V_G$ (V) & $\vx$ (mV) & 對齊舊式 (nA) & PB (nA) & TCAD L4 (nA) & PB 誤差\\\midrule
+0.55 & 5 & 0.6181 & 0.7994 & 0.8570 & $-6.72\%$\\
+0.55 & 25 & 2.1807 & 2.8209 & 3.0253 & $-6.76\%$\\
+0.55 & 50 & 3.0115 & 3.8961 & 4.1804 & $-6.80\%$\\
+0.65 & 5 & 10.1954 & 12.2835 & 13.1292 & $-6.44\%$\\
+0.65 & 25 & 36.4269 & 44.0004 & 47.0929 & $-6.57\%$\\
+0.65 & 50 & 50.6560 & 61.2775 & 65.6562 & $-6.67\%$\\
+\bottomrule\end{tabular*}\endgroup
+\capn{最後一欄為帶符號的 $100(I_{\rm PB}/I_{\rm TCAD}-1)$。對應資料表的舊式與 PB 分別為 \code{old\_matched\_A} 和 \code{pb\_matched\_A}。TCAD 接面深度 150 nm，此組關閉 SRH。}
+\sh{同一批偏壓，分開看每個網格}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+絕對相對誤差中位數 & L2 & L3 & L4\\\midrule
+對齊舊式 & 29.47\% & 26.49\% & 25.36\%\\
+自洽 PB & 11.83\% & 8.10\% & \td{6.69\%}\\
+\bottomrule\end{tabularx}
+\idea{每欄都用相同六個偏壓。加密網格後，PB 的誤差仍同方向，值得繼續檢查邊界和橫向效應。三個網格的結果對應同一批條件，不能當成 18 個獨立樣本。}
+
+\pg{pbmob}{05 \quad / \quad 遷移率交叉檢查}{電流相同，為何跨導還能不同？}{固定汲壓，把電流寫成 $I_D=\mu_{\rm eff}\,\mathcal A$，其中 $\mathcal A$ 包含幾何、端電荷和低場驅動。把兩個因子分開微分，就能看出工作點校準的限制。}
+\E{muder}{g_m=\mu_{\rm eff}\frac{\partial\mathcal A}{\partial V_G}
++\mathcal A\frac{\partial\mu_{\rm eff}}{\partial V_G}.}
+固定每個工作點的遷移率可以保留電流值，卻會漏掉第二項。若閘壓增大使散射變強，第二項可能為負。
+\sh{用固定遷移率的二維結果檢查電荷}
+下表取自 \pb{docs/DEVELOPMENT_STATUS.md}{電導與遷移率對照}。弱反轉沿用上頁六點。強反轉為 1.0 至 1.5 V 每 0.1 V 一點，各配三個低汲壓。欄內為電導的絕對百分比誤差中位數。
+\par
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}\toprule
+模型 & L4 弱反轉 $g_m / g_{ds}$ & L2 強反轉 $g_m / g_{ds}$\\\midrule
+對齊舊式、固定 $\mu$ & 23.36\% / 25.77\% & 3.16\% / 1.02\%\\
+PB、固定 $\mu$ & 6.60\% / 6.81\% & 1.98\% / 0.81\%\\
+PB、恢復 V1 的 $\theta$ & 32.47\% / 32.32\% & 40.78\% / 36.33\%\\
+\bottomrule\end{tabularx}
+\capn{第三列只有 PB 端恢復遷移率退化。參考端仍是固定遷移率，兩邊的物理假設已改變。保存的重跑表只附 L2 的 TCAD 電導，L4 電導出自另一次二維求解紀錄。}
+\sh{把散射放回二維器件，結果怎樣？}
+L3、25 mV、$V_G=1.30$ V 的二維試算，加入 Lombardi 型聲學聲子與表面粗糙度散射後，電流從 11.5532 降到 6.1458 $\mu$A，$g_m$ 從 23.0697 降到 11.6055 $\mu$S。散射版偏導靠擾動後重新求解，L2 到 L3 的電導變化仍可達 4.17\%。
+\sh{BSIM3 提供另一個直接的實驗}
+在原示範卡 1.30 V / 25 mV 點，逐點固定 $\mu_{\rm eff}$ 與保留場依賴都得到 8.69406 $\mu$A，跨導則各為 16.5735 和 14.9970 $\mu$S，相差 9.51\%。這正是式 \eqref{muder} 中第二項的影響。
+\warn{目前 PB 驗證集中在長通道 nMOS、零基板偏壓、0 至 50 mV。尚未驗證端電容精度，也未帶入 V1 高場飽和、DIBL、PMOS、溫度縮放和寄生支路。無法據此推論短通道或高汲壓的準確度。}
+
+\pg{history}{06 \quad / \quad 研究對照}{舊推導哪些還值得回頭看？}{當兩條電流曲線接近，可以用元件模擬追問內部場和電荷是否合理。下面整理五冊原稿之後的幾條研究路線，供下一輪比對時選擇觀察量。}
+\sh{一、反偏與摻雜 \quad 觀察耗盡深度}
+若受體濃度隨深度變化，將式 \eqref{poisson} 的常數改成 $N_A(z)$。由場和電位各積一次，可將電荷與電位寫成耗盡寬度 $z_d$ 的函數。
+\E{profile}{|Q'_b|=q\int_0^{z_d}N_A(z)\,\dv z,\quad
+\psi_s=\frac{q}{\epss}\int_0^{z_d}zN_A(z)\,\dv z,\quad
+\frac{\dv|Q'_b|}{\dv\psi_s}=\frac{\epss}{z_d}.}
+最後一項由前兩式分別對 $z_d$ 微分再相除。垂直濃度透過 $z_d(\psi_s)$ 改變微分電容。\src{docs/compact-vertical.md}{非均勻剖面試算}改善部分 $g_{mb}$，也增大了電流誤差。LDD 是源汲的輕摻雜延伸，涉及橫向結構，不能單靠這條垂直公式鑑定。
+\sh{二、高場擴散 \quad 觀察汲端的電位梯度}
+\src{docs/compact-diffusion.md}{降低高場擴散的試算}在一個長通道 2.1 V 工作點只使核心電流下降 0.40\%，汲端電場卻增為 3.56 倍。V1 保留 $\rho_D=1$，其他強度可用來檢查場分布。只用電流來辨識係數可能選出很不一樣的內部剖面。
+\sh{三、漸變通道 \quad 觀察哪些項被丟掉}
+對均勻耗盡區，完整 Poisson 方程為 $\partial_x^2\psi+\partial_z^2\psi=qN_A/\epss$。把一維近似代回，可用
+\E{gradual}{\chi=\frac{\epss|\partial_x^2\psi|}{qN_A}}
+估計省略的橫向項相對於固定電荷的大小。\src{docs/compact-gradual.md}{短通道 C 的重建}中，汲端最後 21.25 nm 僅含 1.16\% 的反轉電荷，卻承受 34.75\% 的表面電位變化。
+\sh{四、接面收集 \quad 觀察電流沿深度怎麼流}
+\src{docs/compact-lateral.md}{橫向通量}與\src{docs/compact-junction.md}{汲端接面}試算追問汲端邊界如何傳回閘下。對照二維解時可先看最後 10 至 20 nm 的電流密度剖面、電場和超額電子，再檢查端點電荷。表面電荷稀薄時，電流可能在更深處流動。
+\idea{先讓材料、幾何、閘極邊界與遷移率一致，再一次改變一項物理假設。這也是 PB 新舊電荷比較採取的順序。}
+
+\pg{smooth}{06 \quad / \quad 數值檢查}{函數接得平順，就能保證電路收斂嗎？}{一階可微、導數有限、電導符號合理、離散誤差夠小和整體電路可收斂是不同問題。兩個舊候選式能說明差別。}
+\sh{早期式（344）\quad 原函數和中間量要分開看}
+舊式把 $\sqrt{H^2-j^2}$ 的積分下限設為 $\max(H_d,j)$。設 $j>0$，$\Delta=H_d-j$，$\Delta_+=\max(\Delta,0)$。用 $H=j+t$ 展開下限附近的被積式，得到
+\E{oldmax}{\int_j^{\max(H_d,j)}\sqrt{H^2-j^2}\,\dv H
+=\int_0^{\Delta_+}\!\sqrt{2jt+t^2}\,\dv t
+=\frac{2\sqrt{2j}}{3}\Delta_+^{3/2}+O(\Delta_+^{5/2}).}
+一階導數在交界兩側都趨零，但二階導數從正側發散。若直接讓 Dual Number 經過 $\sqrt{0}$，局部導數仍可能無限大。現行式 \eqref{pfield} 用 $p\ge n\ut>0$ 避開這個中間量。
+\sh{兩區域接合 \quad 長度也是偏壓的函數}
+若末段長度 $\ell_t$ 接近零時 $I=I_0+c\ell_t^2+O(\ell_t^3)$，看來一階變化消失。然而設 $v_+=\max(V_D-V_\ast,0)$，則
+\E{tail}{\ell_t\propto\sqrt{v_+}\ \Rightarrow\ I-I_0\sim c_1 v_+,\qquad
+\ell_t\propto v_+\ \Rightarrow\ I-I_0\sim c_2 v_+^2 .}
+前者電導可能跳變，後者電導連續但斜率仍可能有折角。更平滑的長度也未必保證正電導。\src{docs/compact-tail.md}{兩區域算例}曾找到兩個負電導點，因此 V1 選擇式 \eqref{activation} 的等效長度。
+\sh{如何自己重查一個偏導？}
+固定其餘端點，令步長為 $b$，用五點差分對照實數函數和 AD。比如 $f=I_D$、$V=V_B$ 即檢查 $g_{mb}$。
+\E{diff5}{f'(V)\simeq\frac{f(V-2b)-8f(V-b)+8f(V+b)-f(V+2b)}{12b}.}
+改變 $b$ 找穩定區間。在分段交界還要分別取左右斜率，因為中央差分可能把跳變平均掉。再以加密積分點檢查偏導是否跟著收斂。
+\idea{V1 曾掃描 1536 組本徵偏壓，受測區內未見負 $g_{ds}$。此證據有範圍，不能延伸成所有偏壓都安全。強累積或大幅基板正偏可能無法取得正表面電位。}
+
+\pg{vae}{06 \quad / \quad 延伸閱讀}{這些公式怎麼成為神經網路的教材？}{方案 B 選擇用全連接 VAE 的解碼器直接求本徵端電流和端電荷。以下是尚待實驗的設計草案，說明哪些物理限制可以先寫進輸出層。}
+\sh{同一顆元件，整條曲線共用一個樣本}
+以幾何和極性為條件 $c$，整顆元件的電性觀測為 $X$。編碼器估計潛在向量的平均 $\mu_z$ 和對數變異數 $\ell_z$。訓練時重參數化
+\E{latent}{z=\mu_z+\exp(\ell_z/2)\odot\epsilon,\quad\epsilon\sim\mathcal N(0,I_2).}
+將 $z$ 固定後才掃偏壓、調溫或進行 Newton 迭代。若每次求值都重新抽樣，電路會在不同元件之間跳動，有限差分也失去意義。
+\sh{用端點對稱和守恆限制解碼器}
+取 $V_m=(V_D+V_S)/2$，$d=\sigma(V_D-V_S)/(1\,{\rm V})$。解碼器看 $z,c,T/T_0$、相對 $V_m$ 的鏡射閘壓與基板電壓，以及 $d^2$。用平滑正值函數取得電導因子 $H$、反轉量 $M$ 和耗盡量 $P$。另一個輸出 $r_4$ 決定分配。
+\ea{vaeoutput}{
+\alpha&=\operatorname{sigmoid}(d r_4),\quad I_D=(V_D-V_S)H,\quad\ii=(0,I_D,0,-I_D),\\
+\qq&=\sigma\big(M+P,-\alpha M,-P,-(1-\alpha)M\big).}
+交換源汲時 $d$ 反號，$\alpha$ 變成 $1-\alpha$。在零汲壓時等分且 $I_D=0$。這些條件由輸出式直接給出。有限汲壓下 $g_{ds}=H+\vx\,\partial H/\partial V_D$，還須另測。
+\sh{如何教會網路電路需要的斜率？}
+由同一組輸出對端電壓微分取得 $G,C$，訓練時將偏導的誤差加入目標。$L_I,L_Q,L_G,L_C$ 各量測對應輸出的誤差，KL 項使潛在分布接近先驗。
+\E{vaeloss}{\mathcal L=L_I+L_Q+\lambda_G L_G+\lambda_C L_C+
+\beta\,\mathrm{KL}\big(q_\phi(z\mid X,c)\,\Vert\,\mathcal N(0,I_2)\big).}
+這屬於有偏導標籤的監督訓練。若日後採 PINN，還需指定可由網路估計的場量、物理殘差和邊界條件。推論時的 Jacobian 仍由實際輸出微分。
+\warn{首輪草案以未老化、無外部支路的 V1.1 為基準。PB 組應保留獨立來源與有效範圍。真實製程變異、BTI 和 HCI 仍需資料及額外模型。此處沒有訓練結果。}
+
+\pg{index}{06 \quad / \quad 追溯與原稿}{公式、驗算與五冊原稿索引}{主文以 M 重新編號。原稿和各研究紀錄沿用寫作當時的編號。表中的藍色連結指向對應版本的原始資料，原稿可離線閱讀。}
+\sh{從主文查回歷次推導}
+\begin{tabularx}{\linewidth}{@{}l X@{}}\toprule
+主文 & 原始資料與適用範圍\\\midrule
+\eqref{square}–\eqref{acmstrong} & 第一、二冊長通道物理與第五冊非線性耗盡。端點見 \src{examples/bsim3_compare/body.py}{body} 及 \src{examples/bsim3_compare/separated.py}{separated}。\\
+\eqref{efffield}–\eqref{lengthj} & \src{docs/compact-saturation.md}{分離輸運（349–359）}。V1 改用\src{docs/compact-local-slope.md}{局部斜率（404–409）}。\\
+\eqref{activation}–\eqref{charges} & \src{docs/compact-clm.md}{縮短試算（420–428）}、\src{docs/compact-ward-dutton.md}{電荷矩（393–403）}及\src{docs/compact-quadrature.md}{換元與求積成本}。V1 基準用原座標 96 點。\\
+\eqref{sumh}–\eqref{sumq}、\eqref{polarity}–\eqref{stamp} & \src{docs/compact-v1.md}{V1.0 與 V1.1（473–482）}、\src{examples/bsim3_compare/compact.py}{四端模型}與\src{examples/bsim3_compare/bench.py}{電路算例}。\\
+\eqref{pbgate}–\eqref{muder} & \pb{docs/pb-channel.md}{PB 說明}、\pb{device/pb_channel.py}{垂直與通道算法}、\pb{examples/pb_channel.py}{對照程式}、\pb{docs/decisions/scientific/SDR-0015-nmos.md}{散射與校準紀錄}。\\
+\eqref{latent}–\eqref{vaeloss} & \src{docs/superpowers/specs/2026-12-27-mosfet-vae-design.md}{全連接條件式 VAE 草案（483–488）}。\\
+\bottomrule\end{tabularx}
+\sh{五冊原稿 \quad 點選冊名跳到原頁}
+\newcommand{\volume}[3]{\par\href{volume:#1}{\textbf{#1 \quad #2}}\hfill{\small\color{muted}合編第 \number\numexpr\value{page}+#3\relax\ 頁起}\par}
+\volume{01}{電荷片、反轉、長通道與 40/60 分配}{1}
+\volume{02}{端點方程、電流、電容、老化與變異}{16}
+\volume{03}{長通道候選式與 BSIM3 的第一次比較}{37}
+\volume{04}{飽和區的斜率與初期 CLM}{45}
+\volume{05}{平方根耗盡、基板反偏與負載線}{51}
+\sh{如何重查兩組結果}
+\td{V1}\quad 以 compact-ml 的 \code{746ce39} 為基準，從倉庫根目錄執行\par
+{\small\code{python3 -B -W error -m unittest tests.test\_compact tests.test\_compact\_bench}}
+
+\td{PB}\quad 對照版本為 device-solver 的 \code{bb9b2d0}，在該版本根目錄執行\par
+{\small\code{python3 -B -W error -m examples.pb\_channel --out /tmp/pb-results}}
+\bottomline{PB 重算讀取已保存的二維參考值，產生 112 筆平衡資料與 54 筆電流資料。主文列出條件相符的子集。原稿的「下一步」保留為歷史記錄，目前進度以主文與分支交接為準。}
+\label{last}
+\end{document}

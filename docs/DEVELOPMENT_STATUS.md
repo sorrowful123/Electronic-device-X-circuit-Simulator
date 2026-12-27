@@ -19,6 +19,14 @@
 
 ## 緊湊模型與神經網路
 
+### 緊湊模型教材合編
+
+2026-12-27 · `compact-ml` 基準 `746ce39`。[合編 PDF](../參考用/other/MOSFET-compact-model-handbook.pdf) 主文 32 頁，式（M1–M70），另附原稿五冊 56 頁。由四端公式回推垂直靜電、漂移擴散、分離輸運、CLM、Ward–Dutton 和隱式偏導。第 17 頁重算 V1 本徵 NMOS，第 22–28 頁整理 [device-solver 的 PB 更新](https://github.com/sorrowful123/Electronic-device-X-circuit-Simulator/blob/bb9b2d08e3789fdd8de0977308f3e669edb0751f/docs/pb-channel.md)。兩條分支的模型均未修改。PB 的固定遷移率長通道對照和 V1 高汲壓 BSIM3 驗證各有適用條件。
+
+- **重建教材**　安裝 XeLaTeX、TikZ、Noto Sans／Serif CJK TC、DejaVu Sans Mono 與 PyMuPDF（本次 1.26.6）。在根目錄執行 `python3 -B docs/build-mosfet-handbook.py`，從 [TeX 主文](mosfet-handbook.tex) 和五冊 PDF 合編。[建置程式](build-mosfet-handbook.py) 逐頁核對文字和渲染，重建書籤與連結。已確認 88 頁、94 個書籤、369 個內部跳轉及 30 個來源連結，另核對 23 個不同引用檔案在各自提交中存在。
+- **重算 V1**　`python3 -B -W error -m unittest tests.test_compact tests.test_compact_bench -q` 通過 20 項。依 [V1 文件](compact-v1.md) 的四端範例，汲電流 3.336067 mA，輸出電導 171.307 μS。
+- **重算 PB**　在 `device-solver@bb9b2d0` 的獨立副本執行 `python3 -B -W error -m unittest tests.test_pb_channel -q` 通過 11 項。`python3 -B -W error -m examples.pb_channel --out /tmp/pb-results` 讀取保存的 TCAD 值，重算 112 筆平衡與 54 筆電流資料。固定相同低場輸運和材料，L4 弱反轉六點電流絕對相對誤差中位數由對齊舊式的 25.36% 降至 PB 的 6.69%。此次未重解二維器件，L4 電導與表面散射數據引自該版本研究紀錄。尚未驗證 PB 的端電容精度、高場與短通道適用性。
+
 ### 方案 B 的本徵元件基準
 
 2026-12-27 · `compact-ml`　基準 `a26222b`。已選定由全連接 VAE 解碼器直接計算四端電流與電荷。[式（483–488）與試驗設計](superpowers/specs/2026-12-27-mosfet-vae-design.md)仍是提案。以下使用現有緊湊模型，無網路訓練或推論結果。
