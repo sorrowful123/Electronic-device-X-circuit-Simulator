@@ -58,7 +58,7 @@ def _contact(mesh, chain):
 class _SiliconBox:
     """Silicon-only dual areas, integrated doping and oriented transport faces."""
 
-    def __init__(self, mesh, doping, contacts):
+    def __init__(self, mesh, doping, contacts, *, vt=VT, mu_n=MU_N):
         self.mesh = mesh
         if set(doping) != set(mesh.regions) or not all(
                 is_real_scalar(v) and isfinite(v) for v in doping.values()):
@@ -90,7 +90,8 @@ class _SiliconBox:
         self._vol_q = Q*mesh.areas[self.free]
         scale = Q*max(NI, _norm(self.doping))
         self.charge_scale = scale*mesh.areas.sum()
-        self.current_scale = scale*max(MU_N, MU_P)*VT
+        self.vt = vt
+        self.current_scale = scale*max(mu_n, MU_P)*vt
 
     def _transport_blocks(self, u, potential, density, current, sign, mobility, shift=None):
         edges = self._transport_derivatives(u, potential, density, current, sign, mobility, shift)
@@ -103,7 +104,7 @@ class _SiliconBox:
         i, j = self.edges.T
         t = sign*(u[i]-u[j])
         B, slope = np.array([bernoulli(float(x)) for x in t]).T
-        k = sign*Q*mobility*VT*density[i]/self.lengths
+        k = sign*Q*mobility*self.vt*density[i]/self.lengths
         delta = potential[j]-potential[i]
         if shift is not None:
             delta -= shift[j]-shift[i]

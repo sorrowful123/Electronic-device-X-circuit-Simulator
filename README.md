@@ -49,6 +49,15 @@ for method, h in (("direct", None), ("adjoint", None),
 
 矩陣每列是電流輸出，每欄是電壓擾動。`G[0,0]`、`G[0,3]`、`G[0,2]` 分別為 gds、gm、gmb。乘上垂直剖面的元件寬度（m）後得到 A 與 S。這是低汲壓 DC 實驗，尚未提供端點電荷及電容。
 
+### 5 µm 長通道與緊湊模型對照
+
+用[共用參數和換算表](docs/nmos-long.md)建立獨立的 5 µm × 20 µm 長通道算例。比較固定遷移率和由二維電荷估計的垂直場退化，保留原本兩種閘長的 v1 基準。參考數據已隨附，無須切換分支。
+
+```sh
+python3 -B -m examples.nmos_long --single
+python3 -B -m examples.nmos_long --level 2 > long.csv
+```
+
 ### nMOS 串聯電阻的嵌套式 DC 實驗
 
 50 mV 電源經電阻接到汲極，閘壓固定，源極與基板接地。下列指令用 0.5 µm 閘長、1 µm 寬度與 20 kΩ 負載，從兩個起點各求一次工作點。寬度用 m，電阻用 Ω，偏壓用 V。

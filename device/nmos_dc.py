@@ -4,7 +4,6 @@ import numpy as np
 from scipy.sparse.linalg import splu
 
 from .nmos import TransistorPoint, _bias
-from .pn import VT
 from .pn_solver import ConvergenceError
 
 
@@ -16,7 +15,7 @@ def _sensitivity(d, fields, adjoint):
     J, (nu, na, pu, pb), cn, ra = d._linearization(fields)
 
     # Four columns at fixed stored z. The body is the internal voltage datum.
-    drain, source, body, gate = np.eye(4)/VT
+    drain, source, body, gate = np.eye(4)/d.vt
     U = np.zeros((len(d.stack.points), 4))
     U[d.gate] = gate-body
     du = U[d.offset:]

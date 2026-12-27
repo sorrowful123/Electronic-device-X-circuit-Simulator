@@ -47,10 +47,10 @@ def edge_flux(local, v, h, ops=ad):
     return (-EPS * VT / h) * d, jn, jp
 
 
-def _sg_currents(d, n, p, da, db, h, ops):
+def _sg_currents(d, n, p, da, db, h, ops, *, mu_n=MU_N, vt=VT):
     """Oriented SG flux with separately evaluated quasi-Fermi differences."""
-    jn = (Q * MU_N * VT / h) * n * ops.bernoulli(-d) * ops.expm1(da)
-    jp = (-Q * MU_P * VT / h) * p * ops.bernoulli(d) * ops.expm1(db)
+    jn = (Q * mu_n * vt / h) * n * ops.bernoulli(-d) * ops.expm1(da)
+    jp = (-Q * MU_P * vt / h) * p * ops.bernoulli(d) * ops.expm1(db)
     return jn, jp
 
 
