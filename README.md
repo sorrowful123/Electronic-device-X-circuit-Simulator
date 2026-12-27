@@ -49,6 +49,17 @@ for method, h in (("direct", None), ("adjoint", None),
 
 矩陣每列是電流輸出，每欄是電壓擾動。`G[0,0]`、`G[0,3]`、`G[0,2]` 分別為 gds、gm、gmb。乘上垂直剖面的元件寬度（m）後得到 A 與 S。這是低汲壓 DC 實驗，尚未提供端點電荷及電容。
 
+### nMOS 串聯電阻的嵌套式 DC 實驗
+
+50 mV 電源經電阻接到汲極，閘壓固定，源極與基板接地。下列指令用 0.5 µm 閘長、1 µm 寬度與 20 kΩ 負載，從兩個起點各求一次工作點。寬度用 m，電阻用 Ω，偏壓用 V。
+
+```sh
+python3 -B -m examples.nmos_load --level 2 --gate .9 --load 20000 --width 1e-6
+python3 -B -m examples.nmos_load --level 2 --gate .9 --initial .05 --method adjoint
+```
+
+[範例](examples/nmos_load.py)列出每次試算的汲壓、汲電流、電導、KCL 殘差與下一步修正。電路先用 MNA 計算給定電流下的負載電壓，外層 Newton 再以 `1 + R gds` 更新汲壓。另從平衡態獨立重算電流，用 Brent 法驗證交點。兩條路徑的汲壓相差超過 10 pV 時，程式會回報失敗。此例只處理單一自由汲極，無需載入其他分支。
+
 ## 二維 MOS 電容
 
 ### 在瀏覽器內逐步求解
