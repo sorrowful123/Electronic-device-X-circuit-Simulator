@@ -182,7 +182,9 @@ point = d.solve(equilibrium, 0.9, 0.05)
 print(point.currents)  # D, S, B, G，以流入為正，A/m
 ```
 
-`point.psi` 以中性基板為零，單位 V。矽節點 `i` 對應整體電位索引 `d.offset+i`。`n`、`p` 單位 m⁻³，`jn`、`jp` 沿 `d.edges` 的方向，乘 `d.faces` 得 A/m。`d.solve` 複製同一元件的上一個狀態，失敗時保留已接受的解。
+`point.psi` 以接地中性基板為零，單位 V。矽節點 `i` 對應整體電位索引 `d.offset+i`。`n`、`p` 單位 m⁻³，`jn`、`jp` 沿 `d.edges` 的方向，乘 `d.faces` 得 A/m。`d.solve` 複製同一元件的上一個狀態，失敗時保留已接受的解。
+
+`solve(previous, gate, drain, *, source=0., body=0.)` 每次接受四端絕對電壓。內部狀態以背面為參考，輸出 `psi` 已加回基板電壓。[conductance](../device/nmos_dc.py) 在收斂點取直流微分電導，輸出列與輸入欄都依 D、S、B、G 排列。解析方法共用 Newton 的邊導數及復合項，靈敏度線性系統各自使用 SciPy 稀疏 LU。差分和局部擬合以原工作點為初值，用預設求解器各自重解。[範例](../README.md#四端直流微分電導)與[推導](decisions/scientific/SDR-0015-nmos.md#四端直流微分電導)使用每米寬度的數值。共用端點介面仍待審閱。
 
 要固定網格測試求解方法，可把接受 `(A, b)` 並回傳修正向量的函式傳給 `equilibrium` 與 `solve` 的 `linear_solver`，或直接傳給 [scan](../examples/nmos.py)。`scan` 的閘壓序列單位為 mV，每次重算平衡與偏壓兩點。第 k 筆成功結果在 NPZ 對應 `k_psi`、`k_n`、`k_p`、`k_jn`、`k_jp`，k 是含失敗與跳過項目的零起始索引。用 `summary(cases, method=...)` 記下實際解法，交給[命令列比對](../examples/nmos_compare.py)。[替換排序的測試](../tests/test_nmos_example.py)示範這個入口。
 
