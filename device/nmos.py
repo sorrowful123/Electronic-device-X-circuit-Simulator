@@ -57,6 +57,9 @@ def _grid(length_um, s):
 def _bias(*values):
     if any(not is_real_scalar(x) or not isfinite(x) for x in values):
         raise ValueError("expected finite voltages in V")
+    # Subtract contacts and construct both quasi-Fermi shifts in float64 even
+    # when the caller supplies single-precision terminal voltages.
+    return tuple(map(float, values))
 
 
 class NMOS(_SiliconBox):
@@ -109,6 +112,7 @@ class NMOS(_SiliconBox):
         return u
 
     def _fields(self, state, gate, drain, *, source=0., body=0.):
+        gate, drain, source, body = _bias(gate, drain, source, body)
         gate, drain, source = gate-body, drain-body, source-body
         nphi = len(self.pot)
         u = self._potential(state[:nphi], gate, drain, source)
@@ -196,7 +200,7 @@ class NMOS(_SiliconBox):
 
     def equilibrium(self, gate, *, max_iterations=60, linear_solver=None):
         """At Vd=0 the quasi-Fermi levels are constant even with a biased gate."""
-        _bias(gate)
+        gate, = _bias(gate)
         _check_limit(max_iterations)
 
         def residual(z):
@@ -223,7 +227,7 @@ class NMOS(_SiliconBox):
         """
         if not isinstance(previous, TransistorPoint) or previous.device is not self:
             raise ValueError("previous point must belong to this transistor")
-        _bias(gate, drain, source, body)
+        gate, drain, source, body = _bias(gate, drain, source, body)
         _check_limit(max_iterations)
         # A change of the two piecewise references alone would impose a jump in
         # the physical electron quasi-Fermi level at the middle of the channel.

@@ -38,6 +38,21 @@ class BiasTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 d.solve(eq, .9, .025, **kwargs)
 
+    def test_numpy_bias_arithmetic_matches_same_values_in_double_precision(self):
+        d = NMOS()
+        for dtype in (np.float16, np.float32):
+            with self.subTest(dtype=dtype):
+                gate, drain, source, body = map(dtype, (.895, .03, .005, -.005))
+                eq = d.equilibrium(gate)
+                p = d.solve(eq, gate, drain, source=source, body=body)
+                along = np.isin(d.edges, d.body).all(axis=1)
+                np.testing.assert_array_equal(p.jn[along], 0.)
+                ref = d.solve(d.equilibrium(float(gate)), float(gate), float(drain),
+                              source=float(source), body=float(body))
+                np.testing.assert_allclose(p.currents, ref.currents, rtol=1e-11, atol=1e-20)
+                residual = d.residual(p.state, gate, drain, source=source, body=body)
+                self.assertLess(max(abs(residual)), 1e-10)
+
 
 class ConductanceTests(unittest.TestCase):
     @classmethod
@@ -91,6 +106,11 @@ class ConductanceTests(unittest.TestCase):
         for method, step in (("direct", None), ("central", 5e-5)):
             with self.assertRaises(ConvergenceError):
                 conductance(stale, method=method, step=step)
+
+    def test_reject_collapsed_outer_polynomial_samples(self):
+        # At 0.9 V the first step rounds up one ULP and the second to the same value.
+        with self.assertRaises(ValueError):
+            conductance(self.eq, method="polynomial", step=7e-17)
 
     def test_off_state_body_current_with_all_terminals_perturbed(self):
         d = self.p.device

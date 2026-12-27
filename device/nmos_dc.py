@@ -54,7 +54,11 @@ def _sensitivity(d, fields, adjoint):
 def _sample(point, step, polynomial):
     """Re-solve each side from exactly the same accepted operating point."""
     bias = np.array([point.drain, point.source, point.body, point.gate], dtype=float)
-    if step <= 0. or np.any(bias+step == bias) or np.any(bias-step == bias):
+    radius = 2 if polynomial else 1
+    offsets = np.arange(-radius, radius+1)
+    with np.errstate(over="ignore"):
+        probes = bias + step*offsets[:, None]
+    if not np.isfinite(probes).all() or np.any(probes[1:] <= probes[:-1]):
         raise ValueError("expected a positive resolvable step in V")
 
     def currents(v):
@@ -65,9 +69,8 @@ def _sample(point, step, polynomial):
     for direction in np.eye(4)*step:
         if polynomial:
             # Fit in units of the sample spacing to avoid a poorly scaled cubic.
-            x = np.arange(-2, 3)
-            y = [currents(bias+k*direction) if k else point.currents for k in x]
-            slope = np.polynomial.polynomial.polyfit(x, y, 3)[1]/step
+            y = [currents(bias+k*direction) if k else point.currents for k in offsets]
+            slope = np.polynomial.polynomial.polyfit(offsets, y, 3)[1]/step
         else:
             slope = np.subtract(currents(bias+direction), currents(bias-direction))/(2*step)
         columns.append(slope)
@@ -80,6 +83,7 @@ def conductance(point, *, method="direct", step=None):
     Use a converged TransistorPoint. Direct and adjoint each factor the state
     Jacobian once. Central differences and a five-point local cubic require a
     positive step in volts and 8 or 16 additional nonlinear solves respectively.
+    Check step convergence. Very small steps amplify roundoff and solve error.
     """
     if not isinstance(point, TransistorPoint):
         raise TypeError("expected an nMOS operating point")
@@ -92,7 +96,7 @@ def conductance(point, *, method="direct", step=None):
     if method in ("direct", "adjoint") and step is None:
         result = _sensitivity(d, fields, method == "adjoint")
     elif method in ("central", "polynomial"):
-        _bias(step)
+        step, = _bias(step)
         result = _sample(point, step, method == "polynomial")
     else:
         raise ValueError("use direct/adjoint without step or central/polynomial with step")
