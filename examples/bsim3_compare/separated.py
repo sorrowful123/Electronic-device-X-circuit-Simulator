@@ -40,21 +40,21 @@ def _d(x):
     return x - float(x)
 
 
-def _end(y, h, k, v):
+def _end(y, h, k, v, ut=UT):
     n = 1 + GAMMA/(2*y)
-    den = h + n*UT
-    dy = (UT*_d(k) + h*_d(v))/(2*y*den)
+    den = h + n*ut
+    dy = (ut*_d(k) + h*_d(v))/(2*y*den)
     dh = (h/den)*(_d(k) - n*_d(v))
     return y + dy, h + dh
 
 
-def _average(k, ys, yd):
+def _average(k, ys, yd, ut=UT):
     # Three Gauss points integrate the polynomial in sqrt(psi) exactly.
     num = den = 0.
     for t, weight in ((.5-sqrt(.15), 5), (.5, 8), (.5+sqrt(.15), 5)):
         y = (1-t)*ys + t*yd
         h = k - y*(y + GAMMA)
-        jac = weight*(2*y*(h + UT) + GAMMA*UT)
+        jac = weight*(2*y*(h + ut) + GAMMA*ut)
         num += jac*(GAMMA*y + .5*h)
         den += jac
     return num/den
@@ -113,7 +113,8 @@ def _current(hs, hd, delta, b, u):
     raise ArithmeticError("Channel current did not converge")
 
 
-def _inputs(vg, vd, vb, vs, length, vsat):
+def _inputs(vg, vd, vb, vs, length, vsat, *, ut=UT, mobility=.0662325092,
+            reference=.8405846781, dibl=1.):
     """Common electrostatics, signed charge difference and D-Avg for both slopes."""
     if not (0 < length < float("inf") and 0 < vsat < float("inf")):
         raise ValueError("Require finite positive length and saturation velocity")
@@ -123,19 +124,19 @@ def _inputs(vg, vd, vb, vs, length, vsat):
     rho = exp(-.5*length_um/.085292860567)
     vds = vd - vs
     w = vds*vds/((vds*vds + .025**2)**.5 + .025)
-    gate = (vg - vb - .8405846781 - .0822180697*(1/length_um - 1)
-            + (rho + 2*rho*rho)*(.3965381452 + .0732483490*w))
-    k = gate + PSI + GAMMA*sqrt(PSI) + N*UT
+    gate = (vg - vb - reference - .0822180697*(1/length_um - 1)
+            + (rho + 2*rho*rho)*(.3965381452 + .0732483490*dibl*w))
+    k = gate + PSI + GAMMA*sqrt(PSI) + N*ut
     v = np.array([float(vs - vb), float(vd - vb)])
-    y, h, z = body._ends(float(k), v, PSI, GAMMA, UT, N*UT)
-    ys, hs = _end(float(y[0]), float(h[0]), k, vs - vb)
-    yd, hd = _end(float(y[1]), float(h[1]), k, vd - vb)
+    y, h, z = body._ends(float(k), v, PSI, GAMMA, ut, N*ut)
+    ys, hs = _end(float(y[0]), float(h[0]), k, vs - vb, ut)
+    yd, hd = _end(float(y[1]), float(h[1]), k, vd - vb, ut)
     nu = 1 + GAMMA/(ys + yd)
-    uc = vsat*length*(1 + .7048746518*_average(k, ys, yd))/.0662325092
+    uc = vsat*length*(1 + .7048746518*_average(k, ys, yd, ut))/mobility
     # Logarithmic mean for the primal hs-hd only. The derivative uses (356).
     x = .5*float(z[0] - z[1])
     lm = .5*float(h.sum())*(tanh(x)/x if x else 1.)
-    delta = float(vds)*lm/(UT + lm/float(nu))
+    delta = float(vds)*lm/(ut + lm/float(nu))
     return hs, hd, delta, k, nu, uc
 
 

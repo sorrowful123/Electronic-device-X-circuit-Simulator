@@ -162,9 +162,15 @@ def _evaluate(vg, vd, vb, vs, length, order, secant, rho_d, *, mapped, dc_only):
     return _channel(inputs, length, order, secant, rho_d, mapped=mapped, dc_only=dc_only)
 
 
-def _channel(inputs, length, order, secant, rho_d, *, mapped, dc_only):
+def _channel(inputs, length, order, secant, rho_d, *, mapped, dc_only, thermal_ratio=1.):
     """Solve one active interval with the supplied electrostatics and E_c L."""
     hs, hd, delta, k, nu, uc = inputs
+    # On the direct grid, replacing n by n*T/T0 keeps n*UT physical.
+    # The weights p/n and Uc must both acquire the inverse factor.
+    if thermal_ratio != 1.:
+        if mapped:
+            raise ValueError("Temperature scaling requires the direct charge grid")
+        uc = uc/thermal_ratio
     t, a, prefix = _rule(order)
     if mapped:
         transport_h, a, j0, p0 = _map(t, a, float(hs), float(hd), delta,
@@ -181,6 +187,7 @@ def _channel(inputs, length, order, secant, rho_d, *, mapped, dc_only):
     v = float(k) - h
     y = 2*v/(np.sqrt(sep.GAMMA**2 + 4*v) + sep.GAMMA)
     n = np.full_like(h, float(nu)) if secant else 1 + sep.GAMMA/(2*y)
+    n *= thermal_ratio
     if mapped:
         result = _coupled(h, n, delta, float(uc), a, j0, p0, rho_d)
     else:
@@ -201,7 +208,7 @@ def _channel(inputs, length, order, secant, rho_d, *, mapped, dc_only):
     dh = (1-t[:, None])*ds + t[:, None]*dd
     dy = (dk - dh)/(2*y + sep.GAMMA)[:, None]
     dn = dnu if secant else (-.5*sep.GAMMA/y**2)[:, None]*dy
-    dw = wh[:, None]*dh + wn[:, None]*dn
+    dw = wh[:, None]*dh + wn[:, None]*(thermal_ratio*dn)
     norm = a @ w
     dj = (norm*(ds - dd) + delta*(a @ dw) - j*du)/den
 

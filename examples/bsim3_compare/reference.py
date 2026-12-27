@@ -126,7 +126,7 @@ def deck(sweep):
     ]
 
 
-def _worker(scans, vectors):
+def _worker(scans, vectors, *, make_deck=None):
     # ngspice keeps process-global state and may create b3v33check.log.
     lib = ct.CDLL(find_library("ngspice"))
     messages = []
@@ -161,7 +161,7 @@ def _worker(scans, vectors):
     command("set wr_singlescale")
     signals = "v(g) v(d) v(b) " + " ".join(f"@m1[{v}]" for v in vectors[3:])
     for s in scans:
-        lines = deck(s)
+        lines = (deck if make_deck is None else make_deck)(s)
         circuit = (ct.c_char_p * (len(lines)+1))(*(line.encode("ascii") for line in lines))
         check(lib.ngSpice_Circ(circuit))
         command("save " + signals)

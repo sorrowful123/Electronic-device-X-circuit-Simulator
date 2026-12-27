@@ -1,5 +1,7 @@
 # 如何分辨通道長度調變和能障降低
 
+目前研究版採用的[有限偏壓 CLM、電荷分配與 DIBL 開關比較](compact-v1.md)接續本文的一階推導。
+
 接續的[漸變通道近似檢查](compact-gradual.md)以式（429–437）估算汲端的橫向電位曲率，並比較同一組曲線的電導差值換號與基板反偏位移。
 
 **Researching · 2026-12-26 · `compact-ml`**　以 `7f71465` 的[局部輸運](compact-local-slope.md)與[高場擴散基準](compact-diffusion.md)為起點。保留均勻摻雜、D-Avg、$\rho_D=1$、原有 DIBL 和 $F=1$。以下是[獨立的一階試算](../examples/bsim3_compare/clm.py)，尚未選定有限偏壓下的 CLM 公式。

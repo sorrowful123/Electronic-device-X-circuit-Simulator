@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-26。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-27。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -15,9 +15,17 @@
 | M4–M6 二維 Poisson 與動態細分 | [矩形四元樹與 CPU／實體 GPU 實測納入 MVP](decisions/scientific/SDR-0005-rectangular-poisson.md)。已另做[雙層平板固定網格 CPU 驗證](#雙層平板的二維驗證)，動態細分尚未實作 | 先比較矩形求解速度與精度，再評估四元樹三角化。另保留三角網格 Poisson 基準 |
 | GUI 圖形使用者介面 | [首版可操作 M2](#一維-poisson-操作介面)，[三種網格模式](#三種網格模式)、實體區間與端點著色、求解、比較及匯出。[一維函數編輯器](#一維函數編輯器原型)與[二維 CAD、填色建網和邊界條件](#cad-點選與邊界條件)可分別試用，支援[剖面提取與自訂範圍](#剖面影像與自訂畫布)、[畫布縮放與平移](#二維畫布縮放與平移) | 函數源項接入 M2、二維任意公式、曲邊格面與物理條件組裝、[M3 完成後以 GUI 驗收](decisions/technical/TDR-0005-gui.md)，其他分支與長期平台待定 |
 
-**其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。電路建模、[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、耦合介面尚未編號或實作。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
+**其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。本分支已完成[緊湊模型與獨立電路驗證](compact-v1.md)。[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、共用耦合介面待續。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## 緊湊模型與神經網路
+
+### 緊湊模型 V1.0 與 V1.1
+
+2026-12-27 · `compact-ml`　基準 `6665946`。[式（473–482）、波形與重跑方法](compact-v1.md)涵蓋 NMOS／PMOS 的 DC、守恆電荷、Dense／Sparse 端點偏導、溫度、寄生電阻電容、接面與漏電。[研究取捨](decisions/scientific/SDR-0003-variation.md#模型定位與比較方式)記錄 CLM 的選擇與限制。
+
+從倉庫根目錄設 `OPENBLAS_NUM_THREADS=1`。`python3 -B -W error -m unittest tests.test_compact tests.test_compact_bench -v` 新增 20 項通過。`python3 -B -W error -m unittest discover -v` 共 248 項通過，無失敗或跳過。`python3 -B -W error -m examples.bsim3_compare.compact_report /tmp/compact-v1` 驗證 1536 個樣本和 CMOS 反相器，三種步長最大 KCL 殘差低於 1 pA。
+
+另以 ngspice 44.2 比較 10 條選參數曲線及 32 條額外曲線。CLM 改善額外曲線的 $g_{ds}$，$g_{mb}$ 和閘汲電荷偏導仍待校準。[DEVSIM 兩套網格 12 點](compact-v1-mos2d.csv)的電流差距相對細網格最大 1.47%，和緊湊模型的電流差距仍大。尚未對照同製程量測或專案自身二維 MOSFET，也未串接共用電路求解器。
 
 ### 兩區域交界與端點光滑性
 
