@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 兩區域交界與端點光滑性
+
+2026-12-27 · `compact-ml`　以 `2ca5962` 為基準。[離線算例](../examples/bsim3_compare/tail.py)指定末段長度與曲率，隱式求交界電荷，計算電流、四端電荷和 Dense／Sparse 一階偏導。見[式（461–472）、交界圖與重跑程式](compact-tail.md)及[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)。快速模型未改。
+
+從倉庫根目錄設定 `OPENBLAS_NUM_THREADS=1`，執行 `python3 -B -W error -m unittest tests.test_bsim3_tail -v` 新增 9 項通過。`python3 -B -W error -m unittest discover -v` 共 228 項通過，無失敗或跳過。1340 組試算中 1279 組有解，61 組指定長度未夾住正向解。式（472）兩個負電導反例經五點差分確認。未測二維元件、完整電路或暫態。
+
 ### 汲端接面與夾止區
 
 2026-12-26 · `compact-ml`　以 `b9bb8d2` 為基準。[離線算例](../examples/bsim3_compare/junction.py)比較原端點與兩端接面通量條件。以熱平衡一致的漂移擴散式求電流，保留四端電荷、移動電子量及端點偏導。見[式（450–460）、曲線和重跑程式](compact-junction.md)及[研究取捨](decisions/scientific/SDR-0003-variation.md#通道長度調變與其他直流修正)。原快速模型未改。
