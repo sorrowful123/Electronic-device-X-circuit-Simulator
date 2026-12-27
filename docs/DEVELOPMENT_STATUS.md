@@ -19,6 +19,10 @@
 
 ## 緊湊模型與神經網路
 
+### 老化與神經網路研究方向
+
+2026-12-27 · `compact-ml`　基準 `12657ae`。[已確認研究範圍與資料來源](decisions/scientific/SDR-0003-variation.md#老化研究與神經網路訓練資料)。MOSFET 老化理論和傳統等效電路獨立研究。初期神經網路採用未老化的緊湊模型資料。網路架構、參數分布及老化模型尚待決定。僅更新文件，可用 `git diff --check 12657ae HEAD -- docs` 核對格式。
+
 ### 緊湊模型 V1.0 與 V1.1
 
 2026-12-27 · `compact-ml`　基準 `6665946`。[式（473–482）、波形與重跑方法](compact-v1.md)涵蓋 NMOS／PMOS 的 DC、守恆電荷、Dense／Sparse 端點偏導、溫度、寄生電阻電容、接面與漏電。[研究取捨](decisions/scientific/SDR-0003-variation.md#模型定位與比較方式)記錄 CLM 的選擇與限制。
