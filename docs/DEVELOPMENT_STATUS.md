@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### 方案 B 的本徵元件基準
+
+2026-12-27 · `compact-ml`　基準 `a26222b`。已選定由全連接 VAE 解碼器直接計算四端電流與電荷。[式（483–488）與試驗設計](superpowers/specs/2026-12-27-mosfet-vae-design.md)仍是提案。以下使用現有緊湊模型，無網路訓練或推論結果。
+
+- 從倉庫根目錄執行 `OPENBLAS_NUM_THREADS=1 python3 -B -W error -m unittest tests.test_compact tests.test_compact_bench`，20 項通過，無失敗或跳過。未重跑全套測試。
+- 用 [`tests.test_compact.evaluate`](../tests/test_compact.py) 檢查 `MOS(extrinsic=None)`。兩種極性、260／300.15／380 K、寬長組合 (10, 1) 和 (20, 0.55) μm。端電位為 $s(g,d,-b,0)$ V，NMOS 取 $s=1$，PMOS 取 $s=-1$。令 $g$ 取 0、0.8、2、3.3，$d$ 取 0、0.05、1.81、3.3，$b$ 取 0、2，共 384 點。另固定 $b=0$，$d$ 改取 −0.1、−0.04、3.34、3.4，共 192 點。Dense 原向與 Sparse 源汲互換後，按 G、S、B、D 重排列與欄，電流及電荷最大差小於 $2.61\times10^{-18}$ A 與 $7.58\times10^{-29}$ C，偏導最大差小於 $5.21\times10^{-18}$ S 與 $7.74\times10^{-29}$ F。
+- 10 μm 寬、1 μm 長的 NMOS，300.15 K，$V_G=2$ V、$V_B=-0.5$ V、$V_D=V_S=0$。本徵 $I_D=0$，$g_{ds}=1.274$ mS，$Q_D=Q_S=-18.01$ fC。用 `Extrinsic()` 在相同內部端電位重算，汲端總電流約 5 fA。零汲壓約束僅適用於通道電流。
+- 用 [`inverter(extrinsic=None)`](../examples/bsim3_compare/bench.py) 及 [V1.1 的脈波與步長](compact-v1.md)重跑。以 `brentq` 在 1.3–1.9 V 求 $V_{\rm in}=V_{\rm out}$，得到 1.65748 V，該點零頻增益 −58.53 V/V。100、50、25 ps 三種步長的內部節點 KCL 殘差均低於 1 pA。25 ps 時輸出 −0.02382 至 3.34246 V，閾值 1.65 V 線性內插的下降、上升延遲為 626.76、583.69 ps。反相器過衝支持擴充汲壓取樣範圍。
+
 ### 全連接 VAE 與反相器試算
 
 2026-12-27 · `compact-ml`　基準 `2097925`。[全連接 VAE 的研究目標](decisions/scientific/SDR-0003-variation.md#全連接-vae-與電路模擬)已確認。下表是手動指定參數後的 [V1.1 反相器](../examples/bsim3_compare/bench.py)直流結果。尚未訓練 VAE，參考閘壓偏移是靈敏度試例，無實測分布或老化意義。
