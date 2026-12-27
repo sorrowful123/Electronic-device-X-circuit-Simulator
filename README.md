@@ -30,6 +30,25 @@ python3 -B -m examples.nmos_report /tmp/nmos
 
 [如何替換線性解法](docs/ARCHITECTURE.md#二維-nmos) · [網格與電流結果](docs/DEVELOPMENT_STATUS.md#二維-nmos) · [模型與驗證限制](docs/decisions/scientific/SDR-0015-nmos.md)
 
+### 四端直流微分電導
+
+在同一網格與收斂工作點比較[四種導數算法](docs/decisions/scientific/SDR-0015-nmos.md#四端直流微分電導)。每次呼叫 `solve` 都用絕對電壓，省略的源極和基板預設接地。
+
+```python
+from device.nmos import NMOS
+from device.nmos_dc import TERMINALS, conductance
+
+d = NMOS(length_um=.5, level=2)
+p = d.solve(d.equilibrium(.9), gate=.9, drain=.025, source=0., body=0.)
+print(TERMINALS, p.currents)  # D, S, B, G，流入為正，A/m
+for method, h in (("direct", None), ("adjoint", None),
+                  ("central", 5e-5), ("polynomial", 5e-4)):
+    G = conductance(p, method=method, step=h)  # S/m，h 用 V
+    print(method, G[0])  # 汲電流對四個端電壓的偏導
+```
+
+矩陣每列是電流輸出，每欄是電壓擾動。`G[0,0]`、`G[0,3]`、`G[0,2]` 分別為 gds、gm、gmb。乘上垂直剖面的元件寬度（m）後得到 A 與 S。這是低汲壓 DC 實驗，尚未提供端點電荷及電容。
+
 ## 二維 MOS 電容
 
 ### 在瀏覽器內逐步求解

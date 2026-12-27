@@ -28,7 +28,7 @@ class TransistorPoint:
     iterations: int
     residual: float
     update: float
-    psi: np.ndarray       # V on full stack, relative to neutral substrate
+    psi: np.ndarray       # V on full stack, referenced to a grounded neutral substrate
     n: np.ndarray         # m^-3 on silicon mesh including interface
     p: np.ndarray
     jn: np.ndarray        # A/m² on oriented silicon edges
@@ -36,6 +36,8 @@ class TransistorPoint:
     currents: tuple       # D, S, B, G in A/m, positive into device
     imbalance: float      # sum of absolute free-node current defects, A/m
     back_right: float     # part of B at x > 0, A/m
+    source: float = 0.
+    body: float = 0.
 
 
 def _grid(length_um, s):
@@ -58,7 +60,7 @@ def _bias(*values):
 
 
 class NMOS(_SiliconBox):
-    """Explicit oxide and p substrate, grounded source/body, ideal side contacts.
+    """Explicit oxide and p substrate, ideal side contacts, four DC voltages.
 
     Potential DOFs precede two blocks of silicon quasi-Fermi variables. Silicon
     indices start at zero on the shared interface. Add offset for stack indices.
@@ -94,7 +96,8 @@ class NMOS(_SiliconBox):
                                         "oxide": EPS_OX*VT})[self.pot]
         self._Kff = self._K[:, self.pot]
 
-    def _potential(self, z, gate, drain):
+    def _potential(self, z, gate, drain, source=0.):
+        """Internal potentials and biases are relative to the back contact."""
         u = np.empty(len(self.stack.points))
         u[self.pot] = z
         u[self.gate] = BULK+gate/VT
@@ -102,20 +105,23 @@ class NMOS(_SiliconBox):
         for nodes in self.contacts:
             si[nodes] = self._neutral[nodes]
         si[self.drain] += drain/VT
+        si[self.source] += source/VT
         return u
 
-    def _fields(self, state, gate, drain):
+    def _fields(self, state, gate, drain, *, source=0., body=0.):
+        gate, drain, source = gate-body, drain-body, source-body
         nphi = len(self.pot)
-        u = self._potential(state[:nphi], gate, drain)
+        u = self._potential(state[:nphi], gate, drain, source)
         a, b = np.zeros((2, len(self.doping)))
         a[self.free], b[self.free] = state[nphi:].reshape(2, -1)
         # Store a = log(n/ni)-u + shift. Subtract shifts AFTER differencing
         # to resolve tiny quasi-Fermi drops in both conducting extensions.
-        shift = self._right*(drain/VT)
-        # The entire back contact is grounded, including its right half.
+        shift = np.where(self._right, drain/VT, source/VT)
+        # The entire back contact is at zero in this reference frame.
         # Its physical electron quasi-Fermi variable a-shift must vanish.
         a[self.body] = shift[self.body]
         b[self.drain] = drain/VT
+        b[self.source] = source/VT
         v = u[self.offset:]
         i, j = self.edges.T
         with np.errstate(over="raise", invalid="raise", divide="raise"):
@@ -137,14 +143,20 @@ class NMOS(_SiliconBox):
                                (self._flux_rows@jn-source)/self.current_scale,
                                (self._flux_rows@jp+source)/self.current_scale))
 
-    def residual(self, state, gate, drain):
-        return self._balance(self._fields(state, gate, drain))
+    def residual(self, state, gate, drain, *, source=0., body=0.):
+        return self._balance(self._fields(state, gate, drain, source=source, body=body))
 
-    def jacobian(self, state, gate, drain):
-        u, a, b, shift, n, p, rate, jn, jp = self._fields(state, gate, drain)
+    def jacobian(self, state, gate, drain, *, source=0., body=0.):
+        fields = self._fields(state, gate, drain, source=source, body=body)
+        return self._linearization(fields)[0]
+
+    def _linearization(self, fields):
+        """Newton matrix, edge partials and integrated charge/SRH slopes in a."""
+        u, a, b, shift, n, p, rate, jn, jp = fields
         v = u[self.offset:]
-        nu, na = self._transport_blocks(v, a, n, jn, 1, MU_N, shift)
-        pu, pb = self._transport_blocks(v, b, p, jp, -1, MU_P)
+        edges = (*self._transport_derivatives(v, a, n, jn, 1, MU_N, shift),
+                 *self._transport_derivatives(v, b, p, jp, -1, MU_P))
+        nu, na, pu, pb = (self._flux_rows @ block[:, self.free] for block in edges)
         n, p, rate = (f[self.free] for f in (n, p, rate))
         q, P = self._vol_q, self._P
         cn, cp = diags(q*n), diags(q*p)
@@ -153,13 +165,13 @@ class NMOS(_SiliconBox):
         ra = diags(q*(n*p/TAU-rate*n)/denom)
         rb = diags(q*(n*p/TAU-rate*p)/denom)
         c, s = self.charge_scale, self.current_scale
-        return bmat([[(self._Kff+P.T@(cn+cp)@P)/c, P.T@cn/c, -P.T@cp/c],
-                     [(nu-ru)@P/s, (na-ra)/s, -rb/s],
-                     [(pu+ru)@P/s, ra/s, (pb+rb)/s]], format="csr")
+        matrix = bmat([[(self._Kff+P.T@(cn+cp)@P)/c, P.T@cn/c, -P.T@cp/c],
+                       [(nu-ru)@P/s, (na-ra)/s, -rb/s],
+                       [(pu+ru)@P/s, ra/s, (pb+rb)/s]], format="csr")
+        return matrix, edges, cn, ra
 
-    def _point(self, state, gate, drain, iterations, update):
-        fields = self._fields(state, gate, drain)
-        u, _, _, _, n, p, _, jn, jp = fields
+    def _check_fields(self, fields):
+        _, _, _, _, n, p, _, jn, jp = fields
         err = _norm(self._balance(fields))
         if (not all(np.isfinite(x).all() for x in fields) or not err <= 1e-10
                 or min(n.min(), p.min()) <= 0):
@@ -172,8 +184,15 @@ class NMOS(_SiliconBox):
                 or max(abs(sum(currents)), defect) > tol):
             raise ConvergenceError(f"unbalanced nMOS currents ({defect:g} > {tol:g} A/m)")
         right = float(self._right[self.body] @ flow[self.body])
+        return err, currents, defect, right
+
+    def _point(self, state, gate, drain, iterations, update, *, source=0., body=0.):
+        fields = self._fields(state, gate, drain, source=source, body=body)
+        err, currents, defect, right = self._check_fields(fields)
+        u, _, _, _, n, p, _, jn, jp = fields
         return TransistorPoint(self, gate, drain, state, iterations, err, update,
-                               VT*(u-BULK), n, p, jn, jp, currents, defect, right)
+                               VT*(u-BULK)+body, n, p, jn, jp, currents, defect, right,
+                               source, body)
 
     def equilibrium(self, gate, *, max_iterations=60, linear_solver=None):
         """At Vd=0 the quasi-Fermi levels are constant even with a biased gate."""
@@ -196,21 +215,28 @@ class NMOS(_SiliconBox):
                                            linear_solver, require_step=True)
             return self._point(np.r_[z, np.zeros(2*len(self.free))], gate, 0., count, update)
 
-    def solve(self, previous, gate, drain, *, max_iterations=60, linear_solver=None):
-        """One full three-field Newton solve. Never mutate the accepted point."""
+    def solve(self, previous, gate, drain, *, source=0., body=0., max_iterations=60,
+              linear_solver=None):
+        """One full three-field Newton solve at absolute terminal voltages (V).
+
+        Source and body default to ground on every call. Never mutate previous.
+        """
         if not isinstance(previous, TransistorPoint) or previous.device is not self:
             raise ValueError("previous point must belong to this transistor")
-        _bias(gate, drain)
+        _bias(gate, drain, source, body)
         _check_limit(max_iterations)
-        # A change of the right-side reference alone would impose a jump in
+        # A change of the two piecewise references alone would impose a jump in
         # the physical electron quasi-Fermi level at the middle of the channel.
         # Predict a linear drop under the gate, constant in the extensions.
         initial = previous.state.copy()
         a = initial[len(self.pot):len(self.pot)+len(self.free)]
-        a += (self._right-self._ramp)[self.free]*((drain-previous.drain)/VT)
+        delta = (drain-source)-(previous.drain-previous.source)
+        a += (self._right-self._ramp)[self.free]*(delta/VT)
+        changed = (gate, drain, source, body) != (
+            previous.gate, previous.drain, previous.source, previous.body)
         with solver_trial(linear_solver):
             state, count, _, update = _newton(
-                initial, lambda z: self.residual(z, gate, drain),
-                lambda z: self.jacobian(z, gate, drain), max_iterations, linear_solver,
-                require_step=(gate, drain) != (previous.gate, previous.drain))
-            return self._point(state, gate, drain, count, update)
+                initial, lambda z: self.residual(z, gate, drain, source=source, body=body),
+                lambda z: self.jacobian(z, gate, drain, source=source, body=body),
+                max_iterations, linear_solver, require_step=changed)
+            return self._point(state, gate, drain, count, update, source=source, body=body)

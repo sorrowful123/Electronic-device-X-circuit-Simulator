@@ -93,6 +93,11 @@ class _SiliconBox:
         self.current_scale = scale*max(MU_N, MU_P)*VT
 
     def _transport_blocks(self, u, potential, density, current, sign, mobility, shift=None):
+        edges = self._transport_derivatives(u, potential, density, current, sign, mobility, shift)
+        return tuple(self._flux_rows @ block[:, self.free] for block in edges)
+
+    def _transport_derivatives(self, u, potential, density, current, sign, mobility, shift=None):
+        """Edge partials on all vertices, including Dirichlet contacts."""
         # SG current = k B(t) expm1(delta), t = sign * (u_i - u_j).
         # Differentiate both endpoint factors before taking the divergence.
         i, j = self.edges.T
@@ -106,9 +111,8 @@ class _SiliconBox:
 
         def block(left, right):
             rows = np.arange(len(i))
-            derivative = csr_matrix((np.r_[left, right], (np.r_[rows, rows], np.r_[i, j])),
-                                    shape=(len(i), len(u)))
-            return self._flux_rows @ derivative[:, self.free]
+            return csr_matrix((np.r_[left, right], (np.r_[rows, rows], np.r_[i, j])),
+                              shape=(len(i), len(u)))
 
         return (block(sign*(current+correction), -sign*correction),
                 block(-k*B, k*B*np.exp(delta)))
