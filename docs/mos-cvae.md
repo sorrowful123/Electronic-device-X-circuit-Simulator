@@ -1,5 +1,7 @@
 # MOSFET CVAE 首輪評估
 
+後續已完成[第二輪分開訓練、單調性約束與 Newton 追蹤](mos-cvae-split.md)，這裡保留第一輪原始設定與結果。
+
 [在 Colab 開啟](https://colab.research.google.com/github/sorrowful123/Electronic-device-X-circuit-Simulator/blob/compact-ml/examples/mos_cvae/MOS_CVAE.ipynb) · [筆記本](../examples/mos_cvae/MOS_CVAE.ipynb) · [原始碼](../examples/mos_cvae/) · [方案 B 公式與候選門檻](superpowers/specs/2026-12-27-mosfet-vae-design.md)
 
 **先看結論**　CPU 小規模試跑中，Taylor 剪掉約三分之一的解碼器參數，三次的電流重建都退步。兩組都把新元件的變異放大，也都出現過負輸出電導及反相器求解失敗。**保留 Dense 當研究基準，兩者均未達電路使用條件。** 下列分布、網路大小、損失權重、剪枝量都是可重現的首輪試驗設定，還要用新資料驗證。

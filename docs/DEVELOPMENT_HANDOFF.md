@@ -1,5 +1,13 @@
 # 最新交接
 
+**2026-12-29 · `compact-ml` · 分開訓練與反相器收斂**
+
+基準 `5219306`，第二輪實驗程式 `f1ba537`。[報告](mos-cvae-split.md)與[新版 Colab](../examples/mos_cvae/MOS_CVAE_Split.ipynb)比較混合 A、分開 B、加電導約束 C、再剪枝 D。[31 項測試與三種子 CPU 結果](DEVELOPMENT_STATUS.md#分開訓練與單調性約束)已核實。原始 V1.1 保留。Newton 追蹤只使用獨立測試台的元件與節點量，沒有修改求解器、共用核心、GUI 或跨模組介面。未見其他待提交變更。
+
+目前以 C 作研究對照。三種子、八對反相器、33 點共 792 次 DC 求解，C 仍有 32 次失敗。種子 18、第 0 對、輸入索引 16 可重現兩點往返。未達部署條件。下一步在訓練與驗證集檢查基板短接時的切換區、斜率、電荷與先驗散布，保留獨立資料作評估。尚未實測 Colab GPU、Drive 或 `full`，完整電路驗收與參數選擇未定。若收到訓練 ZIP，先查 `study.json`、`by_polarity.csv`、`pair_trials.csv` 及失敗點的 `newton.csv`。提交推送仍限 `compact-ml`，涉及共用數學核心、GUI 或跨模組介面先討論。
+
+## 先前的 CVAE 首輪評估
+
 **2026-12-29 · `compact-ml` · MOSFET CVAE 首輪評估**
 
 基準 `f0e2987`，實驗程式 `0c86d92`。[Colab](../examples/mos_cvae/MOS_CVAE.ipynb)固定從這個版本下載必要檔案。[使用說明與結果](mos-cvae.md)整理參數、條件、端點、損失、剪枝和圖表。現有 V1.1 本徵卡產生資料，Dense 和 Taylor 共用起點。沒有修改 GUI、共用數學核心、求解器或跨模組介面。未見其他待併入變更。提交和推送限 `compact-ml`。

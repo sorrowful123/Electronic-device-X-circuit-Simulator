@@ -19,6 +19,14 @@
 
 ## 緊湊模型與神經網路
 
+### 分開訓練與單調性約束
+
+2026-12-29 · `compact-ml`　基準 `5219306`，實驗程式 `f1ba537`。[設定、圖表與重跑指令](mos-cvae-split.md)、[逐種子數據](mos-cvae-split-results.csv)、[Colab](../examples/mos_cvae/MOS_CVAE_Split.ipynb)已備妥。
+
+- `python -m unittest tests.test_mos_split tests.test_mos_cvae tests.test_compact tests.test_compact_bench -q` 共 31 項，失敗 0、跳過 0。新增獨立極性、兩種懲罰的混合梯度、剪枝、續訓、分流、實際步長、節點電導與多對檢查。`python -m examples.mos_cvae.study --root /tmp/split-study --profile smoke --prune --pairs 2` 完成。
+- 三種子 `pilot` 資料種子 20261230。每組八對同一批測試元件，三次各掃 33 點。V1.1 失敗 0 次，混合 A、分開 B、再加單調性 C、再剪枝 D 依次失敗 136、143、32、216 次。527 次失敗皆有負節點 Jacobian，523 次呈現兩點往返。舊權重另重播原始三種子 DC，58 次失敗一致。暫態僅第二輪種子 17 首對試 100 ps，未驗收延遲。
+- 本機 Jupyter 以固定版本下載原始碼，分別執行預設 `pilot` 及啟用 D、兩對的 `smoke`，各 10 個程式格完成。兩份 ZIP 均通過完整性檢查，含六張 PNG，模型權重可讀回。`pilot` 的 A/B/C 摘要與獨立 CPU 實驗種子 17 一致，計時除外。實際 Colab GPU、Drive 與 `full` 尚未測。
+
 ### CVAE 和 Taylor Gate 首輪試驗
 
 2026-12-29 · `compact-ml`　從 `f0e2987` 開始，實驗程式 `0c86d92`。[參數、損失、啟動指令與試跑圖表](mos-cvae.md)及[筆記本](../examples/mos_cvae/MOS_CVAE.ipynb)已備妥。只使用原有 V1.1 本徵元件，未納入候選 PB 或老化。套件與測試獨立放在 `examples/mos_cvae` 與 `tests/test_mos_cvae.py`。
