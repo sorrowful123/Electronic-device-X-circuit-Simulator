@@ -12,6 +12,8 @@ from .evaluate import ARMS, NAMES
 
 COLORS = {"teacher": "#172e42", "base": "#53627b", "dense": "#00796b", "taylor": "#d25319"}
 LABELS = {"teacher": "Compact V1.1", "base": "Shared", "dense": "Dense", "taylor": "Taylor"}
+COLORS.update(A="#647d9d", B="#9964b6", C="#00796b", D="#d25319")
+LABELS.update(A="A Mixed", B="B Split", C="C + Mono", D="D + Taylor")
 INK = COLORS["teacher"]
 
 
@@ -67,7 +69,7 @@ def history_plot(rows):
     return fig
 
 
-def device_plot(out, group=1, device_index=0, sweep="transfer"):
+def device_plot(out, group=1, device_index=0, sweep="transfer", *, arms=ARMS):
     """Overlay all three models for one held-out device. Choose a row within its design."""
     if sweep not in ("transfer", "output"):
         raise ValueError("Use transfer or output")
@@ -80,8 +82,8 @@ def device_plot(out, group=1, device_index=0, sweep="transfer"):
         xlabel = "|VGS| (V)" if sweep == "transfer" else "|VDS| (V)"
         other = "|VDS| = 0.7 V" if sweep == "transfer" else "|VGS| = 2.5 V"
         uid = int(a["uid"][i])
-        data = {"teacher": a["ref"][i, cut], **{arm: a[arm][i, cut] for arm in ARMS}}
-    title = f"{sweep.title()} sweep     /     {design(group)} µm"
+        data = {"teacher": a["ref"][i, cut], **{arm: a[arm][i, cut] for arm in arms}}
+    title = f"{sweep.title()}  /  {design(group)} µm"
     fig, axes = canvas(title, f"Held-out device {uid}    /    {other}    /    |VSB| = 0.5 V    /    300.15 K",
                        2, 4, height=7.5, legend=tuple(data))
     for ax, key, label, scale in zip(axes, ("ID", "ID", "QG", "CGD", "gm", "gds", "gmb", "QD"),
@@ -93,7 +95,7 @@ def device_plot(out, group=1, device_index=0, sweep="transfer"):
             if scale == 1.:
                 ax.set_yscale("log")
                 y = np.maximum(np.abs(y), 1e-15)
-            ax.plot(x, y, lw=1.9, ls="--" if name == "taylor" else "-",
+            ax.plot(x, y, lw=1.9, ls="--" if name in ("taylor", "D") else "-",
                     color=COLORS[name], marker="." if name == "teacher" else None)
         if key == "gds":
             ax.axhline(0, lw=.8, color="#ac285c")

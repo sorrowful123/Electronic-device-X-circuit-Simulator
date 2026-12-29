@@ -132,13 +132,16 @@ def verify_negatives(model, data, z, values, truth, uid, arm, tag, rows):
     return len(idx)
 
 
-def evaluate(root, out, device="cpu"):
+def evaluate(root, out, device="cpu", *, cfg=None, models=None):
     """Use after model selection. Never fit or rank gates on these samples."""
     folder = Path(out)
-    options = json.loads((folder / "config.json").read_text())
-    if options.pop("data_version") != DATA_VERSION:
-        raise ValueError("Dataset version mismatch")
-    cfg = Config(**options)
+    if cfg is None:
+        options = json.loads((folder / "config.json").read_text())
+        if options.pop("data_version") != DATA_VERSION:
+            raise ValueError("Dataset version mismatch")
+        cfg = Config(**options)
+    if models is None:
+        models = {arm: load_model(folder / f"{arm}.pt", device) for arm in ARMS}
     test = read(root, cfg.profile, cfg.seed, "test")
     prior = read(root, cfg.profile, cfg.seed, "prior")
     cases = {k: test["curve_"+k] for k in ("v", "temp", "y", "j")}
@@ -152,8 +155,7 @@ def evaluate(root, out, device="cpu"):
     metrics, curves, mc, flags, screens = [], [], [], [], []
     first = [np.flatnonzero(test["group"] == g)[0] for g in range(len(DESIGNS))]
     grid_idx = np.asarray(first)[prior["group"]]
-    for arm in ARMS:
-        model, scales = load_model(folder / f"{arm}.pt", device)
+    for arm, (model, scales) in models.items():
         batch = inputs(test, device, scales)
         with torch.no_grad():
             z = model.encode(batch["x"], batch["c"])[0]
@@ -174,7 +176,7 @@ def evaluate(root, out, device="cpu"):
         arrays.update({arm: pred, arm+"_z": z.cpu().numpy(), arm+"_prior": synth})
         curves.extend(curve_rows(test["group"], ref, pred, arm))
         mc.extend(r for r in prior_rows(prior["group"], prior_ref, synth, arm)
-                  if arm == ARMS[0] or r["model"] != "teacher")
+                  if arm == next(iter(models)) or r["model"] != "teacher")
         count = total = 0
         for tag, data, latent, model_y, teacher in (
             ("posterior_curve", sweep, z, pred, ref),

@@ -5,7 +5,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .data import DESIGNS, N_OBS, T0
+from .data import N_OBS, T0
 
 
 def features(y):
@@ -16,13 +16,14 @@ def features(y):
 def fit_scales(train):
     """Fit on TRAIN only. Center observation vectors within design to resolve mismatch."""
     x = features(train["y"])
-    groups = [x[train["group"] == k] for k in range(len(DESIGNS))]
+    ids = train["group"].unique(sorted=True)
+    groups = [x[train["group"] == k] for k in ids]
     floor = x.new_tensor([1e-6, 1e-22, 1e-22, 1e-22]).repeat(N_OBS)
 
     def rms(y, minimum):
         return y.square().mean((0, 1)).sqrt().clamp_min(minimum)
 
-    return dict(mean=torch.stack([a.mean(0) for a in groups]),
+    return dict(offset=int(ids[0]), mean=torch.stack([a.mean(0) for a in groups]),
                 std=torch.stack([a.std(0, unbiased=False).maximum(floor) for a in groups]),
                 i=rms(train["y"][..., 1], 1e-12), q=rms(train["y"][..., 4:], 1e-22),
                 g=rms(train["j"][..., 1, :], 1e-12),
@@ -31,21 +32,24 @@ def fit_scales(train):
 
 def observations(batch, scales):
     x = features(batch["y"])
-    g = batch["group"]
+    g = batch["group"] - scales.get("offset", 0)
     return (x - scales["mean"][g]) / scales["std"][g]
 
 
 class Decoder(nn.Module):
-    def __init__(self, widths=(64, 64, 64)):
+    def __init__(self, widths=(64, 64, 64), polarity=0):
         super().__init__()
+        if polarity not in (0, 1, -1):
+            raise ValueError("Use 0 for mixed, +1 for N or -1 for P")
+        self.polarity = polarity
         self.widths = tuple(widths)
-        sizes = (9, *self.widths, 4)
+        sizes = (8 if polarity else 9, *self.widths, 4)
         self.layers = nn.ModuleList(nn.Linear(a, b, dtype=torch.float64)
                                     for a, b in zip(sizes, sizes[1:]))
 
     def forward(self, z, c, v, temp, gates=None):
         vg, vd, vb, vs = v.unbind(-1)
-        sign = c[:, 0:1]
+        sign = self.polarity or c[:, 0:1]
         mid = (vd + vs) * .5
         d = sign * (vd - vs)
         bias = torch.stack((sign * (vg-mid), sign * (vb-mid), d.square()), -1)
@@ -79,11 +83,11 @@ class Decoder(nn.Module):
 
 
 class CVAE(nn.Module):
-    def __init__(self, widths=(64, 64, 64)):
+    def __init__(self, widths=(64, 64, 64), polarity=0):
         super().__init__()
-        self.encoder = nn.Sequential(nn.Linear(67, 128), nn.Tanh(), nn.Linear(128, 64),
+        self.encoder = nn.Sequential(nn.Linear(66 if polarity else 67, 128), nn.Tanh(), nn.Linear(128, 64),
                                      nn.Tanh(), nn.Linear(64, 4)).double()
-        self.decoder = Decoder(widths)
+        self.decoder = Decoder(widths, polarity)
         for layer in self.modules():
             if isinstance(layer, nn.Linear):
                 nn.init.xavier_uniform_(layer.weight)
@@ -94,7 +98,12 @@ class CVAE(nn.Module):
         return mu, logvar.clamp(-16., 8.)
 
 
-def losses(model, batch, scales, *, noise=None, training=False, gates=None, start=0):
+def monotonicity(gds, scale):
+    """Squared hinge on signed dID/dVD in SI, valid for the intrinsic study only."""
+    return F.relu(-gds / scale).square().mean()
+
+
+def losses(model, batch, scales, *, noise=None, training=False, gates=None, start=0, prior=None):
     """Each device owns one latent sample. Validation uses posterior means."""
     mu, logvar = model.encode(batch["x"], batch["c"])
     z = mu if noise is None else mu + torch.exp(.5 * logvar) * noise
@@ -104,20 +113,33 @@ def losses(model, batch, scales, *, noise=None, training=False, gates=None, star
     err, dj = pred-y, jac-j
     # Redundant I_S and identically zero terminal rows are checked separately.
     log_diff = torch.asinh(pred[..., 1] / 1e-12) - torch.asinh(y[..., 1] / 1e-12)
-    return dict(linear=(err[..., 1] / scales["i"]).square().mean(),
+    parts = dict(linear=(err[..., 1] / scales["i"]).square().mean(),
                 log=(log_diff / 4.).square().mean(),
                 charge=(err[..., 4:] / scales["q"]).square().mean(),
                 conductance=(dj[..., 1, :] / scales["g"]).square().mean(),
                 capacitance=(dj[..., 4:, :] / scales["cap"]).square().mean(),
                 kl=.5 * (mu.square() + logvar.exp() - 1. - logvar).sum(-1).mean())
+    if prior is not None:
+        latent, v, temp = prior
+        # The unlabelled branch needs only one VJP. Hold z constant across voltages.
+        with torch.enable_grad():
+            v = v.detach().requires_grad_(True)
+            current = model.decoder(latent, batch["c"], v, temp, gates)[0]
+            grad = torch.autograd.grad(current.sum(), v, create_graph=training)[0]
+        parts["mono_post"] = monotonicity(jac[..., 1, 1], scales["g"][1])
+        parts["mono_prior"] = monotonicity(grad[..., 1], scales["g"][1])
+    return parts
 
 
-def objective(parts, beta, wg, wc):
-    return (parts["linear"] + parts["log"] + parts["charge"]
-            + wg * parts["conductance"] + wc * parts["capacitance"] + beta * parts["kl"])
+def objective(parts, beta, wg, wc, mono=0.):
+    supervised = (parts["linear"] + parts["log"] + parts["charge"]
+                  + wg * parts["conductance"] + wc * parts["capacitance"] + beta * parts["kl"])
+    if mono:
+        return supervised + .5 * mono * (parts["mono_post"] + parts["mono_prior"])
+    return supervised
 
 
-def taylor_scores(model, batches, wg, wc):
+def taylor_scores(model, batches, wg, wc, *, mono=0., prior_fn=None):
     """Mean squared gate gradient over calibration batches. No parameter updates."""
     model.eval()
     ref = next(model.parameters())
@@ -125,9 +147,10 @@ def taylor_scores(model, batches, wg, wc):
     total = [torch.zeros_like(g) for g in gates]
     count = 0
     for batch, scales in batches:
-        parts = losses(model, batch, scales, training=True, gates=gates)
+        prior = prior_fn(batch) if mono else None
+        parts = losses(model, batch, scales, training=True, gates=gates, prior=prior)
         # KL depends on the encoder only. Include the mixed voltage/gate derivatives.
-        grads = torch.autograd.grad(objective(parts, 0., wg, wc), gates)
+        grads = torch.autograd.grad(objective(parts, 0., wg, wc, mono), gates)
         for score, grad in zip(total, grads):
             score.add_(grad.square())
         count += 1
@@ -158,8 +181,8 @@ def keep_indices(scores, fraction, minimum=8):
 def compact(model, keep):
     """Rebuild dense matrices. Slice the next layer's columns and this layer's bias."""
     new = deepcopy(model)
-    decoder = Decoder([len(idx) for idx in keep]).to(next(model.parameters()).device)
-    incoming = list(range(9))
+    decoder = Decoder([len(idx) for idx in keep], model.decoder.polarity).to(next(model.parameters()).device)
+    incoming = list(range(model.decoder.layers[0].in_features))
     for src, dst, outgoing in zip(model.decoder.layers, decoder.layers, [*keep, list(range(4))],
                                   strict=True):
         dst.weight.copy_(src.weight[outgoing][:, incoming])

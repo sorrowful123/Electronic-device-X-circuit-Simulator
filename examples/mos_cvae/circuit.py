@@ -40,27 +40,73 @@ class DecoderDevice:
         return Response(tuple(outputs[:4]), tuple(outputs[4:]), None)
 
 
-def inverter_check(root, out, points=33, pulse_ps=0):
+class _Probe:
+    """Observe the exact device stamps used in the intrinsic inverter."""
+    extrinsic = None
+
+    def __init__(self, device):
+        self.device = device
+
+    def evaluate(self, *pins):
+        response = self.device.evaluate(*pins)
+        self.gds = response.currents[1].getDeriv(1)
+        return response
+
+
+class _Inverter(Bench):
+    def __init__(self, nmos, pmos):
+        self.n, self.p = _Probe(nmos), _Probe(pmos)
+        super().__init__(("0", "in", "vdd"), ((self.n, "in", "out", "0", "0"),
+                         (self.p, "in", "out", "vdd", "vdd")), capacitors=(("out", "0", .5e-12),))
+        self.steps = []
+
+    def _stamp(self, v, iteration):
+        point = super()._stamp(v, iteration)
+        self.steps.append((point, self.n.gds, self.p.gds))
+        return point
+
+    def trace(self, row, previous, dt):
+        # Reconstruct the single-node KCL using the same stamps. No extra solves.
+        rate = 1./dt if dt else 0.
+        node = self.count
+        for k, (point, gn, gp) in enumerate(self.steps):
+            residual = point.i[node]
+            if rate:
+                residual += rate * (point.q[node] - previous.q[node])
+            jacobian = point.g[node, node] + rate * point.c[node, node]
+            applied = self.steps[k+1][0].v[node]-point.v[node] if k+1 < len(self.steps) else ""
+            yield dict(model=row["model"], mode=row["mode"], time_ns=row["time_ns"],
+                       vin=row["vin"], iteration=point.iterations, vout=point.v[node],
+                       residual_A=residual, gn_S=gn, gp_S=gp, jacobian_S=jacobian,
+                       raw_V=-residual/jacobian if jacobian else "", applied_V=applied,
+                       status=row["status"])
+
+
+def pair_indices(data, index):
+    groups = [DESIGNS.index(d) for d in (("n", 10, 1.), ("p", 20, 1.))]
+    return [np.flatnonzero(data["group"] == g)[index] for g in groups]
+
+
+def inverter_check(root, out, points=33, pulse_ps=0, *, settings=None, networks=None,
+                   test_data=None, pair_index=0):
     """Independent DC/AC sweep with optional 12 ns backward Euler. Retain failures."""
     folder = Path(out)
-    cfg = json.loads((folder / "config.json").read_text())
-    data = read(root, cfg["profile"], cfg["seed"], "test")
-    pair = [DESIGNS.index(d) for d in (("n", 10, 1.), ("p", 20, 1.))]
-    idx = [np.flatnonzero(data["group"] == g)[0] for g in pair]
+    cfg = settings or json.loads((folder / "config.json").read_text())
+    data = read(root, cfg["profile"], cfg["seed"], "test") if test_data is None else test_data
+    idx = pair_indices(data, pair_index)
     pair_data = {k: a[idx] for k, a in data.items()}
-    models = {"teacher": [card(g, *p) for g, p in zip(pair, pair_data["card"])]}
-    for name in ARMS:
-        model, scales = load_model(folder / f"{name}.pt")
+    models = {"teacher": [card(g, *p) for g, p in zip(pair_data["group"], pair_data["card"])]}
+    if networks is None:
+        networks = {name: load_model(folder / f"{name}.pt") for name in ARMS}
+    for name, (model, scales) in networks.items():
         b = inputs(pair_data, "cpu", scales)
         with torch.no_grad():
             means = model.encode(b["x"], b["c"])[0]
         models[name] = [DecoderDevice(model.decoder, z, c) for z, c in zip(means, b["c"])]
 
-    rows = []
+    rows, traces = [], []
     for name, (nmos, pmos) in models.items():
-        bench = Bench(("0", "in", "vdd"), ((nmos, "in", "out", "0", "0"),
-                                           (pmos, "in", "out", "vdd", "vdd")),
-                      capacitors=(("out", "0", .5e-12),))
+        bench = _Inverter(nmos, pmos)
         def sweep(voltages, dt):
             old = None
             for k, vin in enumerate(voltages):
@@ -72,6 +118,8 @@ def inverter_check(root, out, points=33, pulse_ps=0):
                     if isinstance(dev, DecoderDevice):
                         dev.max_excess = 0.
                         dev.outside = 0
+                bench.steps.clear()
+                initial = old
                 try:
                     point = bench.step(bias, dt, old) if k and dt else bench.dc(bias, old)
                     row["vout"] = point.voltage["out"]
@@ -88,6 +136,8 @@ def inverter_check(root, out, points=33, pulse_ps=0):
                                                for dev in (nmos, pmos))
                 row["outside_decoder_calls"] = sum(getattr(dev, "outside", 0)
                                                    for dev in (nmos, pmos))
+                row["iterations"] = len(bench.steps)-1
+                traces.extend(bench.trace(row, initial, dt if k else 0.))
                 rows.append(row)
                 if dt and row["status"] != "ok":
                     break  # Never carry failed history into another step.
@@ -97,4 +147,6 @@ def inverter_check(root, out, points=33, pulse_ps=0):
             t = np.arange(round(12000 / pulse_ps) + 1) * pulse_ps * .001
             sweep(np.interp(t, [0, 1, 2, 6, 7, 12], [0, 0, 3.3, 3.3, 0, 0]), pulse_ps * 1e-12)
     write_csv(folder / "inverter.csv", rows)
+    if traces:
+        write_csv(folder / "newton.csv", traces)
     return rows
