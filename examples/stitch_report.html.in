@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Lab · 三角形接縫實驗</title>
+<style>
+*{box-sizing:border-box}
+:root{--teal:#006c67;--ink:#132e39;--edge:#d7e2e1;--light:#5a707b;--orange:#ad451c}
+body{margin:auto;background:#f1f5f4;color:var(--ink);font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:32px 3%}h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,36px);letter-spacing:.02em}
+header{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:22px;flex-wrap:wrap}
+small{font-size:12px;letter-spacing:.16em;font-weight:700;color:var(--teal)}
+p,footer{color:var(--light)}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.controls{padding:14px 18px;justify-content:space-between;border-radius:14px;background:#12333f;color:white}
+label{display:inline-flex;align-items:center;gap:8px}
+input{accent-color:#66decb;max-width:118px}
+button,select{font:inherit;color:var(--ink);padding:6px 10px;border-radius:7px;background:white;cursor:pointer;border:1px solid var(--edge)}
+button:hover{background:#c9f4e7}
+#legend{margin:14px 0;font-size:14px;color:var(--light)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 6px 0 12px}
+.dot:first-child{margin-left:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:15px}
+section,article,details{border:1px solid var(--edge);background:white;border-radius:16px;padding:17px;min-width:0}
+h2{font-size:19px;display:flex;align-items:center;gap:10px}
+.badge{display:grid;place-items:center;font:bold 20px Georgia;color:white;background:var(--teal);border-radius:9px;width:32px;height:32px}
+#center .badge{background:var(--orange)}.rms{font-size:17px;margin-left:auto;color:var(--teal)}#center .rms{color:var(--orange)}
+canvas{display:block;width:100%;aspect-ratio:2;margin:16px 0;border-radius:4px;cursor:crosshair;touch-action:none;background:#edf5f5}
+.metrics{display:flex;justify-content:space-between;color:var(--light);gap:6px;font-size:14px}
+.metrics b{display:block;font-size:20px;color:var(--ink)}
+#cursor{font-size:14px;min-height:22px;text-align:center;margin:0 auto 15px;color:var(--teal)}
+article{margin:0 0 14px}article p,details p{margin:8px 0}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid var(--edge)}th{font-weight:500;color:var(--light)}
+tr.active{background:#e2f6ee;font-weight:bold}tbody tr{cursor:pointer}tbody tr:hover{background:#f8efde}
+th:first-child,td:first-child{text-align:center}
+summary{cursor:pointer;font-weight:650}footer{margin-top:20px;font-size:13px}
+@media(max-width:780px){main{padding:16px 3%}.pair{grid-template-columns:1fr}section,article{padding:12px}h2{font-size:16px}.rms{font-size:15px}.metrics b{font-size:16px}.controls{justify-content:start}.metrics{font-size:12px}}
+</style>
+<main>
+<header><div><small>DEVICE LAB　 /　 M5　 /　 2D POISSON</small>
+<h1>粗細網格，怎麼接起來？</h1>
+<p>左、右兩圖共用同一棵四元樹。選一塊橘色接縫，放大看粗格如何重新切分。</p></div>
+<select id="preset" aria-label="實驗">
+<option value="0">控制區積分　·　10% 門檻</option>
+<option value="1">反例　·　頂點取樣　·　50% 門檻</option>
+</select></header>
+<div class="controls row">
+<label><strong id="round"></strong><input id="step" type="range" min="0" max="3" value="2" aria-label="細分輪數"></label>
+<span id="tree"></span>
+<div class="row">
+<select id="field" aria-label="顯示物理量"><option value="0">細分深度</option><option value="1">電位</option><option value="2">電位絕對誤差</option></select>
+<button id="zoom">放大接縫</button><button id="home">全圖</button>
+</div></div>
+<div id="legend"></div>
+<div class="pair">
+<section id="boundary"><h2><span class="badge">C</span>保留邊界中點<span class="rms"></span></h2>
+<canvas aria-label="接法 C"></canvas><div class="metrics"></div></section>
+<section id="center"><h2><span class="badge">O</span>加上中心點<span class="rms"></span></h2>
+<canvas aria-label="中心點接法"></canvas><div class="metrics"></div></section>
+</div>
+<div id="cursor" aria-live="polite">點擊可同步放大，滾輪縮放，拖曳平移。移到葉格上可查接縫方向與三角形數。</div>
+<article>
+<h2>每輪的電位誤差 <small>RMS　/　mV</small></h2>
+<p id="caption"></p>
+<div class="table"><table>
+<thead><tr><th>輪次</th><th>葉格</th><th>接縫格</th><th>下輪主動分割</th><th>額外平衡</th><th>C</th><th>O</th><th>C 換積分</th><th>O 換積分</th></tr></thead>
+<tbody></tbody></table></div>
+<p id="control"></p></article>
+<details open><summary>GPU 有多少加速空間？</summary><p id="cost"></p>
+<p>上限假設整個線性階段耗時降為零，其他 CPU 工作不變。實際 GPU 還要傳輸與同步，請用配套 Colab 量測。每輪先暖機，取三次線性階段中位數，另計單次細分、建網、組裝與新舊電位插值。排除驗算與繪圖時間。</p></details>
+<footer>離線實驗紀錄　·　線性 Poisson 製造解　·　2 m × 1 m　·　ε = 1 F/m　·　左右指定解析電位，上下零法向通量。電位與誤差以三個頂點平均值著色，表格採頂點控制面積加權 RMS。選格依照每個葉格的電位落差與該輪最大落差之比。顯示的是各輪實際三角形與 CPU 解。</footer>
+</main>
+<script>
+const data=__REPORT__;
+const $=id=>document.getElementById(id), modes=['boundary','center'];
+const num=n=>n.toLocaleString('en-US'), mv=v=>(v*1000).toFixed(4);
+const colors=['#eff5f4','#bce1de','#77c7ba','#35a799','#ffae66'];
+let run,step,row,view,zoom=1,cx=1,cy=.5,hover=null,drag=null;
+function load(){
+  run=data.cases[+$('preset').value]; step=+$('step').value;
+  row=run.report.steps[step]; view=run.frames[step]; hover=null;
+  $('round').textContent='第 '+step+' / 3 輪';
+  $('tree').textContent=num(row.leaves)+' 個葉格　·　'+num(row.seams)+' 個接縫格';
+  $('zoom').disabled=!row.seams;
+  for(const mode of modes){
+    const r=row[mode], card=$(mode);
+    card.querySelector('.rms').textContent=mv(r.rms_V)+' mV';
+    card.querySelector('.metrics').innerHTML=[['頂點',num(r.nodes)],['三角形',num(r.triangles)],['CG 迭代',r.cpu.iterations],['CPU 線性階段',(1000*r.cpu.linear_s).toFixed(1)+' ms']].map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join('');
+  }
+  $('caption').textContent=$('preset').value==='0'?'點選任一列回看該輪。最後兩欄固定網格，只把控制區三點積分換成頂點值乘面積。':'加密後誤差可能上升。最後兩欄固定這批網格，改用控制區三點積分，觀察源項取樣的影響。';
+  document.querySelector('tbody').innerHTML=run.report.steps.map((r,i)=>'<tr class="'+(i===step?'active':'')+'">'+[i,num(r.leaves),r.seams,i<3?r.marked:'—',i<3?r.balance:'—',mv(r.boundary.rms_V),mv(r.center.rms_V),mv(r.boundary.alternate_rms_V),mv(r.center.alternate_rms_V)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
+  document.querySelectorAll('tbody tr').forEach((tr,i)=>tr.onclick=()=>{$('step').value=i;load()});
+  $('control').textContent='均勻網格對照　128 × 64 格、'+num(data.uniform.nodes)+' 個頂點，使用控制區積分，RMS 為 '+mv(data.uniform.rms_V)+' mV。這個案例裡，依電位落差加密仍有改善空間。';
+  $('cost').textContent=modes.map((mode,i)=>{const t=run.report.totals[mode];return (i?'O':'C')+' 的四輪合計約 '+t.cpu_s.toFixed(3)+' s，線性階段占 '+(100*(1-t.shared_s/t.cpu_s)).toFixed(1)+'%，理想全程加速上限 '+t.ideal_limit.toFixed(2)+' 倍。'}).join('　');
+  draw();
+}
+function draw(){
+  cx=Math.max(1/zoom,Math.min(2-1/zoom,cx));
+  cy=Math.max(.5/zoom,Math.min(1-.5/zoom,cy));
+  const field=+$('field').value, cap=Math.max(row.center.max_V,row.boundary.max_V);
+  $('legend').innerHTML=(field===0?colors.map((c,i)=>'<i class="dot" style="background:'+c+'"></i>'+['根格','第 1 層','第 2 層','第 3 層','接縫格'][i]).join(''):field===1?'電位　淺青 0 V → 深藍 1 V':'絕對誤差　淺黃 0 → 暗紅 '+mv(cap)+' mV')+'　　視圖 '+zoom.toFixed(1)+'×';
+  for(const mode of modes){
+    const canvas=$(mode).querySelector('canvas'),w=canvas.clientWidth,dpr=window.devicePixelRatio||1;
+    canvas.width=w*dpr;canvas.height=w*dpr/2;
+    const ctx=canvas.getContext('2d'),scale=w*zoom/2;
+    ctx.scale(dpr,dpr);
+    const X=x=>w/2+(x-cx)*scale,Y=y=>w/4-(y-cy)*scale;
+    const {points,cells,leaves}=view[mode];
+    for(const [x,y,h,mask,start,end] of leaves){
+      if(X(x)>w||X(x+h)<0||Y(y)<0||Y(y+h)>w/2)continue;
+      const size=h*scale,level=Math.round(-Math.log2(16*h));
+      ctx.lineWidth=Math.min(.9,size*.06);
+      ctx.strokeStyle='rgba(10,52,62,.57)';
+      if(!field){ctx.fillStyle=colors[mask?4:level];ctx.fillRect(X(x),Y(y+h),size+.1,size+.1)}
+      for(let t=start;t<end;t++){
+        ctx.beginPath();let v=0;
+        for(const i of cells[t]){
+          const p=points[i];ctx.lineTo(X(p[0]),Y(p[1]));v+=field===1?p[2]:Math.abs(p[3])/cap;
+        }
+        ctx.closePath();
+        if(field){
+          ctx.fillStyle=field===1?'hsl('+(173+v*12)+' 55% '+(95-v*23)+'%)':'hsl('+(48-15*v)+' 85% '+(94-v*19)+'%)';
+          ctx.fill();ctx.strokeStyle='rgba(11,40,56,.22)';
+        }
+        ctx.stroke();
+      }
+      if(size>28&&mask&&!field){
+        ctx.fillStyle='#6e351b';
+        for(let t=start;t<end;t++)for(const i of cells[t]){
+          const [px,py]=points[i];ctx.beginPath();ctx.arc(X(px),Y(py),2.45,0,2*Math.PI);ctx.fill();
+        }
+      }
+    }
+    if(hover){
+      const [x,y,h]=hover;ctx.strokeStyle='#ba1854';ctx.lineWidth=2;ctx.strokeRect(X(x),Y(y+h),h*scale,h*scale);
+    }
+  }
+}
+function focus(p,z){cx=p[0]+(cx-p[0])*zoom/z;cy=p[1]+(cy-p[1])*zoom/z;zoom=z;draw()}
+$('home').onclick=()=>{zoom=1;hover=null;draw()};
+$('zoom').onclick=()=>{
+  const seams=view.boundary.leaves.filter(l=>l[3]);
+  const [x,y,h]=seams.reduce((a,b)=>Math.abs(b[1]-.5)<Math.abs(a[1]-.5)?b:a);
+  cx=x+h/2;cy=y+h/2;zoom=Math.min(32,.38/h);draw();
+};
+for(const canvas of document.querySelectorAll('canvas')){
+  function point(e){const r=canvas.getBoundingClientRect();return [cx+((e.clientX-r.left)/r.width-.5)*2/zoom,cy-((e.clientY-r.top)/r.height-.5)/zoom]}
+  canvas.onwheel=e=>{e.preventDefault();focus(point(e),Math.max(1,Math.min(48,zoom*(e.deltaY>0?.8:1.25))))};
+  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];canvas.setPointerCapture(e.pointerId)};
+  canvas.onpointermove=e=>{
+    if(drag){cx=drag[2]-(e.clientX-drag[0])*2/canvas.clientWidth/zoom;cy=drag[3]+(e.clientY-drag[1])*2/canvas.clientWidth/zoom;draw();return}
+    const [u,v]=point(e),i=view.boundary.leaves.findIndex(([x,y,h])=>x<=u&&x+h>=u&&y<=v&&y+h>=v);
+    if(i<0||hover===view.boundary.leaves[i])return;
+    hover=view.boundary.leaves[i];const [x,y,h,m]=hover;
+    const n=mode=>view[mode].leaves[i][5]-view[mode].leaves[i][4];
+    $('cursor').textContent='左下角 ('+x+', '+y+') m　·　邊長 '+h+' m　·　接縫 '+(['西','南','東','北'].filter((_,j)=>m&(1<<j)).join('、')||'無')+'　·　C '+n('boundary')+' 片 / O '+n('center')+' 片';
+    draw();
+  };
+  canvas.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4)focus(point(e),Math.min(48,zoom*2));drag=null};
+  canvas.onpointercancel=()=>{drag=null};
+  canvas.onpointerleave=()=>{hover=null;$('cursor').textContent='點擊可同步放大，滾輪縮放，拖曳平移。移到葉格上可查接縫方向與三角形數。';draw()};
+}
+$('step').oninput=load;$('preset').onchange=load;$('field').onchange=draw;window.onresize=draw;load();
+</script>
+</html>

@@ -117,15 +117,20 @@ class NMOS(_SiliconBox):
         super().__init__(si, {"p": -parameters.acceptors, "n+": ND}, self.contacts,
                          vt=parameters.thermal_voltage, mu_n=parameters.electron_mobility)
         self.stack = Mesh2D.rectangles(x, y, [["oxide"]*(nx-1)]*m+rows)
-        self._right = (np.asarray(si.points)[:, 0] > 0.).astype(float)
-        self._ramp = np.clip(np.asarray(si.points)[:, 0]/(length_um*1e-6)+.5, 0., 1.)
+        matrix = self.stack.stiffness({"n+": EPS*self.vt, "p": EPS*self.vt,
+                                       "oxide": parameters.oxide_permittivity*self.vt})
+        self._init_poisson(matrix)
+
+    def _init_poisson(self, matrix):
+        """Potential DOFs on an oxide-first stack with one shared interface."""
+        self._right = (np.asarray(self.mesh.points)[:, 0] > 0.).astype(float)
+        self._ramp = np.clip(np.asarray(self.mesh.points)[:, 0]/(self.length_um*1e-6)+.5, 0., 1.)
         # Only the oxide-only vertices precede the free silicon vertices.
         self.pot = np.r_[np.setdiff1d(np.arange(self.offset), self.gate),
                          self.offset+self.free]
         self._P = eye(len(self.free), len(self.pot), k=len(self.pot)-len(self.free),
                       format="csr")
-        self._K = self.stack.stiffness({"n+": EPS*self.vt, "p": EPS*self.vt,
-                                        "oxide": parameters.oxide_permittivity*self.vt})[self.pot]
+        self._K = matrix[self.pot]
         self._Kff = self._K[:, self.pot]
 
     def _potential(self, z, gate, drain, source=0.):
@@ -270,6 +275,11 @@ class NMOS(_SiliconBox):
         a += (self._right-self._ramp)[self.free]*(delta/self.vt)
         changed = (gate, drain, source, body) != (
             previous.gate, previous.drain, previous.source, previous.body)
+        return self._solve_initial(initial, gate, drain, source, body, max_iterations,
+                                   linear_solver, changed)
+
+    def _solve_initial(self, initial, gate, drain, source, body, max_iterations,
+                       linear_solver, changed):
         with solver_trial(linear_solver):
             state, count, _, update = _newton(
                 initial, lambda z: self.residual(z, gate, drain, source=source, body=body),

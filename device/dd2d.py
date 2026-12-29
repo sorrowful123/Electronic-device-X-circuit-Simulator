@@ -59,15 +59,10 @@ class _SiliconBox:
     """Silicon-only dual areas, integrated doping and oriented transport faces."""
 
     def __init__(self, mesh, doping, contacts, *, vt=VT, mu_n=MU_N):
-        self.mesh = mesh
         if set(doping) != set(mesh.regions) or not all(
                 is_real_scalar(v) and isfinite(v) for v in doping.values()):
             raise ValueError("supply finite net doping for every silicon region")
         count = len(mesh.points)
-        self.free = np.setdiff1d(np.arange(count), np.concatenate(contacts))
-        if not len(self.free):
-            raise ValueError("at least one free vertex is required")
-
         # Add the two material-side contributions before evaluating the flux.
         # A right triangle contributes zero across its hypotenuse.
         weights = dict.fromkeys(mesh.sides, 0.)
@@ -77,7 +72,17 @@ class _SiliconBox:
                 weights[tuple(sorted((i, j)))] += w
                 part = w * dist(mesh.points[i], mesh.points[j])**2 / 4
                 integral[[i, j]] += float(doping[region])*part
-        self.doping = integral/mesh.areas
+        self._init_transport(mesh, integral/mesh.areas, weights, contacts, vt, mu_n)
+
+    def _init_transport(self, mesh, doping, weights, contacts, vt, mu_n):
+        """Connect integrated silicon geometry to the same oriented SG flux rows."""
+        self.mesh = mesh
+        count = len(mesh.points)
+        self.free = np.setdiff1d(np.arange(count), np.concatenate(contacts))
+        if not len(self.free):
+            raise ValueError("at least one free vertex is required")
+
+        self.doping = doping
         self._neutral = np.arcsinh(self.doping/(2*NI))
         self.edges = np.array([e for e, w in weights.items() if w > 0])
         self.lengths = np.array([dist(mesh.points[i], mesh.points[j]) for i, j in self.edges])

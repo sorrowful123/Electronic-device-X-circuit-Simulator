@@ -1,10 +1,205 @@
 # 開發進度
 
-更新日期 2026-12-27。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。現可執行[二維矽 PN 穩態掃描](#二維矽漂移擴散)、[二維 nMOS 低汲壓對照](#二維-nmos)和[四端直流微分電導](#四端直流微分電導)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-29。M0 至 M3 的一維 CPU 基準與 [M4 固定網格二維靜電](#m4-固定網格二維靜電工作台)首版已完成。現可執行[二維矽 PN 穩態掃描](#二維矽漂移擴散)、[二維 nMOS 低汲壓對照](#二維-nmos)和[四端直流微分電導](#四端直流微分電導)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 **元件求解方法查表**　[28 個求解步驟](DEVICE_SOLVER_GUIDE.md)與 [18 則注意事項](decisions/scientific/SDR-0012-device-checks.md)按編號對照。基準 `device-solver@fc823b8` 僅整理文件。重跑 `python3 -B -W error -m unittest discover -q`（219 項）及 `python3 -B -W error -m tests.pn_convergence`（1 項整合驗收，78 個目標點）均通過，無失敗或跳過。沿線總電流密度峰對峰差最大 1.4069×10⁻¹¹ A/m²，詳見 [M3 數值表](#m3-一維矽-pn-接面)。M5 實機狀態未變。
 
 **研究平台定位 · 2026-12-26**　已確認[研究者指定方法與保留失敗紀錄的原則](decisions/technical/TDR-0001-architecture.md#數值方法研究平台)。既有 [Krylov 比較](#跨案例-krylov-比較)可分辨成功、不適用與未收斂。本次僅更新文件，重跑 `python3 -B -W error -m unittest tests.test_krylov_compare -v`，3 項通過，涵蓋失敗保留成本且不回退至直接法。通用實驗設定介面與自動選法仍待研究。
+
+## 二維 Poisson 對角線與插值
+
+**2026-12-29 · device-solver**　[研究紀錄](decisions/scientific/SDR-0001-discretization.md#對角線與插值的交叉驗證)。CPU 使用同一個平滑製造解、控制面積上的三點積分、C 接縫與電位極差 10% 門檻，三次加密均獨立選格。線性求解為 Jacobi 預條件 CG，相對容差 10⁻¹⁰。表中步數不含初始網格的首次求解。兩種根格尺寸的初始求解各為 81、162 步。
+
+| 對角線 | 普通方格中心初值 | 32 × 16 根格，三輪步數 | 64 × 32 根格，三輪步數 |
+|---|---|---|---|
+| 同向 | P1 | 133、224、407 | 241、406、763 |
+| 交錯 | P1 | 83、140、253 | 154、255、482 |
+| 同向 | 四角平均 | 82、139、253 | 154、255、482 |
+| 交錯 | 四角平均 | 82、139、253 | 154、255、482 |
+
+八組末輪結果分別為 11,243 點、RMS 約 0.108787 mV 及 44,161 點、RMS 約 0.033171 mV。大網格上從同向 P1 換成交錯 P1，或保留同向而改用四角平均，均可將末輪 CG 從 763 步降至 482 步。此結論受插值和求解器影響，不能直接套用到下節的 nMOS。
+
+在倉庫根目錄執行下列程式可重跑四種組合，使用 [LocalBox](../device/local_stitch.py) 與[原實驗](../examples/poisson_local.py)相同的選格及殘差、電荷守恆檢查。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 -B -W error - <<'PY'
+from device.local_stitch import LocalBox
+from device.stitching import QuadTree
+from examples.poisson_local import _density, _mark, _solve
+
+for base in (16, 32):
+    tree = QuadTree([['bulk'] * (2*base)] * base, 1/base)
+    for direction in ('uniform', 'checkerboard'):
+        for transfer in ('p1', 'bilinear'):
+            box = LocalBox(tree, 'boundary', density=_density, diagonal=direction)
+            phi, _ = _solve(box, box.stiffness(), None)
+            counts = []
+            for _ in range(3):
+                change = box.refine(_mark(box, phi, .1, None))
+                initial = change.prolong(phi, transfer)
+                phi, row = _solve(box, box.stiffness(), initial)
+                counts.append(row['iterations'])
+            print(len(phi), direction, transfer, counts, row['rms_V']*1000)
+PY
+```
+
+**收尾驗證**　2026-12-29 補齊報表欄位後，在上述單執行緒設定下執行 `python3 -B -W error -m unittest discover -q`，407 項通過，無失敗或跳過。重跑上方八組對照並逐格執行倉庫內的 [M5-Stitching 筆記本](../examples/M5-Stitching.ipynb)。筆記本八組 CPU 結果的頂點數與先前基準一致，RMS 差小於 10⁻¹² V。此主機的 GPU 狀態為 `unavailable`，尚無 CUDA 實測結果。離線報告與資料包 `M5-Scaling.html`、`nMOS-AMR-data.zip`、`nMOS-diagonals-data.zip` 留在工作區外層，未納入版本庫。
+
+## 二維 nMOS 對角線比較
+
+**2026-12-29 · device-solver**　[原實驗](#二維-nmos-動態細分)的初始網格採同向 AC。現在可選 `diagonal="checkerboard"`。每一層依方格座標奇偶決定 AC 或 BD，兩組都讓接縫模板處理帶懸掛中點的格子。初始 2,616 個普通方格有 1,308 格改向，另有 293 格維持接縫。見[原因及控制實驗](decisions/scientific/SDR-0015-nmos.md#普通方格的對角線方向)。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 -B -W error -m unittest tests.test_stitching tests.test_local_stitch tests.test_nmos_adaptive tests.test_m5_notebook -q
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m examples.nmos_diagonals --repeats 3 --out /tmp/nMOS-diagonals.json
+python3 -B -W error -m examples.nmos_adaptive --diagonal checkerboard --repeats 1 --profiles /tmp/checker-profiles.json --out /tmp/checker.json
+python3 -B -W error -m examples.nmos_adaptive_report /tmp/checker.json /tmp/checker-profiles.json --out /tmp/checker.html
+```
+
+三個閘壓、兩種策略、三次重複共 18 對獨立求解。初始加汲壓及三次改網共 72 對狀態，最大 Iᴅ 相對差 3.186e-14，最大電位差 3.886e-15 V。所有選格、接縫、傳輸邊、控制面積、Poisson 矩陣、同狀態的 Jacobian 和 Newton 步數均一致。 下表的頂點數、改向格數與 Iᴅ 取第三輪。兩種切法的電流列至七位有效數字相同。相對差為 |Iᴅ,交錯 / Iᴅ,同向 − 1|，沒有乘 100。秒數是各三次全程中位數。
+
+| Vɢ (V) | 加密區 | 頂點 | 改向格 | Iᴅ (A/m) | 相對差 | 同向 (s) | 交錯 (s) |
+|---:|:---|---:|---:|---:|---:|---:|---:|
+| 0.5 | 首排 | 8,537 | 2,563 | 9.280389e-06 | 1.28e-14 | 12.11 | 9.63 |
+| 0.5 | 20 nm | 15,046 | 5,724 | 8.89905e-06 | 8.22e-15 | 32.29 | 30.23 |
+| 0.9 | 首排 | 10,673 | 2,721 | 2.631209 | 1.23e-14 | 13.01 | 13.48 |
+| 0.9 | 20 nm | 17,698 | 6,224 | 2.538157 | 3.19e-14 | 17.86 | 27.86 |
+| 1.2 | 首排 | 11,483 | 2,817 | 19.87698 | 0 | 18.31 | 14.23 |
+| 1.2 | 20 nm | 25,197 | 9,655 | 19.68821 | 3.66e-15 | 34.99 | 27.72 |
+
+**時序**　交錯的全程耗時在 18 對中有 9 對較短，配對耗時比（交錯／同向）中位數 0.990，範圍 0.762 至 1.657。 交替執行順序，單執行緒綁定同一邏輯核，其他核心同時執行驗證。包括建網、平衡態、偏壓求解、選格、轉移和重解，額外的配對核對、Jacobian 重算與輸出不計入。沒有穩定加速的證據。保留先前的同向預設。
+
+**驗證**　首輪完整回歸 406 項通過。補上對角線模式的圖表輸出後，另跑專項 38 項通過。離線圖表和原始比較數據存於工作區外層 `nMOS-diagonals.html` 和 `nMOS-diagonals-data.zip`。附加的 1 次棋盤式網格掃描用於逐輪圖表，未計入配對計時。
+
+## 二維 nMOS 動態細分
+
+**2026-12-29 · device-solver**　[動態網格](../device/nmos_adaptive.py) 已接入既有 NMOS 全耦合 DC 求解器。以 0.5 µm 閘長、5 nm 氧化層、300 K、Vᴅ = 50 mV、Vₛ = Vʙ = 0 V 比較固定網格 L1 至 L3 與兩種動態策略。使用原有常遷移率、SRH、SG、解析 Jacobian 與稀疏直接法。[離散、限制和反例](decisions/scientific/SDR-0015-nmos.md#以解驅動的局部細分)及[狀態轉移](decisions/technical/TDR-0003-mesh.md#接縫網格與二維-nmos)分別記錄。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 -B -W error -m unittest tests.test_nmos_adaptive -v
+python3 -B -W error -m unittest discover -q
+python3 -B -W error -m examples.nmos_adaptive --repeats 3 --out /tmp/nMOS-AMR.json --profiles /tmp/profiles.json
+python3 -B -W error -m examples.nmos_adaptive_report /tmp/nMOS-AMR.json /tmp/profiles.json --out /tmp/nMOS-AMR.html
+```
+
+**讀表方式**　每次都從建立元件開始，由平衡態直接加汲壓，動態法再依當前解最多細分三輪。首排與 20 nm 分別指嚴格門檻涵蓋的矽區，其餘區域仍會加密。頂點含氧化層。純求解欄合計平衡態及所有 Newton 重解。全程另含建網、選格、平衡、重接、轉移和全域重新組裝。排除額外截面查核、報表與輸出。每欄分別取三次中位數，括號為全程範圍。CPU 以單執行緒綁定同一邏輯核，先以 L1 暖機，第二次反序。共用主機的其他核同時有驗證工作，時間波動明顯。L3 是比較基準，ΔIᴅ 是相對差，Δψₛ 是通道中央表面電位差。
+
+| Vɢ (V) | 方法 | 頂點 | 純求解 (s) | 全程 (s) | Iᴅ (A/m) | ΔIᴅ | Δψₛ (mV) |
+|---:|:---|---:|---:|---:|---:|---:|---:|
+| 0.5 | L1 | 1,887 | 1.51 | 1.72 (1.23–4.80) | 9.086941e-06 | +2.598% | +0.0142 |
+| 0.5 | L2 | 7,373 | 7.50 | 9.23 (7.70–18.87) | 8.892655e-06 | +0.404% | +0.0020 |
+| 0.5 | L3 | 16,459 | 21.33 | 24.99 (19.56–45.89) | 8.85688e-06 | +0.000% | +0.0000 |
+| 0.5 | 首排 | 8,537 | 11.91 | 16.11 (10.41–29.78) | 9.280389e-06 | +4.782% | -0.0440 |
+| 0.5 | 20 nm | 15,046 | 18.99 | 30.29 (15.35–37.19) | 8.89905e-06 | +0.476% | -0.0436 |
+| 0.9 | L1 | 1,887 | 2.13 | 2.68 (2.65–3.55) | 2.580582 | +1.886% | -0.4809 |
+| 0.9 | L2 | 7,373 | 11.55 | 14.59 (9.50–23.00) | 2.540591 | +0.307% | -0.0771 |
+| 0.9 | L3 | 16,459 | 28.36 | 32.98 (25.99–41.69) | 2.532806 | +0.000% | +0.0000 |
+| 0.9 | 首排 | 10,673 | 10.69 | 15.41 (15.04–19.46) | 2.631209 | +3.885% | -0.7808 |
+| 0.9 | 20 nm | 17,698 | 13.67 | 21.02 (20.90–26.98) | 2.538157 | +0.211% | -0.0291 |
+| 1.2 | L1 | 1,887 | 1.24 | 1.59 (1.36–2.58) | 19.90951 | +1.235% | -2.6428 |
+| 1.2 | L2 | 7,373 | 10.68 | 12.09 (11.10–17.40) | 19.71668 | +0.255% | -0.4711 |
+| 1.2 | L3 | 16,459 | 27.45 | 32.32 (29.12–44.37) | 19.66662 | +0.000% | +0.0000 |
+| 1.2 | 首排 | 11,483 | 9.83 | 14.00 (12.37–26.46) | 19.87698 | +1.070% | -1.6107 |
+| 1.2 | 20 nm | 25,197 | 20.35 | 30.95 (30.18–56.69) | 19.68821 | +0.110% | -0.1330 |
+
+**收斂與效率**　0.9 V 採 20 nm 策略時，初始至第三輪電流相對 L3 的差距依序為 +6.19%、+1.94%、+0.44%、+0.21%。同電壓的首排策略在第 2 至第 3 輪由 2.6293 升至 2.6312 A/m，細分不保證端電流單調逼近 L3。20 nm 策略在 0.5、1.2 V 完成三輪後仍有 1,938、3,900 格超過門檻。未以此表宣告網格獨立。固定 L2 與 L3 的電流差在三點都小於 0.41%，可繼續作為這個規則平面元件的低成本基準。GPU、合併、暫態與跨工作點重用網格未計入。
+
+**獨立查核**　共 45 次計時，99 組偏壓解。固定 L1 與 L2 共六組偏壓對照 tests/data/nmos-v1.json，Iᴅ、ψₛ 和兩種表面載子濃度相對差均低於 10⁻¹²。全程最大尺度化殘差 4.77 × 10⁻¹⁴ 以下，最大端電流和絕對值 2.59 × 10⁻¹⁴ A/m 以下，中央截面計入右半背接觸後最大電流差 2.92 × 10⁻¹³ A/m 以下。六個最終動態網格各自從平衡態重算，相對於轉移重解，最大電流相對差 2.687e-14，全域電位最大絕對差 3.775e-15 V。可用下列方式把每個最終的自適應網格凍結，獨立從平衡態重算。此額外求解不計入正式計時。
+
+```python
+import numpy as np
+from examples.nmos_adaptive import run_case
+
+def check(point, grid, step):
+    if step == 3:
+        d = point.device
+        cold = d.solve(d.equilibrium(point.gate), point.gate, point.drain)
+        print(point.gate, len(d.stack.points), abs(point.currents[0]/cold.currents[0]-1),
+              np.max(abs(point.psi-cold.psi)), point.iterations, cold.iterations)
+
+for gate in (.9, .5, 1.2):
+    for method in ('layer', 'surface'):
+        run_case(gate, method, capture=check)
+```
+
+**驗證**　[專項](../tests/test_nmos_adaptive.py) 7 項、全套 403 項通過，無失敗或跳過。離線 HTML 經 Chromium 核對三個閘壓、五種方法、初始與三輪網格、四個視窗、三種表面曲線及窄螢幕。原始計時、獨立重算、剖面、CSV、報表及說明另存工作區外層 `nMOS-AMR-data.zip`。
+
+## CPU 局部更新與重解
+
+**2026-12-29 · device-solver**　[LocalBox](../device/local_stitch.py) 已完成 CPU 局部細分、共邊 2∶1 平衡、鄰格重接、頂點沿用、受影響控制面積、體電荷、通量與稀疏矩陣列更新。既有 `plane.solve` 可用此網格處理材料界面和電極。[連續改網實驗](../examples/poisson_local.py) 以新電位初值重解，預設每輪用完整重建獨立核對。[方法與限制](decisions/technical/TDR-0003-mesh.md#cpu-局部網格更新)及[計時範圍](decisions/scientific/SDR-0001-discretization.md#局部改網與插值對照)已記錄。舊的 `examples.poisson_stitch` 和其 Colab 筆記本仍作為完整重建基準。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 -B -W error -m unittest tests.test_local_stitch tests.test_stitching tests.test_plane tests.test_m5_notebook -q
+python3 -B -W error -m unittest discover -q
+python3 -B -m examples.poisson_local --mode boundary --transfer p1 --out /tmp/local.json
+python3 -B -m examples.poisson_local --mode center --transfer bilinear --out /tmp/center.json
+python3 -B -m examples.poisson_local --share .05 --no-check
+python3 -B -m examples.local_study --base 32 --repeats 3 --out /tmp/local-study.json
+```
+
+**多輪對照**　用 32 × 16 根格，依各接法自身電位極差 10% 門檻連續細分三輪。接法 C 最後 11,243 點，三輪 P1 的 CG 次數依序 133、224、407，普通方格中心換用四角平均後為 82、139、253。O 最後 11,448 點，相應為 134、225、412 與 83、140、254。這次 O 自己選格，與上次重播 C 的分割有別。兩接法與兩種初值共 16 次重解，對完整重建的稀疏直接解最大電位差 1.96×10⁻¹⁰ V 以下。
+
+**單次更新對照**　64 × 32 根格，每個比例均獨立從相同均勻格開始。各接法先暖機，取三次中位數。列出建網與組裝毫秒，含 CSR 封裝，排除物理求解與查核。倍率為重建中位數除以局部中位數。
+
+| 指定比例 | 實際分割 | 僅重接 | C 局部 | C 重建 | C 倍率 | O 局部 | O 重建 | O 倍率 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1% | 21 | 25 | 12.76 | 89.92 | 7.05 | 14.58 | 103.73 | 7.12 |
+| 5% | 103 | 56 | 42.18 | 107.87 | 2.56 | 48.23 | 112.12 | 2.32 |
+| 20% | 410 | 64 | 127.59 | 199.52 | 1.56 | 157.51 | 197.44 | 1.25 |
+| 50% | 1,024 | 64 | 406.03 | 289.97 | 0.71 | 418.91 | 348.13 | 0.83 |
+| 90% | 1,844 | 44 | 853.93 | 470.72 | 0.55 | 772.63 | 450.01 | 0.58 |
+
+30 次改網與直接解的電位差最大 3.29×10⁻¹⁰ V，矩陣元素最大差 8.89×10⁻¹⁶ F/m 以下。5% 的 C 案例只生成 468 / 2,357 個葉格的三角形，重算 558 / 2,494 列矩陣。局部化的額外成本在大比例細分時很明顯，待比較更大網格、跨輪使用與 GPU。保留手動指定方法，未依此設定自動切換門檻。
+
+**驗證**　局部更新、接縫、平面與筆記本專項 33 項，全套回歸 396 項通過，無失敗或跳過。涵蓋 16 種遮罩、隨機多層、空更新、受影響區外物件沿用、源項失敗不套用、介面面電荷、數值初值及關閉重建驗證。舊基準筆記本同步共用來源後逐格執行通過 CPU 路徑。離線圖表核對兩種模板、五個比例與窄螢幕。
+
+## 二維三角形接縫研究
+
+**2026-12-29 · device-solver · Researching**　依 `bb9b2d0` 接續。[正方形四元樹](../device/stitching.py) 支援多輪 2∶1 共邊平衡、16 種接縫、兩種模板、葉格與三角形雙向索引與電位插值。接法 C 保留邊界中點，O 在接縫格加中心點。既有 Mesh2D 驗證幾何。新增[二維 Poisson 製造解](../examples/poisson_stitch.py)與[獨立 Colab](../examples/M5-Stitching.ipynb)。[積分與計時定義](decisions/scientific/SDR-0001-discretization.md#二維動態細分與源項積分)及[拓樸與限制](decisions/technical/TDR-0003-mesh.md#正方形四元樹與接縫網格)。
+
+**可重跑命令**　在倉庫根目錄以 `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1` 執行。缺少 GPU 時仍保存 CPU 報告，加上 `--gpu required` 時會以狀態碼 2 結束。更改內嵌來源後以 `python3 -B examples/sync_m5_notebook.py` 同步。
+
+```sh
+python3 -B -W error -m unittest tests.test_stitching tests.test_m5_notebook -q
+python3 -B -W error -m unittest discover -q
+python3 -B -m examples.stitch_report --out /tmp/M5-Stitching.html
+python3 -B -m examples.poisson_stitch --base 16 --audit --out /tmp/stitch16.json
+python3 -B -m examples.poisson_stitch --base 16 --load vertex --fraction .5 --audit --out /tmp/vertex.json
+python3 -B -m examples.poisson_stitch --base 16 --fraction .5 --audit --out /tmp/half.json
+python3 -B -m examples.poisson_stitch --base 75 --rounds 0 --out /tmp/uniform.json
+python3 -B -m examples.poisson_stitch --base 32 --audit --out /tmp/m5-stitch.json
+```
+
+**幾何與靜電**　先前 r = 1 案例以 C 重建，31 點、42 片，最小角 26.565°。3 × 3 根格遍歷兩種模板的 1,024 組排列，兩個線性場的合成殘差峰值低於 1.20×10⁻¹⁴，半餘切非負。多層細分另驗證兩材料帶電界面、局部電極、面積與電荷收支。專項含筆記本共 18 項通過，全套回歸 387 項通過，無失敗或跳過。HTML 已檢查桌面和窄螢幕、同步縮放、切換案例、輪次及場值。獨立筆記本逐格執行完畢，CPU 的 8 個 RMS 與命令列完全一致，無 CUDA 時狀態為 unavailable。
+
+**小型案例**　HTML 使用 32 × 16 根格，控制區積分與極差門檻 10%。單位 mV，控制面積加權 RMS。
+
+| 細分輪次 | 葉格 | 接縫格 | C 頂點 | C 誤差 | O 頂點 | O 誤差 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 512 | 0 | 561 | 0.7117 | 561 | 0.7117 |
+| 1 | 1,004 | 32 | 1,088 | 0.2895 | 1,120 | 0.2534 |
+| 2 | 2,996 | 96 | 3,152 | 0.1931 | 3,248 | 0.1584 |
+| 3 | 10,940 | 244 | 11,243 | 0.1088 | 11,487 | 0.0898 |
+
+將均勻格的 `--base` 依次設成 64、74、75、128，零輪細分，頂點及 RMS 分別為 8,385 / 0.04427、11,175 / 0.03311、11,476 / 0.03224、33,153 / 0.01107。均勻格在本例近似同頂點數時更準。固定 dual，將門檻換成 50%，C、O 第三輪為 0.7299、0.5967 mV。另有頂點取樣後加密反而變差的[反例](decisions/scientific/SDR-0001-discretization.md#二維動態細分與源項積分)。選格應再與殘差或通量跳躍指標對照。
+
+**較大案例**　筆記本預設 64 × 32 根格，三輪後 C、O 各 44,161、44,705 點，RMS 各 0.03317、0.02980 mV，八次 CPU 求解的主機相對殘差都小於 9.78×10⁻¹¹，全域電荷不平衡低於 4.49×10⁻¹¹ C/m。一次獨立 CPU 報告（x86_64、Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0、單執行緒 BLAS）四層合計 C、O 分別估計 4.95、4.90 s，其中建網與驗證 3.48、3.25 s，線性階段 0.504、0.538 s。若只消除線性階段，理想上限約 1.11、1.12 倍。計時隨主機負載改變。此環境未提供 NVIDIA 裝置，實機 CUDA 加速比待 Colab 回傳，尚未採用任何預設模板。
+
+**CPU 規模對照**　另用原同向 P1、完整重建、三輪細分，將 `examples.poisson_stitch` 的 `--base` 依序設為 32、45、72、102，搭配 `--rounds 3 --repeats 3 --gpu off`。以下取自當日 `M5-Scaling.json`，時間為末輪純 CG 中位數，排除建網、組裝及插值。首列匯集三次獨立執行共九筆樣本，其他各三筆。
+
+| base | C 頂點 | C 步數 | C 時間 (s) | O 頂點 | O 步數 | O 時間 (s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 32 | 44,161 | 763 | 0.430 | 44,705 | 766 | 0.450 |
+| 45 | 87,084 | 1,244 | 1.092 | 87,816 | 1,246 | 1.467 |
+| 72 | 222,942 | 1,501 | 5.666 | 224,142 | 1,503 | 5.523 |
+| 102 | 447,815 | 1,986 | 20.021 | 449,483 | 2,047 | 20.370 |
+
+這組測量只涵蓋線性 Poisson，最末列的頂點數約為首列十倍，CG 次數與單步成本均增加。二維 nMOS 含三場重解，時間應另外比較。
 
 ## 電導與遷移率對照
 

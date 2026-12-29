@@ -34,6 +34,10 @@ class ColabTests(unittest.TestCase):
                 embedded.add(name)
         self.assertEqual(embedded, required)
 
+    def test_stitching_experiment_is_self_contained(self):
+        from examples.poisson_stitch import SOURCES
+        self.check_notebook("M5-Stitching.ipynb", set(SOURCES))
+
     def test_reuse_experiment_is_self_contained(self):
         from examples.poisson_reuse import SOURCES
         self.check_notebook('M5-Krylov-Reuse.ipynb', set(SOURCES))

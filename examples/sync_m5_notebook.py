@@ -23,3 +23,4 @@ def sync(notebook_name='M5-Poisson-Ghost.ipynb'):
 if __name__ == '__main__':
     sync()
     sync('M5-Krylov-Reuse.ipynb')
+    sync('M5-Stitching.ipynb')

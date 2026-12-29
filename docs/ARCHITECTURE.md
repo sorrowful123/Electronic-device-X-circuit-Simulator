@@ -188,6 +188,23 @@ print(point.currents)  # D, S, B, G，以流入為正，A/m
 
 要固定網格測試求解方法，可把接受 `(A, b)` 並回傳修正向量的函式傳給 `equilibrium` 與 `solve` 的 `linear_solver`，或直接傳給 [scan](../examples/nmos.py)。`scan` 的閘壓序列單位為 mV，每次重算平衡與偏壓兩點。第 k 筆成功結果在 NPZ 對應 `k_psi`、`k_n`、`k_p`、`k_jn`、`k_jp`，k 是含失敗與跳過項目的零起始索引。用 `summary(cases, method=...)` 記下實際解法，交給[命令列比對](../examples/nmos_compare.py)。[替換排序的測試](../tests/test_nmos_example.py)示範這個入口。
 
+[AdaptiveNMOS](../device/nmos_adaptive.py) 可在每輪 DC 收斂後依矽區電位選格。接縫模板、普通方格的對角線方向和嚴格門檻深度由呼叫端指定。可在 `AdaptiveNMOS`、`LocalBox`、`QuadTree.stitch` 傳入 `diagonal="checkerboard"` 交錯切分，預設 `"uniform"` 沿用同向切分。改網時建立新求解物件，重取端點、轉移初猜，並在同一偏壓重解。對照實驗見[動態細分](DEVELOPMENT_STATUS.md#二維-nmos-動態細分)。
+
+```python
+from device.nmos_adaptive import AdaptiveNMOS
+
+grid = AdaptiveNMOS(length_um=0.5, mode="boundary")
+d = grid.device
+point = d.solve(d.equilibrium(0.9), 0.9, 0.05)
+for _ in range(3):
+    keys = grid.mark(point, depth_nm=20)
+    if not keys:
+        break
+    restart = grid.refine(point, keys)
+    point = restart.solve()
+    print(len(point.device.stack.points), point.currents[0])
+```
+
 ### 二維矽漂移擴散
 
 [`Silicon2D`](../device/dd2d.py) 接收 M4 的 `Mesh2D`（m）、每區有正負號的淨摻雜（m⁻³）、兩條不共用頂點的外邊界格邊鏈及 `srh`。頂點的控制面積按區域積分摻雜。只保留正對偶長度的邊，方向由較小頂點編號指向較大編號。外加電壓施於第一條接觸，第二條接地。其餘外邊無通量。不同區域都採用相同矽參數。

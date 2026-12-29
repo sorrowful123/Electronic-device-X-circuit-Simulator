@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二維 nMOS ｜動態細分實驗室</title>
+<style>
+*{box-sizing:border-box}
+:root{--fg:#132e40;--muted:#496072;--line:#dbe3e7;--green:#00796e;--blue:#355d9b;--gold:#d58a35}
+body{margin:0;background:#f4f6f7;color:var(--fg);font:15px/1.65 system-ui,"Noto Sans CJK TC",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1180px;margin:auto;padding:0 26px}
+header{background:#102f42;color:white;padding:29px 0 31px}
+.top,.bar,.between,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header small{font:bold 12px monospace;letter-spacing:.13em;color:#90dfd1}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,4vw,36px);line-height:1.3;margin:8px 0}
+header p{color:#d1e1eb}
+h2{font-size:20px}h3{font-size:16px}
+button,select,input{font:inherit;accent-color:var(--green)}
+button,select{border:1px solid #bdcdd4;color:var(--fg);background:white;border-radius:7px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+button:hover,select:hover{border-color:var(--green)}
+#bias{display:flex;gap:5px;margin-top:7px}
+#bias button{background:transparent;color:#e4f6fd;border-color:#5e7e91;font-weight:600}
+#bias button[aria-pressed=true]{background:#90dfd1;color:#0a3543;border-color:#90dfd1}
+section{background:white;border:1px solid var(--line);border-radius:14px;margin:20px 0;padding:21px 24px}
+p,.legend,.hint{font-size:14px;color:var(--muted)}
+.legend{justify-content:flex-start;gap:16px;font-size:13px}
+i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:var(--green)}
+.amber{background:var(--gold)}.navy{background:var(--blue)}
+.wrap{overflow-x:auto;margin:14px 0 10px}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}
+th{font-weight:500;font-size:13px;color:var(--muted)}
+td,th{border-bottom:1px solid #e4ebef;padding:10px 8px}
+th:first-child,td:first-child{text-align:left}
+.sel{background:#e5f6f1}
+td button{background:none;border-color:transparent;padding:2px 7px;font-weight:600}
+.cost{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.track{width:135px;height:12px;display:flex;background:#eef3f5;border-radius:3px;overflow:hidden}
+.track b{background:var(--green)}.track b+b{background:var(--gold)}
+.cost span{min-width:42px}
+#summary{background:#edf5f7;padding:11px 15px;border-radius:7px;font-size:15px;margin:14px 0 6px}
+#view,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.panel{display:grid;grid-template-columns:1fr 1fr;margin-top:17px;gap:20px}
+canvas{width:100%;height:246px;display:block}
+#chart{height:229px}
+#stats{font-size:14px;color:var(--green);font-weight:600;margin-top:10px}
+label{font-size:14px}.tools button{padding:3px 10px}
+#stages{margin-top:12px}
+#caption{margin-top:4px}#line{padding-top:18px;border-top:1px solid var(--line);margin-top:18px}
+details{margin:16px 0 40px;font-size:14px}summary{cursor:pointer;font-weight:bold;margin:4px 0}
+li{margin:6px 0}
+@media(max-width:780px){main,header>div{padding:0 12px}section{padding:16px 12px}.panel{grid-template-columns:1fr}th:first-child,td:first-child{position:sticky;left:0;background:white}tr.sel td:first-child{background:#e5f6f1}#bias button{padding:5px 10px}.legend{gap:10px}}
+</style>
+<header><div class="top"><div><small>DEVICE SOLVER　 /　 2D DC</small>
+<h1>二維 nMOS 的網格與電流</h1>
+<p>閘長 0.5 µm　·　氧化層 5 nm　·　Vᴅ = 50 mV　·　Vₛ = Vʙ = 0 V　·　300 K</p></div>
+<div>選擇閘壓 Vɢ<div id="bias"></div></div></div></header>
+<main>
+<section>
+<div class="between"><h2>固定網格與兩種動態細分</h2>
+<div class="legend"><span><i></i>平衡態與 Newton 求解</span><span><i class="amber"></i>建網、選格與轉移</span></div></div>
+<div id="summary"></div>
+<div class="wrap"><table><thead><tr><th>選擇方法</th><th>頂點數</th><th>未知數</th><th>總時間 (s)</th><th>實測範圍 (s)</th><th>Iᴅ (A/m)</th><th>ΔIᴅ</th><th>Δψₛ (mV)</th><th>Δnₛ</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="costnote"></p>
+<p>各差值以固定 L3 為參考，ψₛ、nₛ 取閘下矽表面中央。兩種動態法分別在貼界面的第一排、表面至 20 nm 內採用較嚴的選格條件，其他區域也可細分。</p>
+</section>
+<section>
+<div class="between"><h2 id="chosen"></h2><div id="view"><span>檢視範圍</span><select id="zoom" aria-label="檢視範圍"><option value="250">汲端接面</option><option value="0">通道中央</option><option value="-250">源端接面</option><option value="all">全寬</option></select></div></div>
+<div id="stages" class="tools"></div>
+<div id="stats"></div>
+<div class="panel">
+<div><h3 id="left"></h3><canvas id="grid" aria-label="所選網格的矽區剖面"></canvas></div>
+<div><h3>固定 L3 參考</h3><canvas id="fixed" aria-label="固定細網格的矽區剖面"></canvas></div>
+</div>
+<div class="legend"><span><i class="amber"></i>閘極投影</span><span><i style="background:#b1d8ef"></i>n⁺ 源汲區</span><span><i style="background:#d9f2e8"></i>p 型矽</span></div>
+<p id="caption">上圖只畫矽區。剖面由矽表面向下，x 和深度以 nm 計。全寬視圖放大垂直方向。</p>
+<div class="between" id="line"><h3>矽表面剖面</h3><div class="legend"><span><i></i>選取網格</span><span><i class="navy"></i>固定 L3</span>
+<select id="field" aria-label="表面物理量"><option value="error">電位差 (mV)</option><option value="psi">電位 (V)</option><option value="n">log₁₀ 電子濃度 (m⁻³)</option></select></div></div>
+<canvas id="chart" aria-label="表面電位或濃度對位置"></canvas>
+<p id="chartnote"></p>
+</section>
+<section><h2>每輪解的變化</h2>
+<div class="wrap"><table><thead><tr><th>階段</th><th>指定細分</th><th>平衡追加</th><th>僅重接</th><th>仍需細分</th><th>Newton 步數</th><th>累計 (s)</th><th>Iᴅ (A/m)</th><th>ΔIᴅ</th><th>ψₛ (V)</th><th>|ΣI| (A/m)</th></tr></thead><tbody id="steps"></tbody></table></div>
+<p id="limit"></p></section>
+<details open><summary>方法、計時與判讀限制</summary><ul>
+<li>三個固定網格沿用原有的接面及表面加密規則，氧化層分別為 2、4、6 層。動態法從相同的 4,037 個頂點開始，氧化層保持 4 層，橫向跟隨矽表面。</li>
+<li>每格頂點的最大電位差超過 0.25 倍熱電壓時加密指定淺層，其餘區域門檻取 2 倍熱電壓。啟用 2∶1 平衡並以三角形重接。只執行加密，沒有移除細格。</li>
+<li>兩者均自洽求解 Poisson、電子與電洞連續方程，使用 Scharfetter–Gummel 通量、SRH、常遷移率、全耦合 Newton 與稀疏直接解。轉移的是 DC 的初猜，沒有演進暫態。</li>
+<li>單 CPU 執行緒，每個操作點獨立從平衡態開始。時間包含初次建網與每輪重解，不含資料匯出、繪圖和額外截面查核。圖表使用已算好的數據，切換選項不會重新求解。</li>
+<li>L3 是較細的數值參考。ΔIᴅ、Δnₛ 是相對差，Δψₛ 是帶符號的差值。端點守恆與離散殘差通過，只代表該網格的方程已經解到指定容差。</li>
+</ul></details>
+</main>
+<script>
+'use strict';
+const data=__DATA__;
+const by=id=>document.getElementById(id), names={L1:'固定 L1',L2:'固定 L2',L3:'固定 L3',surface:'動態・首排',layer:'動態・20 nm'};
+const f=(x,k=2)=>x.toFixed(k), signed=(x,k=3)=>(x>0?'+':'')+f(x,k), num=x=>x.toLocaleString('en-US'), amp=x=>x<.001?x.toExponential(5):f(x,6);
+let g=data.gates.includes(.9) ? .9 : data.gates[0],method='layer',step=0;
+const results=()=>data.rows.filter(row=>row.gate_V===g), selected=()=>results().find(r=>r.method===method), ref=()=>results().find(r=>r.method==='L3');
+function buttons(id,items,active,choose){
+ const el=by(id);el.replaceChildren();
+ items.forEach(([value,label])=>{const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',value===active);b.onclick=()=>choose(value);el.append(b)});
+}
+function select(m){method=m;step=selected().rounds;render()}
+function render(){
+ buttons('bias',data.gates.map(x=>[x,x+' V']),g,x=>{g=x;select(method)});
+ const rows=results(), max=Math.max(...rows.map(r=>r.total_s)), active=selected(), base=ref(), adaptive=active.rounds>0;
+ by('results').innerHTML=rows.map(r=>{
+ const solve=100*r.solve_s/max,both=100*r.total_s/max;
+ return '<tr class="'+(r===active?'sel':'')+'"><td><button data-method="'+r.method+'" aria-pressed="'+(r===active)+'">'+names[r.method]+'</button></td><td>'+num(r.vertices)+'</td><td>'+num(r.unknowns)+'</td><td><div class="cost"><div class="track"><b style="width:'+solve+'%"></b><b style="width:'+(both-solve)+'%"></b></div><span>'+f(r.total_s)+'</span></div></td><td>'+f(r.min_s)+' – '+f(r.max_s)+'</td><td>'+amp(r.Id_A_per_m)+'</td>'+(r===base?'<td>參考</td><td>—</td><td>—</td>':'<td>'+signed(r.Id_pct)+'%</td><td>'+signed(r.psi_delta_mV,4)+'</td><td>'+signed(r.n_pct)+'%</td>')+'</tr>';
+ }).join('');
+ document.querySelectorAll('[data-method]').forEach(b=>b.onclick=()=>select(b.dataset.method));
+ by('summary').textContent=names[method]+'　｜　全程 '+f(active.total_s)+' s，為固定 L3 的 '+f(active.time_over_L3)+' 倍。'+(active===base?'此網格用來對照其他方法。':'汲極電流與 L3 相差 '+signed(active.Id_pct)+'%。');
+ by('costnote').textContent='全程與純求解各取 '+data.repeats+' 次中位數。'+names[method]+' 的純求解為 '+f(active.solve_s)+' s，橘色為兩個中位數之差。';
+ by('chosen').textContent=names[method]+'　／　矽區網格';
+ buttons('stages',adaptive?active.details.map((_,i)=>[i,i?'第 '+i+' 輪':'初始網格']):[],step,i=>{step=i;render()});
+ const d=active.details[step];
+ by('left').textContent=names[method]+(adaptive?(step?'　第 '+step+' 輪':'　初始'):'');
+ by('stats').textContent=num(d.vertices)+' 頂點　·　Iᴅ '+amp(d.Id)+' A/m　·　ψₛ '+f(d.psi_s,6)+' V　·　nₛ '+d.n_s.toExponential(4)+' m⁻³';
+ by('steps').innerHTML=active.details.map((v,i)=>'<tr class="'+(i===step?'sel':'')+'"><td>'+(i?'第 '+i+' 輪':(adaptive?'初始':'固定'))+'</td><td>'+num(v.marked)+'</td><td>'+num(v.balance)+'</td><td>'+num(v.restitch)+'</td><td>'+(adaptive?num(v.remaining):'—')+'</td><td>'+(i?v.iterations:v.equilibrium_iterations+' + '+v.iterations)+'</td><td>'+f(v.cumulative)+'</td><td>'+amp(v.Id)+'</td><td>'+signed(100*(v.Id/base.Id_A_per_m-1))+'%</td><td>'+f(v.psi_s,6)+'</td><td>'+Math.abs(v.kcl).toExponential(2)+'</td></tr>').join('');
+ by('limit').textContent='初次求解的步數分列平衡態與加汲壓後的 Newton 迭代。'+(adaptive?'最後仍有 '+num(active.remaining)+' 格超過門檻。'+(active.remaining?'本次到達輪數上限，尚未證明網格收斂。':''):'');
+ draw()
+}
+function panel(id,left,right,top,bottom){
+ const el=by(id),w=el.clientWidth,h=el.clientHeight,r=window.devicePixelRatio||1;
+ el.width=w*r;el.height=h*r;
+ const ctx=el.getContext('2d');ctx.scale(r,r);
+ const a=52,b=w-17,t=17,e=h-39,X=x=>a+(b-a)*(x-left)/(right-left),Y=y=>t+(e-t)*(y-top)/(bottom-top);
+ ctx.lineWidth=1;ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#496072';ctx.strokeStyle='#dbe3e7';
+ for(let i=0;i<=4;i++){
+  const x=a+(b-a)*i/4,y=t+(e-t)*i/4;
+  ctx.textAlign='center';ctx.fillText(String(+(left+(right-left)*i/4).toFixed(1)),x,e+15);
+  ctx.textAlign='right';ctx.fillText(String(+(top+(bottom-top)*i/4).toPrecision(4)),a-6,y+4);
+  ctx.beginPath();ctx.moveTo(a,y);ctx.lineTo(b,y);ctx.stroke()
+ }
+ ctx.textAlign='center';ctx.fillText('x (nm)',(a+b)/2,h-4);
+ ctx.save();ctx.beginPath();ctx.rect(a,t,b-a,e-t);ctx.clip();
+ return {ctx,X,Y,a,b,t,e}
+}
+function mesh(id,frame,l,r,bottom){
+ const {ctx,X,Y,a,b,t,e}=panel(id,l,r,0,bottom);
+ ctx.fillStyle='#e4f6ef';ctx.fillRect(a,t,b-a,e-t);
+ ctx.fillStyle='#cee6f5';for(const x of [-500,250])ctx.fillRect(X(x),t,X(x+250)-X(x),Y(80)-t);
+ ctx.strokeStyle='#315971';ctx.lineWidth=(r-l>500) ? .35 : .65;
+ ctx.beginPath();
+ if(frame.cells){
+  let batch=0;
+  for(const [i,j,level,mask] of frame.cells){
+   const h=frame.pitch/2**level,x=i*h-500,y=j*h;
+   if(x+h<l||x>r||y>bottom)continue;
+   if(++batch%48===0){ctx.stroke();ctx.beginPath()}
+   for(const tri of data.templates[(i+j)%2][mask]){
+    for(let k=0;k<3;k++){
+     const [u,v]=data.coords[tri[k]],xx=X(x+u*h/2),yy=Y(y+v*h/2);
+     if(k)ctx.lineTo(xx,yy);else ctx.moveTo(xx,yy)
+    }
+    ctx.closePath()
+   }
+  }
+ }else{
+  for(const x of frame.x){ctx.moveTo(X(x),t);ctx.lineTo(X(x),e)}
+  for(const y of frame.y){ctx.moveTo(a,Y(y));ctx.lineTo(b,Y(y))}
+ }
+ ctx.stroke();ctx.restore();ctx.fillStyle='#d58a35';
+ ctx.fillRect(X(Math.max(-250,l)),t-5,X(Math.min(250,r))-X(Math.max(-250,l)),5);
+ ctx.fillStyle='#496072';ctx.textAlign='left';ctx.fillText('深度 nm',0,10)
+}
+function sample(x,y,t){
+ let i=1;while(i<x.length-1&&x[i]<t)i++;
+ const f=(t-x[i-1])/(x[i]-x[i-1]);return y[i-1]*(1-f)+y[i]*f
+}
+function plot(frame,base,l,r){
+ const field=by('field').value,err=field==='error',density=field==='n';
+ const axis=[...new Set([l,r,...frame.x,...base.x].filter(x=>x>=l&&x<=r))].sort((a,b)=>a-b);
+ const values=s=>axis.map(x=>density?Math.log10(sample(s.x,s.n,x)):sample(s.x,s.psi,x));
+ const current=values(frame),refval=values(base);
+ const v=err?current.map((v,i)=>(v-refval[i])*1000):current,q=err?refval.map(()=>0):refval;
+ const min=Math.min(...v,...q),max=Math.max(...v,...q),pad=Math.max((max-min)*.12,err ? .0001 : .00001);
+ const {ctx,X,Y}=panel('chart',l,r,max+pad,min-pad);
+ for(const [set,color,pattern] of [[v,'#00796e',[]],[q,'#355d9b',[6,4]]]){
+  ctx.beginPath();ctx.setLineDash(pattern);ctx.strokeStyle=color;ctx.lineWidth=pattern.length?1.8:2.4;
+  axis.forEach((x,i)=>ctx.lineTo(X(x),Y(set[i])));ctx.stroke()
+ }
+ ctx.restore();
+ by('chartnote').textContent=(err?'綠線是所選網格減去固定 L3，藍虛線為零。此區最大絕對差 '+Math.max(Math.abs(min),Math.abs(max)).toPrecision(4)+' mV。':'藍色虛線為固定 L3。')+'在兩組表面節點的聯集上做分段線性內插。';
+}
+function draw(profileOnly=false){
+ const center=by('zoom').value,all=center==='all',l=all?-500:+center-50,r=all?500:+center+50;
+ const curr=selected().details[step].frame,base=ref().details[0].frame;
+ if(profileOnly!==true){mesh('grid',curr,l,r,all?100:40);mesh('fixed',base,l,r,all?100:40)}
+ plot(curr,base,l,r)
+}
+by('field').onchange=()=>draw(true);
+by('zoom').onchange=()=>draw();
+by('caption').textContent+=' 動態網格的普通方格採'+(data.diagonal==='checkerboard'?'棋盤式交錯':'同向')+'對角線。';
+window.addEventListener('resize',draw);select(method);
+</script>
+</html>
