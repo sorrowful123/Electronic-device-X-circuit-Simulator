@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-27。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-29。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -18,6 +18,14 @@
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。本分支已完成[緊湊模型與獨立電路驗證](compact-v1.md)。[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、共用耦合介面待續。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## 緊湊模型與神經網路
+
+### CVAE 和 Taylor Gate 首輪試驗
+
+2026-12-29 · `compact-ml`　從 `f0e2987` 開始，實驗程式 `0c86d92`。[參數、損失、啟動指令與試跑圖表](mos-cvae.md)及[筆記本](../examples/mos_cvae/MOS_CVAE.ipynb)已備妥。只使用原有 V1.1 本徵元件，未納入候選 PB 或老化。套件與測試獨立放在 `examples/mos_cvae` 與 `tests/test_mos_cvae.py`。
+
+- Python 3.12、PyTorch 2.8.0+cpu、NumPy 2.3.5，`python -m unittest tests.test_mos_cvae tests.test_compact tests.test_compact_bench -q` 執行 27 項，失敗 0、跳過 0。涵蓋資料切分、觀測隔離、微調續跑、遮罩與切片後值及偏導、混合梯度、守恆、源汲交換、Dense／Sparse Dual Number 與五點差分。電流偏導絕對容差 10 pS、電荷偏導 2×10⁻²² F，相對容差 5×10⁻⁶。無 PyTorch 時會跳過 7 項新測試。
+- `python -m examples.mos_cvae.data --profile full --seed 137 --root /tmp/mos-study/data` 試產並讀回 271,360 個有限工作點。正式 `full` 預設改用獨立資料種子 20261229，未訓練。`pilot` 固定資料種子 137，訓練種子 17、18、19，兩次獨立 CPU 執行的結果摘要除計時外一致。Dense 與 Taylor 的三次 $I_D$ 曲線誤差中位數分別為 6.20% 和 9.25%。兩組皆有經差分確認的負輸出電導、生成分布過寬與反相器 DC 失敗。不能交付為電路元件。
+- 本機 Jupyter `nbclient` 驗證筆記本 10 個程式格，`smoke` 和預設 `pilot` 都完成。從固定提交下載的 `pilot` 四個分割與本機產生的陣列逐值相同。兩個 ZIP 皆含 25 檔、6 張圖，解碼器權重可載入。尚未實際使用託管 Colab GPU、Drive 和瀏覽器下載。待確認完整訓練、跨種子數據及[草案](superpowers/specs/2026-12-27-mosfet-vae-design.md)多對反相器門檻。
 
 ### 緊湊模型教材合編
 

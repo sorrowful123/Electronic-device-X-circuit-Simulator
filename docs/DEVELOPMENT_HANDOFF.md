@@ -1,5 +1,13 @@
 # 最新交接
 
+**2026-12-29 · `compact-ml` · MOSFET CVAE 首輪評估**
+
+基準 `f0e2987`，實驗程式 `0c86d92`。[Colab](../examples/mos_cvae/MOS_CVAE.ipynb)固定從這個版本下載必要檔案。[使用說明與結果](mos-cvae.md)整理參數、條件、端點、損失、剪枝和圖表。現有 V1.1 本徵卡產生資料，Dense 和 Taylor 共用起點。沒有修改 GUI、共用數學核心、求解器或跨模組介面。未見其他待併入變更。提交和推送限 `compact-ml`。
+
+[27 項測試、三組 CPU pilot 與筆記本](DEVELOPMENT_STATUS.md#cvae-和-taylor-gate-首輪試驗)已執行。兩組都有負電導、先驗散布過寬及反相器不收斂案例。電路使用仍受阻，未定案模型或製程參數。尚未跑實體 GPU、Drive 續訓、full 訓練及多對電路驗收。使用者預計自行在 Colab 訓練。收到 ZIP 後，先核對 `config.json`、`history.csv` 的分設計後驗統計、`prior_errors.csv`、`screen.csv` 和 `inverter.csv`。建議先以 Dense 排查先驗與後驗錯位及弱反轉斜率，再試剪枝。使用新的獨立資料驗證修改。
+
+## 先前的教材合編
+
 **2026-12-27 · `compact-ml` · 緊湊模型與神經網路**
 
 以 `746ce39` 為基準。完成[緊湊模型教材合編](../參考用/other/MOSFET-compact-model-handbook.pdf)，主文 32 頁由四端公式推回物理假設與數值方法，另附五冊原稿。第 22–28 頁收錄 `device-solver@bb9b2d0` 自洽 PB 候選模型與長通道對照，V1.1 基準保持原式。已核對 [PDF、V1 的 20 項測試、PB 的 11 項測試與保存資料重算](DEVELOPMENT_STATUS.md#緊湊模型教材合編)。僅交付教材、建置工具與文件。未改求解器、共用核心、GUI 或跨模組介面。未見其他待併入變更或環境阻塞。
