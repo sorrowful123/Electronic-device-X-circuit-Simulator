@@ -1,0 +1,169 @@
+"""Intrinsic CVAE. All tensors use SI, terminal order G,D,B,S, inputs [device, point, ...]."""
+from copy import deepcopy
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .data import DESIGNS, N_OBS, T0
+
+
+def features(y):
+    obs = y[:, :N_OBS]
+    return torch.cat((torch.asinh(obs[:, :, 1:2] / 1e-12), obs[:, :, 4:7]), -1).flatten(1)
+
+
+def fit_scales(train):
+    """Fit on TRAIN only. Center observation vectors within design to resolve mismatch."""
+    x = features(train["y"])
+    groups = [x[train["group"] == k] for k in range(len(DESIGNS))]
+    floor = x.new_tensor([1e-6, 1e-22, 1e-22, 1e-22]).repeat(N_OBS)
+
+    def rms(y, minimum):
+        return y.square().mean((0, 1)).sqrt().clamp_min(minimum)
+
+    return dict(mean=torch.stack([a.mean(0) for a in groups]),
+                std=torch.stack([a.std(0, unbiased=False).maximum(floor) for a in groups]),
+                i=rms(train["y"][..., 1], 1e-12), q=rms(train["y"][..., 4:], 1e-22),
+                g=rms(train["j"][..., 1, :], 1e-12),
+                cap=rms(train["j"][..., 4:, :], 1e-22))
+
+
+def observations(batch, scales):
+    x = features(batch["y"])
+    g = batch["group"]
+    return (x - scales["mean"][g]) / scales["std"][g]
+
+
+class Decoder(nn.Module):
+    def __init__(self, widths=(64, 64, 64)):
+        super().__init__()
+        self.widths = tuple(widths)
+        sizes = (9, *self.widths, 4)
+        self.layers = nn.ModuleList(nn.Linear(a, b, dtype=torch.float64)
+                                    for a, b in zip(sizes, sizes[1:]))
+
+    def forward(self, z, c, v, temp, gates=None):
+        vg, vd, vb, vs = v.unbind(-1)
+        sign = c[:, 0:1]
+        mid = (vd + vs) * .5
+        d = sign * (vd - vs)
+        bias = torch.stack((sign * (vg-mid), sign * (vb-mid), d.square()), -1)
+        fixed = torch.cat((z, c), -1)[:, None, :].expand(-1, v.shape[1], -1)
+        x = torch.cat((fixed, temp / T0, bias), -1)
+        for k, layer in enumerate(self.layers[:-1]):
+            x = torch.tanh(layer(x))
+            if gates is not None:
+                x = x * gates[k]  # Shared across all devices and operating points.
+        h, m, p, r = self.layers[-1](x).unbind(-1)
+        i = (vd - vs) * (1e-3 * F.softplus(h))
+        mobile = sign * 1e-14 * F.softplus(m)
+        bulk = sign * 1e-14 * F.softplus(p)
+        drain = -torch.sigmoid(d*r) * mobile
+        return i, mobile + bulk, drain, -bulk
+
+    def stamp(self, z, c, v, temp, *, training=False, gates=None):
+        """Four independent VJPs. No interactions across devices or bias rows."""
+        def ports(i, qg, qd, qb):
+            zero = torch.zeros_like(i)
+            return torch.stack((zero, i, zero, -i, qg, qd, qb, -qg-qd-qb), 2)
+
+        with torch.enable_grad():
+            voltages = v.detach().requires_grad_(True)
+            values = self(z, c, voltages, temp, gates)
+            jac = [torch.autograd.grad(t.sum(), voltages, create_graph=training,
+                                       retain_graph=training or k < 3)[0]
+                   for k, t in enumerate(values)]
+            y, j = ports(*values), ports(*jac)
+        return (y, j) if training else (y.detach(), j.detach())
+
+
+class CVAE(nn.Module):
+    def __init__(self, widths=(64, 64, 64)):
+        super().__init__()
+        self.encoder = nn.Sequential(nn.Linear(67, 128), nn.Tanh(), nn.Linear(128, 64),
+                                     nn.Tanh(), nn.Linear(64, 4)).double()
+        self.decoder = Decoder(widths)
+        for layer in self.modules():
+            if isinstance(layer, nn.Linear):
+                nn.init.xavier_uniform_(layer.weight)
+                nn.init.zeros_(layer.bias)
+
+    def encode(self, x, c):
+        mu, logvar = self.encoder(torch.cat((x, c), -1)).chunk(2, -1)
+        return mu, logvar.clamp(-16., 8.)
+
+
+def losses(model, batch, scales, *, noise=None, training=False, gates=None, start=0):
+    """Each device owns one latent sample. Validation uses posterior means."""
+    mu, logvar = model.encode(batch["x"], batch["c"])
+    z = mu if noise is None else mu + torch.exp(.5 * logvar) * noise
+    pred, jac = model.decoder.stamp(z, batch["c"], batch["v"][:, start:],
+                                    batch["temp"][:, start:], training=training, gates=gates)
+    y, j = batch["y"][:, start:], batch["j"][:, start:]
+    err, dj = pred-y, jac-j
+    # Redundant I_S and identically zero terminal rows are checked separately.
+    log_diff = torch.asinh(pred[..., 1] / 1e-12) - torch.asinh(y[..., 1] / 1e-12)
+    return dict(linear=(err[..., 1] / scales["i"]).square().mean(),
+                log=(log_diff / 4.).square().mean(),
+                charge=(err[..., 4:] / scales["q"]).square().mean(),
+                conductance=(dj[..., 1, :] / scales["g"]).square().mean(),
+                capacitance=(dj[..., 4:, :] / scales["cap"]).square().mean(),
+                kl=.5 * (mu.square() + logvar.exp() - 1. - logvar).sum(-1).mean())
+
+
+def objective(parts, beta, wg, wc):
+    return (parts["linear"] + parts["log"] + parts["charge"]
+            + wg * parts["conductance"] + wc * parts["capacitance"] + beta * parts["kl"])
+
+
+def taylor_scores(model, batches, wg, wc):
+    """Mean squared gate gradient over calibration batches. No parameter updates."""
+    model.eval()
+    ref = next(model.parameters())
+    gates = [ref.new_ones(w, requires_grad=True) for w in model.decoder.widths]
+    total = [torch.zeros_like(g) for g in gates]
+    count = 0
+    for batch, scales in batches:
+        parts = losses(model, batch, scales, training=True, gates=gates)
+        # KL depends on the encoder only. Include the mixed voltage/gate derivatives.
+        grads = torch.autograd.grad(objective(parts, 0., wg, wc), gates)
+        for score, grad in zip(total, grads):
+            score.add_(grad.square())
+        count += 1
+    if not count or not all(torch.isfinite(s).all() for s in total):
+        raise ValueError("Invalid Taylor calibration")
+    return [s / count for s in total]
+
+
+def keep_indices(scores, fraction, minimum=8):
+    """Global ranking with a minimum width per layer. Stable tie breaking."""
+    widths = [len(s) for s in scores]
+    remove = round(sum(widths) * fraction)
+    if not 0 < remove <= sum(w - minimum for w in widths) or min(widths) < minimum:
+        raise ValueError("Pruning fraction is incompatible with the width floor")
+    keep = [set(range(w)) for w in widths]
+    ranked = sorted((float(value), layer, unit) for layer, s in enumerate(scores)
+                    for unit, value in enumerate(s.cpu().tolist()))
+    for _, layer, unit in ranked:
+        if len(keep[layer]) > minimum:
+            keep[layer].remove(unit)
+            remove -= 1
+            if remove == 0:
+                break
+    return [sorted(group) for group in keep]
+
+
+@torch.no_grad()
+def compact(model, keep):
+    """Rebuild dense matrices. Slice the next layer's columns and this layer's bias."""
+    new = deepcopy(model)
+    decoder = Decoder([len(idx) for idx in keep]).to(next(model.parameters()).device)
+    incoming = list(range(9))
+    for src, dst, outgoing in zip(model.decoder.layers, decoder.layers, [*keep, list(range(4))],
+                                  strict=True):
+        dst.weight.copy_(src.weight[outgoing][:, incoming])
+        dst.bias.copy_(src.bias[outgoing])
+        incoming = outgoing
+    new.decoder = decoder
+    return new
