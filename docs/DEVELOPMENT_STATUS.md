@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### CVAE 深度與殘差連接
+
+2026-12-29 · `compact-ml`　基準 `0754061`，實驗程式 `089f30f`。[設計與重跑指令](mos-cvae-depth.md) · [圖集](figures/cvae-depth/report.pdf) · [各種子測量](figures/cvae-depth/seeds.csv) · [Colab](../examples/mos_cvae/MOS_CVAE_Depth.ipynb)。
+
+- `python -m unittest tests.test_mos_depth tests.test_mos_split tests.test_mos_cvae tests.test_compact tests.test_compact_bench -q` 共 36 項，失敗 0、跳過 0。包含等參數配對、零殘差恆等映射、續訓、獨立測試資料和圖表匯出。
+- Python 3.12、PyTorch 2.8.0 CPU、NumPy 2.3.5。`pilot` 使用 20261230 的訓練與驗證資料、20261231 的測試與先驗參考，種子 17–19，六組、兩極性共 36 個網路，每個 100 輪。三段 checkpoint 都核對各段驗證最佳值。對每個最終模型，取反相器該顆元件的後驗均值，在極性歸一的 $(V_G,V_D,V_B,V_S)$ 為 $(2,0.7,-0.5,0)$、$(2.5,3,-0.5,0)$、$(1,0,0,0)$ V 下呼叫 `tests.test_compact.check_derivatives`。共 108 例通過稠密及稀疏 AD、五點差分和守恆檢查。步長 20 µV，偏導容許相對誤差 $5\times10^{-6}$，絕對誤差電導 10 pS、電荷偏導 $2\times10^{-22}$ F。
+- G1 到 G6 的 $g_m$ 曲線誤差中位數依序為 6.90%、6.52%、6.31%、7.35%、6.42%、6.22%。每個架構在同一對 CMOS 元件各測 3 × 33 個 DC 點，失敗依序為 0、3、2、0、0、3 次，V1.1 每次都收斂。六組均有負電導。[高閘壓端點](figures/cvae-depth/gm-tail.csv)另列 64 顆元件 × 三種子 × 六組的兩點比較。
+- 本機 Jupyter 下載固定版本的程式，與工作區逐檔相同。`smoke` 開啟權重匯出，8 個程式格執行完成。ZIP 完整性通過，包含 12 個最佳模型、8 張 PNG 和 8 頁 PDF。尚未測 Colab GPU、Drive 或 `full`。
+
 ### 分開訓練與單調性約束
 
 2026-12-29 · `compact-ml`　基準 `5219306`，實驗程式 `f1ba537`。[設定、圖表與重跑指令](mos-cvae-split.md)、[逐種子數據](mos-cvae-split-results.csv)、[Colab](../examples/mos_cvae/MOS_CVAE_Split.ipynb)已備妥。

@@ -1,5 +1,13 @@
 # 最新交接
 
+**2026-12-29 · `compact-ml` · G1–G6 深度與殘差實驗**
+
+基準 `0754061`，實驗程式 `089f30f`。[第三輪報告](mos-cvae-depth.md)、[八頁圖集](figures/cvae-depth/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Depth.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-深度與殘差連接)已整理。共 36 項測試、三種子 CPU `pilot` 和本機 Jupyter `smoke`。未修改緊湊模型、共用數學核心、GUI、求解器或跨模組介面。未見其他待提交變更。提交與推送限 `compact-ml`，涉及共用核心、GUI 或跨模組介面先討論。
+
+G1（128 × 5）為指定對照。G6（128 × 9 殘差）整體電性較佳，但高閘壓端 $g_m$ 趨勢仍可能錯誤，反相器 DC 有 3/99 失敗。G5 在同一對元件 0/99 失敗。全部仍有負電導與先驗散布偏大，尚未選定部署模型。下一步可先在訓練與驗證卡測 $|V_{GS}|$ 從 2.2 到 3.3 V 的斜率，另檢查基板短接的切換區。若調整抽樣或損失，請使用新保留資料驗收。尚未實測 GPU、Drive、`full` 或本輪多對電路驗收。收到 ZIP 可先讀 `revision.txt`、`seeds.csv`、`depth.json` 和 `dc_trials.csv`。
+
+## 先前的分極性與單調性實驗
+
 **2026-12-29 · `compact-ml` · 分開訓練與反相器收斂**
 
 基準 `5219306`，第二輪實驗程式 `f1ba537`。[報告](mos-cvae-split.md)與[新版 Colab](../examples/mos_cvae/MOS_CVAE_Split.ipynb)比較混合 A、分開 B、加電導約束 C、再剪枝 D。[31 項測試與三種子 CPU 結果](DEVELOPMENT_STATUS.md#分開訓練與單調性約束)已核實。原始 V1.1 保留。Newton 追蹤只使用獨立測試台的元件與節點量，沒有修改求解器、共用核心、GUI 或跨模組介面。未見其他待提交變更。
