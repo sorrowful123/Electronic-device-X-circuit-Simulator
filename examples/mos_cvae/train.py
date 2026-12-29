@@ -78,7 +78,8 @@ def save(path, state):
 
 def load_model(path, device="cpu"):
     data = torch.load(path, map_location=device, weights_only=True)
-    model = CVAE(data["widths"], data.get("polarity", 0)).to(device)
+    model = CVAE(data["widths"], data.get("polarity", 0),
+                 residual=data.get("residual", False)).to(device)
     model.load_state_dict(data["state"])
     return model.eval(), data["scales"]
 
@@ -136,9 +137,12 @@ def latent_stats(model, val):
                 z_std_min=float(var.sqrt().min()), z_std_max=float(var.sqrt().max()))
 
 
-def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *, mono=0.):
+def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *, mono=0.,
+              extension=0):
     warm = name == "base"
     count, lr = (cfg.epochs, cfg.lr) if warm else (cfg.tune, cfg.lr * .25)
+    if extension:
+        count = extension
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=count, eta_min=lr*.1)
     last = folder / f"{name}-resume.pt"
@@ -154,7 +158,7 @@ def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *
     for step in range(first, count):
         start = time.perf_counter()
         beta = cfg.beta * min(1., (step+1) / max(1., .2*count)) if warm else cfg.beta
-        seed = cfg.train_seed + step + (0 if warm else cfg.epochs)
+        seed = cfg.train_seed + step + (0 if warm else cfg.epochs) + (cfg.tune if extension else 0)
         tr = epoch(model, train, scales, cfg, beta, seed, opt, mono)
         # Fixed KL cost and posterior means for model selection, no anchor targets.
         va = epoch(model, val, scales, cfg, cfg.beta, seed, mono=mono)
@@ -168,7 +172,7 @@ def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *
         if va["loss"] < best:
             best = va["loss"]
             save(best_path, dict(state=model.state_dict(), scales=scales, mono=mono,
-                                 polarity=model.decoder.polarity,
+                                 polarity=model.decoder.polarity, residual=model.decoder.residual,
                                  widths=model.decoder.widths, epoch=step+1,
                                  val_loss=best, config=asdict(cfg), data_version=DATA_VERSION))
         if (step+1) % 5 == 0 or step+1 == count:

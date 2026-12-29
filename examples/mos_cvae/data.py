@@ -114,14 +114,14 @@ def shards(root, profile, seed, split):
             yield path, g, range(start, min(start + 32, size))
 
 
-def generate(root, profile="pilot", seed=None, progress=print):
+def generate(root, profile="pilot", seed=None, progress=print, *, splits=SPLITS):
     if seed is None:
         seed = default_seed(profile)
     folder = cachedir(root, profile, seed)
     folder.mkdir(parents=True, exist_ok=True)
     # Small 96-point quadratures are much faster with a single BLAS thread.
     with threadpool_limits(limits=1, user_api="blas"):
-        for split in SPLITS:
+        for split in splits:
             todo = list(shards(root, profile, seed, split))
             for k, (path, group, indices) in enumerate(todo, 1):
                 if not path.exists():

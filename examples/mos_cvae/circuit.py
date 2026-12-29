@@ -32,7 +32,8 @@ class DecoderDevice:
             excess = max(0., vds - 3.4, -.1 - vds)
             self.max_excess = max(self.max_excess, excess)
             self.outside += int(excess > 0)
-        y, j = self.decoder.stamp(self.z, self.c, self.c.new_tensor([[v]]), self.t)
+        condition = self.c[:, 1:] if getattr(self.decoder, "polarity", 0) else self.c
+        y, j = self.decoder.stamp(self.z, condition, self.c.new_tensor([[v]]), self.t)
         dv = [x - value for x, value in zip(pins, v)]
         outputs = [val + sum(w * delta for w, delta in zip(row, dv))
                    for val, row in zip(y[0, 0].tolist(), j[0, 0].tolist())]

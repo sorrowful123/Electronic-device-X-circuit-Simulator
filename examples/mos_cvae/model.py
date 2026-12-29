@@ -37,12 +37,15 @@ def observations(batch, scales):
 
 
 class Decoder(nn.Module):
-    def __init__(self, widths=(64, 64, 64), polarity=0):
+    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False):
         super().__init__()
         if polarity not in (0, 1, -1):
             raise ValueError("Use 0 for mixed, +1 for N or -1 for P")
         self.polarity = polarity
         self.widths = tuple(widths)
+        self.residual = residual
+        if residual and (len(widths) < 3 or len(widths) % 2 == 0 or len(set(widths)) != 1):
+            raise ValueError("Residual decoder needs a projection and equal-width two-layer blocks")
         sizes = (8 if polarity else 9, *self.widths, 4)
         self.layers = nn.ModuleList(nn.Linear(a, b, dtype=torch.float64)
                                     for a, b in zip(sizes, sizes[1:]))
@@ -56,9 +59,13 @@ class Decoder(nn.Module):
         fixed = torch.cat((z, c), -1)[:, None, :].expand(-1, v.shape[1], -1)
         x = torch.cat((fixed, temp / T0, bias), -1)
         for k, layer in enumerate(self.layers[:-1]):
+            if self.residual and k % 2:
+                skip = x
             x = torch.tanh(layer(x))
             if gates is not None:
                 x = x * gates[k]  # Shared across all devices and operating points.
+            if self.residual and k > 0 and k % 2 == 0:
+                x = x + skip
         h, m, p, r = self.layers[-1](x).unbind(-1)
         i = (vd - vs) * (1e-3 * F.softplus(h))
         mobile = sign * 1e-14 * F.softplus(m)
@@ -83,11 +90,11 @@ class Decoder(nn.Module):
 
 
 class CVAE(nn.Module):
-    def __init__(self, widths=(64, 64, 64), polarity=0):
+    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False):
         super().__init__()
         self.encoder = nn.Sequential(nn.Linear(66 if polarity else 67, 128), nn.Tanh(), nn.Linear(128, 64),
                                      nn.Tanh(), nn.Linear(64, 4)).double()
-        self.decoder = Decoder(widths, polarity)
+        self.decoder = Decoder(widths, polarity, residual=residual)
         for layer in self.modules():
             if isinstance(layer, nn.Linear):
                 nn.init.xavier_uniform_(layer.weight)
@@ -180,6 +187,8 @@ def keep_indices(scores, fraction, minimum=8):
 @torch.no_grad()
 def compact(model, keep):
     """Rebuild dense matrices. Slice the next layer's columns and this layer's bias."""
+    if model.decoder.residual:
+        raise ValueError("Independent channel pruning cannot preserve residual shortcuts")
     new = deepcopy(model)
     decoder = Decoder([len(idx) for idx in keep], model.decoder.polarity).to(next(model.parameters()).device)
     incoming = list(range(model.decoder.layers[0].in_features))
