@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-30 · `compact-ml` · 每批 16 顆共用觀測偏壓**
+
+基準 `e44aa5f`，程式 `c7918d0`。[第六輪報告](mos-cvae-batch-bias.md)、[圖集](figures/cvae-batch-bias/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Batch_Bias.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同批共用觀測偏壓)。三種子 CPU `pilot`、277 項測試、144 組導數與守恆檢查、本機 Jupyter `smoke` 完成。保留 V1.1、共用數學核心、GUI、求解器及跨模組介面。未見其他待提交變更或阻塞。提交推送限 `compact-ml`，共用數學核心、GUI 或跨模組介面先討論。
+
+同極性元件先洗牌，每批隨機抽一個偏壓，各顆用自己的電流。原版 16 筆異點監督的 E16 從逐顆改成同批抽點，掃描差異分數中位數由 0.520 降到 0.417。E1 同點重建的差異分數由 0.313 升到 0.371，但電流誤差也變大。兩者從單次隨機 z 讀回電流的分數在三個種子都下降。未加入混合損失，未決定部署模型。GPU、雲端 Colab、Drive、`full`、真實製程及多對反相器仍待驗證。
+
+建議保留逐顆 E16 作對照。若下一步檢驗模型有沒有直接利用批內差異，可固定抽樣方式，單獨比較是否加入同尺寸、同偏壓的中心化電流偏差損失。尚未實作。測試種子 20270121 已看過，新設計需另留測試卡。收到 ZIP 可讀 `revision.txt`、`pairing.json`、`first_batch.csv`、`seeds.csv`、`readouts.csv` 及 `dc_trials.csv`。
+
+## 先前的 CVAE 同點與異點訓練
+
 **2026-12-30 · `compact-ml` · Decoder 在同一個工作點重建**
 
 基準 `f936508`，程式 `4dccf8c`。[第五輪報告](mos-cvae-same-bias.md)、[圖集](figures/cvae-same-bias/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Same_Bias.ipynb)與[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同點與異點訓練)。完成三種子 CPU `pilot`、273 項測試、108 組導數與守恆檢查、本機 Jupyter `smoke`。未修改 V1.1、共用數學核心、GUI、求解器或跨模組介面。未見其他待提交變更或執行阻塞。提交推送限 `compact-ml`，共用核心、GUI 或跨模組介面需先討論。
