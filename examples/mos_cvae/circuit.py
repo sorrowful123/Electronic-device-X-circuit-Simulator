@@ -18,7 +18,7 @@ class DecoderDevice:
 
     def __init__(self, decoder, z, c, temperature=T0):
         self.decoder = decoder
-        self.z, self.c = z.detach().reshape(1, 2), c.detach().reshape(1, 3)
+        self.z, self.c = z.detach().reshape(1, -1), c.detach().reshape(1, 3)
         self.t = self.c.new_full((1, 1, 1), temperature)
         self.max_excess = 0.
         self.outside = 0

@@ -88,6 +88,9 @@ class PairedDecoder(nn.Module):
         super().__init__()
         if (n.polarity, p.polarity) != (1, -1):
             raise ValueError("Expected an N checkpoint followed by P")
+        if n.latent != p.latent:
+            raise ValueError("Incompatible latent dimensions")
+        self.latent = n.latent
         self.n, self.p = n, p
         self.widths = (n.widths, p.widths)
 

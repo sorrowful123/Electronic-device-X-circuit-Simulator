@@ -79,15 +79,15 @@ def save(path, state):
 def load_model(path, device="cpu"):
     data = torch.load(path, map_location=device, weights_only=True)
     model = CVAE(data["widths"], data.get("polarity", 0),
-                 residual=data.get("residual", False)).to(device)
+                 residual=data.get("residual", False), protocol=data.get("protocol")).to(device)
     model.load_state_dict(data["state"])
     return model.eval(), data["scales"]
 
 
-def prior_queries(batch, polarity, generator):
+def prior_queries(batch, polarity, generator, latent=2):
     """One new device per row, 16 independent bias queries, no teacher labels."""
     n = len(batch["c"])
-    z = torch.randn(n, 2, dtype=torch.float64, generator=generator)
+    z = torch.randn(n, latent, dtype=torch.float64, generator=generator)
     v = 3.3 * torch.rand(n, 16, 4, dtype=z.dtype, generator=generator)
     v *= z.new_tensor([polarity, polarity, -polarity, 0.])
     t = z.new_tensor([260., T0, 380.])[torch.randint(3, (n, 16, 1), generator=generator)]
@@ -103,7 +103,7 @@ def epoch(model, data, scales, cfg, beta, seed, opt=None, mono=0.):
     # Validation uses a frozen independent draw, without perturbing the paired stream.
     extra = torch.Generator().manual_seed(seed + 200000 if train else cfg.train_seed + 300000)
     order = torch.randperm(n, generator=rng) if train else torch.arange(n)
-    noise = torch.randn(n, 2, dtype=torch.float64, generator=rng) if train else None
+    noise = torch.randn(n, model.decoder.latent, dtype=torch.float64, generator=rng) if train else None
     stats = {}
     for idx in order.split(cfg.batch):
         batch = subset(data, idx.to(data["c"].device))
@@ -112,7 +112,7 @@ def epoch(model, data, scales, cfg, beta, seed, opt=None, mono=0.):
             opt.zero_grad(set_to_none=True)
         parts = losses(model, batch, scales, noise=eps, training=train,
                        start=0 if train else N_OBS,
-                       prior=prior_queries(batch, model.decoder.polarity, extra) if mono else None)
+                       prior=prior_queries(batch, model.decoder.polarity, extra, model.decoder.latent) if mono else None)
         parts["loss"] = objective(parts, beta, cfg.wg, cfg.wc, mono)
         if train:
             parts["loss"].backward()
@@ -131,14 +131,14 @@ def latent_stats(model, val):
     """Per-design aggregate posterior moments. The prior has mean 0 and std 1."""
     mu, logvar = model.encode(val["x"], val["c"])
     # read() concatenates equal-sized contiguous groups in design order.
-    means = mu.reshape(len(DESIGNS)//2 if model.decoder.polarity else len(DESIGNS), -1, 2)
+    means = mu.reshape(len(DESIGNS)//2 if model.decoder.polarity else len(DESIGNS), -1, mu.shape[-1])
     var = means.var(1, unbiased=False) + logvar.exp().reshape_as(means).mean(1)
     return dict(z_mean_abs=float(means.mean(1).abs().mean()),
                 z_std_min=float(var.sqrt().min()), z_std_max=float(var.sqrt().max()))
 
 
 def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *, mono=0.,
-              extension=0):
+              extension=0, epoch_data=None):
     warm = name == "base"
     count, lr = (cfg.epochs, cfg.lr) if warm else (cfg.tune, cfg.lr * .25)
     if extension:
@@ -159,7 +159,8 @@ def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *
         start = time.perf_counter()
         beta = cfg.beta * min(1., (step+1) / max(1., .2*count)) if warm else cfg.beta
         seed = cfg.train_seed + step + (0 if warm else cfg.epochs) + (cfg.tune if extension else 0)
-        tr = epoch(model, train, scales, cfg, beta, seed, opt, mono)
+        samples = train if epoch_data is None else epoch_data(train, scales, seed)
+        tr = epoch(model, samples, scales, cfg, beta, seed, opt, mono)
         # Fixed KL cost and posterior means for model selection, no anchor targets.
         va = epoch(model, val, scales, cfg, cfg.beta, seed, mono=mono)
         row = dict(phase=name, epoch=step+1, beta=beta, lr=opt.param_groups[0]["lr"],
@@ -173,7 +174,7 @@ def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *
             best = va["loss"]
             save(best_path, dict(state=model.state_dict(), scales=scales, mono=mono,
                                  polarity=model.decoder.polarity, residual=model.decoder.residual,
-                                 widths=model.decoder.widths, epoch=step+1,
+                                 protocol=model.protocol, widths=model.decoder.widths, epoch=step+1,
                                  val_loss=best, config=asdict(cfg), data_version=DATA_VERSION))
         if (step+1) % 5 == 0 or step+1 == count:
             save(last, dict(state=model.state_dict(), epoch=step+1, best=best,

@@ -148,14 +148,17 @@ def evaluate(root, out, device="cpu", *, cfg=None, models=None):
     ref = components(cases["y"], cases["j"])
     prior_ref = components(prior["y"], prior["j"])
     rng = torch.Generator().manual_seed(cfg.train_seed+100000)
-    draw = torch.randn(len(prior["c"]), 2, dtype=torch.float64, generator=rng).to(device)
+    # Share the same prior draws. Smaller baselines take the leading coordinates.
+    latent = max(net.decoder.latent for net, _ in models.values())
+    draws = torch.randn(len(prior["c"]), latent, dtype=torch.float64, generator=rng).to(device)
     arrays = dict(uid=test["uid"], group=test["group"], v=cases["v"], ref=ref,
                   card=test["card"], prior_ref=prior_ref, prior_group=prior["group"],
-                  draw=draw.cpu().numpy())
+                  draw=draws.cpu().numpy())
     metrics, curves, mc, flags, screens = [], [], [], [], []
     first = [np.flatnonzero(test["group"] == g)[0] for g in range(len(DESIGNS))]
     grid_idx = np.asarray(first)[prior["group"]]
     for arm, (model, scales) in models.items():
+        draw = draws[:, :model.decoder.latent]
         batch = inputs(test, device, scales)
         with torch.no_grad():
             z = model.encode(batch["x"], batch["c"])[0]

@@ -30,14 +30,35 @@ def fit_scales(train):
                 cap=rms(train["j"][..., 4:, :], 1e-22))
 
 
-def observations(batch, scales):
+ANCHOR = 10  # s*VGS=1.5, s*VDS=1.8, VSB=0, T=T0, chosen before training
+OBS_WIDTH = {"A": 1, "B": 5, "C": N_OBS, "D": 4*N_OBS, "E": 5}
+
+
+def observations(batch, scales, anchor=ANCHOR):
+    protocol = scales.get("protocol")
+    if protocol in ("A", "B", "E"):
+        # Only E uses a per-design, per-bias current reference.
+        rows = torch.arange(len(batch["y"]), device=batch["y"].device)
+        current = batch["y"][rows, anchor, 1:2]
+        x = torch.asinh(current / 1e-12) / 10.
+        if protocol == "A":
+            return x
+        if protocol == "E":
+            group = batch["group"] - scales.get("offset", 0)
+            mean = scales["mean"][group, 4*anchor].unsqueeze(-1)
+            std = scales["std"][group, 4*anchor].unsqueeze(-1)
+            x = (torch.asinh(current / 1e-12) - mean) / std
+        v = batch["v"][rows, anchor]
+        return torch.cat((x, (v[:, :3] - v[:, 3:]) / 3.3, batch["temp"][rows, anchor] / T0), -1)
+
     x = features(batch["y"])
     g = batch["group"] - scales.get("offset", 0)
-    return (x - scales["mean"][g]) / scales["std"][g]
+    x = (x - scales["mean"][g]) / scales["std"][g]
+    return x[:, ::4] if protocol == "C" else x
 
 
 class Decoder(nn.Module):
-    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False):
+    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False, latent=2):
         super().__init__()
         if polarity not in (0, 1, -1):
             raise ValueError("Use 0 for mixed, +1 for N or -1 for P")
@@ -46,7 +67,8 @@ class Decoder(nn.Module):
         self.residual = residual
         if residual and (len(widths) < 3 or len(widths) % 2 == 0 or len(set(widths)) != 1):
             raise ValueError("Residual decoder needs a projection and equal-width two-layer blocks")
-        sizes = (8 if polarity else 9, *self.widths, 4)
+        self.latent = latent
+        sizes = (latent + (6 if polarity else 7), *self.widths, 4)
         self.layers = nn.ModuleList(nn.Linear(a, b, dtype=torch.float64)
                                     for a, b in zip(sizes, sizes[1:]))
 
@@ -90,11 +112,18 @@ class Decoder(nn.Module):
 
 
 class CVAE(nn.Module):
-    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False):
+    def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False, protocol=None):
         super().__init__()
-        self.encoder = nn.Sequential(nn.Linear(66 if polarity else 67, 128), nn.Tanh(), nn.Linear(128, 64),
-                                     nn.Tanh(), nn.Linear(64, 4)).double()
-        self.decoder = Decoder(widths, polarity, residual=residual)
+        self.protocol = protocol
+        if protocol is None:
+            size, h1, h2, latent = 66 if polarity else 67, 128, 64, 2
+        else:
+            if not polarity or not residual:
+                raise ValueError("Observation experiment requires a split residual model")
+            size, h1, h2, latent = OBS_WIDTH[protocol] + 2, 32, 32, 4
+        self.encoder = nn.Sequential(nn.Linear(size, h1), nn.Tanh(), nn.Linear(h1, h2),
+                                     nn.Tanh(), nn.Linear(h2, 2*latent)).double()
+        self.decoder = Decoder(widths, polarity, residual=residual, latent=latent)
         for layer in self.modules():
             if isinstance(layer, nn.Linear):
                 nn.init.xavier_uniform_(layer.weight)
