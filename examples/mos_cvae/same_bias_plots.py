@@ -17,11 +17,15 @@ COLOR = dict(zip(ARMS, PALETTE))
 
 
 def scores(runs):
+    return _scores(runs, ARMS)
+
+
+def _scores(runs, arms):
     rows = []
     for seed, path in runs.items():
         grid = read_rows(path, "grid.csv")
         comparisons = read_rows(path, "comparison.csv")
-        if [r["model"] for r in comparisons] != list(ARMS):
+        if [r["model"] for r in comparisons] != list(arms):
             raise ValueError("Incomplete comparison")
         with np.load(path/"predictions.npz") as pred:
             for result in comparisons:
@@ -50,7 +54,7 @@ def scores(runs):
                     raise ArithmeticError("Non-finite metric")
                 rows.append(row)
     summary = []
-    for arm in ARMS:
+    for arm in arms:
         group = [r for r in rows if r["model"] == arm]
         record = dict(model=arm)
         for k in group[0]:

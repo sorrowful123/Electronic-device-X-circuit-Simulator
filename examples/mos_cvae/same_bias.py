@@ -113,21 +113,26 @@ def grid(test, networks, out, device):
 
 
 def measure(root, out, cfg, device="cpu", *, points=33):
+    return _measure(root, out, cfg, device, points, test_seed(cfg), load)
+
+
+def _measure(root, out, cfg, device, points, holdout, loader):
+    """Shared single-observation checks, with the study's own loader and test draw."""
     from . import circuit, evaluate, report
-    if cfg.seed == test_seed(cfg):
+    if cfg.seed == holdout:
         raise ValueError("Training and evaluation share a seed")
-    networks = load(out, cfg, device)
-    held = replace(cfg, seed=test_seed(cfg))
+    networks = loader(out, cfg, device)
+    held = replace(cfg, seed=holdout)
     evaluate.evaluate(root, out, device, cfg=held, models=networks)
     cards = data.read(root, cfg.profile, held.seed, "test")
     grid(cards, networks, out, device)
     if torch.device(device).type != "cpu":
-        networks = load(out, cfg)
+        networks = loader(out, cfg)
     circuit.inverter_check(root, out, points, settings=asdict(held), networks=networks,
                            test_data=cards)
     rows = report.summarize(out)
     train.write_json(Path(out)/"pairing.json", dict(train=asdict(cfg), holdout=held.seed,
-                     arms=list(ARMS), data_version=data.DATA_VERSION, anchor=model.ANCHOR,
+                     arms=list(networks), data_version=data.DATA_VERSION, anchor=model.ANCHOR,
                      points=points, torch=str(torch.__version__), numpy=np.__version__,
                      device=str(device)))
     return rows
