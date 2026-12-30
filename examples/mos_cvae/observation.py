@@ -47,9 +47,13 @@ def spec(cfg, arm, sign):
 def fit_one(root, out, cfg, arm, sign, device="cpu", callback=None):
     if arm not in ARMS or sign not in (1, -1):
         raise ValueError("Choose an observation arm and polarity")
-    folder = Path(out)/(arm + ("n" if sign == 1 else "p"))
+    return _fit_protocol(root, out, cfg, arm, sign, device, callback, arm,
+                         spec(cfg, arm, sign), queries)
+
+
+def _fit_protocol(root, out, cfg, arm, sign, device, callback, label, settings, sample):
+    folder = Path(out)/(label + ("n" if sign == 1 else "p"))
     folder.mkdir(parents=True, exist_ok=True)
-    settings = spec(cfg, arm, sign)
     cfg = depth._config(cfg, sign)
     path = folder/"spec.json"
     if path.exists() and json.loads(path.read_text()) != settings:
@@ -62,7 +66,7 @@ def fit_one(root, out, cfg, arm, sign, device="cpu", callback=None):
     history = []
     for phase in ("base", "tune", "final"):
         net = train.fit_phase(phase, net, tr, val, scales, cfg, folder, history, callback,
-                              epoch_data=queries, mono=study.WEIGHT,
+                              epoch_data=sample, mono=study.WEIGHT,
                               extension=settings["extension"] if phase == "final" else 0)
     return history
 
@@ -92,29 +96,31 @@ def fit(root, out, cfg, device="cpu", callback=None):
 
 def load(out, cfg, device="cpu"):
     """Check paired checkpoint metadata before opening any test card."""
-    nets = {}
-    for arm in (*ARMS, "G6"):
-        pair, scales = [], []
-        for sign, suffix in ((1, "n"), (-1, "p")):
-            folder = Path(out)/(arm + suffix)
-            reference = arm == "G6"
-            settings = (depth._spec(depth._config(cfg, sign), arm, sign) if reference
-                        else spec(cfg, arm, sign))
-            if json.loads((folder/"spec.json").read_text()) != settings:
-                raise ValueError(f"Wrong training settings at {folder}")
-            state = torch.load(folder/"final-resume.pt", map_location="cpu", weights_only=True)
-            if state["epoch"] != settings["extension"]:
-                raise ValueError(f"Incomplete training at {folder}")
-            net, scale = train.load_model(folder/"final.pt", device)
-            protocol = None if reference else arm
-            if (net.protocol != protocol or scale.get("protocol") != protocol
-                    or net.decoder.widths != (128,)*9 or not net.decoder.residual):
-                raise ValueError(f"Wrong checkpoint at {folder}")
-            pair.append(net)
-            scales.append(scale)
-        both = {k: torch.cat([s[k] for s in scales]) for k in ("mean", "std")}
-        nets[arm] = study.Pair(*pair), dict(both, protocol=protocol)
-    return nets
+    return {arm: _load_pair(out, device, arm, None if arm == "G6" else arm,
+                            lambda sign: (depth._spec(depth._config(cfg, sign), arm, sign)
+                                          if arm == "G6" else spec(cfg, arm, sign)))
+            for arm in (*ARMS, "G6")}
+
+
+def _load_pair(out, device, label, protocol, settings_for):
+    pair, scales = [], []
+    for sign, suffix in ((1, "n"), (-1, "p")):
+        folder = Path(out)/(label + suffix)
+        settings = settings_for(sign)
+        if json.loads((folder/"spec.json").read_text()) != settings:
+            raise ValueError(f"Wrong training settings at {folder}")
+        state = torch.load(folder/"final-resume.pt", map_location="cpu", weights_only=True)
+        if state["epoch"] != settings["extension"]:
+            raise ValueError(f"Incomplete training at {folder}")
+        net, scale = train.load_model(folder/"final.pt", device)
+        if (net.protocol != protocol or scale.get("protocol") != protocol
+                or net.decoder.widths != (128,)*9 or not net.decoder.residual
+                or net.decoder.polarity != sign):
+            raise ValueError(f"Wrong checkpoint at {folder}")
+        pair.append(net)
+        scales.append(scale)
+    both = {k: torch.cat([s[k] for s in scales]) for k in ("mean", "std")}
+    return study.Pair(*pair), dict(both, protocol=protocol)
 
 
 def skill(truth, pred):
