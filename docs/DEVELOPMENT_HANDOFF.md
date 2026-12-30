@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-30 · `compact-ml` · Decoder 在同一個工作點重建**
+
+基準 `f936508`，程式 `4dccf8c`。[第五輪報告](mos-cvae-same-bias.md)、[圖集](figures/cvae-same-bias/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Same_Bias.ipynb)與[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同點與異點訓練)。完成三種子 CPU `pilot`、273 項測試、108 組導數與守恆檢查、本機 Jupyter `smoke`。未修改 V1.1、共用數學核心、GUI、求解器或跨模組介面。未見其他待提交變更或執行阻塞。提交推送限 `compact-ml`，共用核心、GUI 或跨模組介面需先討論。
+
+Encoder 對每顆每輪抽一筆電流與條件。Decoder 在同點或另一點學習，兩組更新次數及監督點數一致。E 採用訓練族群的標準化，同點的原點差異分數中位數 0.370，異點為 0.092。固定後驗掃描電流誤差為 11.43%、10.46%，原版 E 每次監督 16 筆達 2.65%。負電導、先驗散布與種子間差異仍大。尚未決定部署方案。雲端 Colab、GPU、Drive、`full`、真實製程與本輪多對電路未驗證。
+
+建議保留原版 E 對照，下一步可測同點 1 筆加原有異點 15 筆，共用相同的 15 筆及觀測。測試種子 20270111 已看過，後續調整使用訓練／驗證集，另留新卡做驗收。收到新結果時先查 `revision.txt`、`pairing.json`、`seeds.csv`、`grid.csv` 與 `dc_trials.csv`。
+
+## 先前的 CVAE 單點與多點觀測
+
 **2026-12-30 · `compact-ml` · CVAE 的單點與多點觀測**
 
 基準 `a36fe45`，程式 `6bd6bf6`。[第四輪報告](mos-cvae-observation.md)、[七頁圖集](figures/cvae-observation/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Observation.ipynb)和[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-單點與多點觀測)已整理。CPU 三種子 `pilot`，269 項測試與本機 Jupyter `smoke` 通過。未修改 V1.1、共用數學核心、GUI、元件求解器或跨模組介面。未見其他待提交變更。提交推送限 `compact-ml`，涉及共用數學核心、GUI 或跨模組介面先討論。

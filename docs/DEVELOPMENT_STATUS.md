@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### CVAE 同點與異點訓練
+
+**2026-12-30 · `compact-ml`**　[程式](../examples/mos_cvae/same_bias.py) `4dccf8c`。[方法與結果](mos-cvae-same-bias.md)、[圖集](figures/cvae-same-bias/report.pdf)、[逐種子數據](figures/cvae-same-bias/seeds.csv)與 [Colab](../examples/mos_cvae/MOS_CVAE_Same_Bias.ipynb)。各極性保留前輪 B、E 的單筆觀測和網路。主要對照是重建同點一筆和另抽異點一筆，另以原版 16 筆作參照。
+
+- `python -B -W error -m unittest discover -v` 執行 273 項，失敗 0、跳過 0，包含 [4 項新增測試](../tests/test_mos_same_bias.py)。本機 Jupyter `smoke` 完成 7 個程式格，核對 30 個快取檔與固定版本內容、筆記本及 ZIP。尚未在雲端 Colab、GPU、Drive 或 `full` 執行。
+- `python -B -m examples.mos_cvae.same_bias --root /tmp/mos-bias --profile pilot --seeds 17 18 19 --device cpu` 可重跑。PyTorch 2.8.0、NumPy 2.3.5。實際平行訓練 24 個新網路，沿用前輪 12 個網路及其訓練歷程。訓練 192、驗證 64、新測試 64、獨立先驗參考 512 顆，識別碼與參數卡各 832 筆無重複。36 個網路各 100 輪，108 個階段最佳權重都對應該段最低驗證損失。網格、掃描和先驗預測均有限，網格第 10 點的後驗平均與獨立掃描使用的向量逐項相同。
+- 在各網路的反相器元件上固定後驗平均，極性歸一的 G、D、B、S 端電壓取 (2, 0.7, −0.5, 0)、(2.5, 3, −0.5, 0)、(1, 0, 0, 0) V。`tests.test_compact.check_derivatives` 共 108 組 DenseAD、SparseAD、五點差分與守恆檢查通過。步長 20 µV，導數相對容差 5 × 10⁻⁶，絕對容差 10⁻¹¹ S 和 2 × 10⁻²² F。每組篩 98,688 點，六組合計 92,339 個低於 −10 pS 的旗標由差分確認，V1.1 為零。
+- E 同點、異點各一筆的掃描差異分數中位數為 0.309、0.178，電流 NRMSE 為 11.43%、10.46%。原版 E 為 0.450、2.65%，同時改變標籤數和涵蓋範圍。單一對反相器元件的 99 次求解中，V1.1、E 同點和 B 異點全收斂。B 同點 15 次失敗集中種子 17，E 異點 16 次失敗集中種子 19，原版 B、E 有 2、10 次失敗，均出現兩點往返。尚未達部署條件。
+
 ### CVAE 單點與多點觀測
 
 **2026-12-30 · `compact-ml`**　[實驗程式](../examples/mos_cvae/observation.py)版本 `6bd6bf6`。[研究報告與重跑路徑](mos-cvae-observation.md)、[圖集](figures/cvae-observation/report.pdf)、[逐種子紀錄](figures/cvae-observation/seeds.csv)和 [Colab](../examples/mos_cvae/MOS_CVAE_Observation.ipynb)已整理。CPU PyTorch 2.8.0、NumPy 2.3.5。NMOS、PMOS 分離，A–E 使用兩層 32 單元 Encoder、四維潛在變數與 128 × 9 殘差 Decoder。個體參數只用於建立 V1.1 合成標籤。
