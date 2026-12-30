@@ -139,6 +139,19 @@ def monotonicity(gds, scale):
     return F.relu(-gds / scale).square().mean()
 
 
+def _variation(err, group):
+    """Mean squared normalized current error after removing each group's offset."""
+    peers = (group[:, None] == group[None, :]).to(err.dtype)
+    return (err - (peers @ err) / peers.sum(1, keepdim=True)).square().mean()
+
+
+def _with_variation(samples, group):
+    """Attach design labels for the training loss only, never to the encoder."""
+    if samples["v"].size(1) != 1:
+        raise ValueError("Mismatch supervision needs a single observation per device")
+    return dict(samples, variation_group=group)
+
+
 def losses(model, batch, scales, *, noise=None, training=False, gates=None, start=0, prior=None):
     """Each device owns one latent sample. Validation uses posterior means."""
     mu, logvar = model.encode(batch["x"], batch["c"])
@@ -155,6 +168,12 @@ def losses(model, batch, scales, *, noise=None, training=False, gates=None, star
                 conductance=(dj[..., 1, :] / scales["g"]).square().mean(),
                 capacitance=(dj[..., 4:, :] / scales["cap"]).square().mean(),
                 kl=.5 * (mu.square() + logvar.exp() - 1. - logvar).sum(-1).mean())
+    if training and "variation_group" in batch:
+        # Center within actual shuffled mini-batches, never across unlike biases.
+        keys = torch.cat((batch["variation_group"][:, None].to(y.dtype),
+                          batch["v"][:, 0], batch["temp"][:, 0]), dim=1)
+        _, group = torch.unique(keys, dim=0, return_inverse=True)
+        parts["variation"] = _variation(err[..., 1] / scales["i"], group)
     if prior is not None:
         latent, v, temp = prior
         # The unlabelled branch needs only one VJP. Hold z constant across voltages.
@@ -170,6 +189,8 @@ def losses(model, batch, scales, *, noise=None, training=False, gates=None, star
 def objective(parts, beta, wg, wc, mono=0.):
     supervised = (parts["linear"] + parts["log"] + parts["charge"]
                   + wg * parts["conductance"] + wc * parts["capacitance"] + beta * parts["kl"])
+    if "variation" in parts:
+        supervised = supervised + parts["variation"]
     if mono:
         return supervised + .5 * mono * (parts["mono_post"] + parts["mono_prior"])
     return supervised

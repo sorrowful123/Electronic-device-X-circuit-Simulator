@@ -17,7 +17,11 @@ GROUPS = ("B1", "E1", "B16", "E16")
 
 
 def scores(runs):
-    raw, summary = previous._scores(runs, ARMS)
+    return _scores(runs, ARMS)
+
+
+def _scores(runs, arms):
+    raw, summary = previous._scores(runs, arms)
     for seed, path in runs.items():
         table = read_rows(path, "readouts.csv")
         for row in raw:
