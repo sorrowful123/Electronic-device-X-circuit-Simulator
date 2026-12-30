@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-30 · `compact-ml` · CVAE 的單點與多點觀測**
+
+基準 `a36fe45`，程式 `6bd6bf6`。[第四輪報告](mos-cvae-observation.md)、[七頁圖集](figures/cvae-observation/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Observation.ipynb)和[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-單點與多點觀測)已整理。CPU 三種子 `pilot`，269 項測試與本機 Jupyter `smoke` 通過。未修改 V1.1、共用數學核心、GUI、元件求解器或跨模組介面。未見其他待提交變更。提交推送限 `compact-ml`，涉及共用數學核心、GUI 或跨模組介面先討論。
+
+同設計未知變異不輸入模型。C 使用 16 筆電流，電流 NRMSE 2.34%，同尺寸差異分數 0.506。看到首個種子結果後追加的 E 用族群標準化的一筆電流和偏壓達 0.481，種子 19 反相器有 9 個輸入未收斂。C 和 D 在單一對元件上皆收斂，仍有負電導、高閘壓跨導趨勢偏差、先驗散布過大。尚未選定部署架構。GPU、Drive、雲端 Colab、`full`、真實量測和多對電路未驗證。
+
+建議延續 C 作對照，在訓練與驗證卡比較一點與互補的兩點量測。測試種子 20270103 已看過，只作診斷。凍結設定後另取新卡，分開看同尺寸差異及先驗生成。收到 ZIP 優先看 `revision.txt`、`observation.json`、`seeds.csv`、`anchors.csv` 與 `dc_trials.csv`。
+
+## 先前的 CVAE 深度與殘差實驗
+
 **2026-12-29 · `compact-ml` · G1–G6 深度與殘差實驗**
 
 基準 `0754061`，實驗程式 `089f30f`。[第三輪報告](mos-cvae-depth.md)、[八頁圖集](figures/cvae-depth/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Depth.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-深度與殘差連接)已整理。共 36 項測試、三種子 CPU `pilot` 和本機 Jupyter `smoke`。未修改緊湊模型、共用數學核心、GUI、求解器或跨模組介面。未見其他待提交變更。提交與推送限 `compact-ml`，涉及共用核心、GUI 或跨模組介面先討論。

@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-29。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-30。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -18,6 +18,15 @@
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。本分支已完成[緊湊模型與獨立電路驗證](compact-v1.md)。[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、共用耦合介面待續。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## 緊湊模型與神經網路
+
+### CVAE 單點與多點觀測
+
+**2026-12-30 · `compact-ml`**　[實驗程式](../examples/mos_cvae/observation.py)版本 `6bd6bf6`。[研究報告與重跑路徑](mos-cvae-observation.md)、[圖集](figures/cvae-observation/report.pdf)、[逐種子紀錄](figures/cvae-observation/seeds.csv)和 [Colab](../examples/mos_cvae/MOS_CVAE_Observation.ipynb)已整理。CPU PyTorch 2.8.0、NumPy 2.3.5。NMOS、PMOS 分離，A–E 使用兩層 32 單元 Encoder、四維潛在變數與 128 × 9 殘差 Decoder。個體參數只用於建立 V1.1 合成標籤。
+
+- `python -B -W error -m unittest discover -v` 共 269 項通過，無失敗或跳過。包含 `tests.test_mos_observation` 的 5 項。另以本機 Jupyter 和固定版本的原始碼快取執行 `smoke`，7 個程式格完成，ZIP 解壓檢查通過。未在 Colab 雲端、GPU、Drive 或 `full` 執行。
+- `python -m examples.mos_cvae.observation --root /tmp/mos-obs --profile pilot --seeds 17 18 19 --device cpu` 可重跑。實測將訓練平行分派，重用前次 G6。核對訓練 192、驗證 64、測試 64、先驗獨立參考 512 顆的識別碼及參數無重複。30 個新網路與 6 個 G6 各有 100 輪紀錄，108 個階段最佳權重均符合該段驗證最小值，保存的預測均有限。
+- 對每次訓練的反相器元件固定後驗平均，以 `tests.test_compact.check_derivatives` 測試極性歸一後的 G、D、B、S 端電壓 (2, 0.7, −0.5, 0)、(2.5, 3, −0.5, 0)、(1, 0, 0, 0) V。108 組 DenseAD、SparseAD 及電流、電荷守恆檢查通過。五點差分步長 20 µV，導數相對容差 5 × 10⁻⁶，絕對容差 10⁻¹¹ S 與 2 × 10⁻²² F。6 組各篩 98,688 點，共 25,265 個低於 −10 pS 的旗標全部經五點差分確認，V1.1 同範圍為零。
+- 三種子中位數下，C 用 16 筆電流達到同尺寸差異分數 0.506、電流 NRMSE 2.34%。B 一筆電流加偏壓接近零分，追加 E 標準化後為 0.481。獨立反相器只測一對，V1.1、C、D 各 0/99 失敗，E 有 9/99 失敗且集中種子 19。先驗生成散布、負電導及高閘壓跨導趨勢仍待改進。
 
 ### CVAE 深度與殘差連接
 
