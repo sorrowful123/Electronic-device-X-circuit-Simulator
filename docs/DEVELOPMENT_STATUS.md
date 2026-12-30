@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### CVAE 五種方法與組內變異損失
+
+**2026-12-30 · `compact-ml`**　[程式](../examples/mos_cvae/variation.py) `4a0e720`。[五組結果及重跑](mos-cvae-variation.md)、[圖集](figures/cvae-variation/report.pdf)、[逐種子紀錄](figures/cvae-variation/seeds.csv)、[八對反相器](figures/cvae-variation/pair_trials.csv)和 [Colab](../examples/mos_cvae/MOS_CVAE_Variation.ipynb)。
+
+- `python -B -W error -m unittest discover -s tests -t . -p 'test_mos*.py' -v` 共 34 項通過，失敗與跳過均為零。涵蓋[新增 5 項](../tests/test_mos_variation.py)的中心化、梯度、不同偏壓及溫度隔離、續訓與報告。本機 Jupyter `smoke` 執行 7 個程式格，核對 34 個原始碼快取檔與匯出 ZIP。未跑全專案測試、Colab 雲端、GPU、Drive 或 `full`。
+- `python -B -m examples.mos_cvae.variation --root /tmp/mos-variation --profile pilot --seeds 17 18 19 --device cpu`。PyTorch 2.8.0、NumPy 2.3.5。24 個 E 對照網路的階段權重、歷程與前輪逐位元組一致，新增 6 個同點共用並加變異項的網路。各跑 100 輪，90 個階段權重對應該段最低驗證損失。訓練 192、驗證 64、新測試 64、先驗參考 512 顆，識別碼與參數卡 832 筆均無重複。核對網格對角線、掃描變異分數、彙整數字及有限性。
+- `tests.test_compact.check_derivatives` 固定 30 個網路各自的後驗平均，以極性歸一後 G、D、B、S 電壓 (2, 0.7, −0.5, 0)、(2.5, 3, −0.5, 0)、(1, 0, 0, 0) V 檢查 90 組 DenseAD、SparseAD、五點差分及守恆。步長 20 µV，導數相對容差 5 × 10⁻⁶，絕對容差 10⁻¹¹ S 與 2 × 10⁻²² F，均通過。每組篩 98,688 點，共 64,960 個低於 −10 pS 的旗標經差分確認，V1.1 為零。
+- 逐顆或整批抽點搭配 16 筆監督的掃描電流 NRMSE 分別為 2.46%、2.30%，八對反相器各 792 次 DC 求解失敗 67、12 次。只在同點重建、同點加同批、再加組內變異損失分別失敗 0、0、198 次。所有失敗點均為兩點往返。圖集與 Colab 預設只含第一對。五組的先驗散布與負電導仍待改善。
+
 ### CVAE 同批共用觀測偏壓
 
 **2026-12-30 · `compact-ml`**　[實驗程式](../examples/mos_cvae/batch_bias.py) `c7918d0`。[方法與結果](mos-cvae-batch-bias.md)、[圖集](figures/cvae-batch-bias/report.pdf)、[逐種子結果](figures/cvae-batch-bias/seeds.csv)、[首批元件](figures/cvae-batch-bias/first_batch.csv)和 [Colab](../examples/mos_cvae/MOS_CVAE_Batch_Bias.ipynb)。沿用 B、E 單筆電流和前輪網路，每批 16 顆同極性元件洗牌後共用隨機工作點。分別比較同點重建、原版 16 筆監督。未混合兩種損失。

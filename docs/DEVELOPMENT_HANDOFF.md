@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-30 · `compact-ml` · 五種 E 訓練方法比較**
+
+基準 `5a8b644`，程式 `4a0e720`。[第七輪報告](mos-cvae-variation.md)、[圖集](figures/cvae-variation/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Variation.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-五種方法與組內變異損失)。CPU `pilot` 三個種子完成，34 項 MOS 測試、90 組導數與守恆、本機 Jupyter `smoke` 通過。V1.1、求解器、GUI、共用數學核心及跨模組介面保持原狀。未見其他待提交變更或阻塞。提交推送限 `compact-ml`，涉及共用核心、GUI 或跨模組介面先討論。
+
+建議保留原版 E 及同批共用偏壓的 E_batch，兩者監督 16 筆異點。八對反相器失敗 67/792、12/792，原版失敗集中種子 19。共用同點重建額外加入組內電流偏差損失後，掃描變異分數由 0.405 降為 0.040，失敗由 0 增至 198 次，暫不採用。未加入混合監督，未決定部署模型。
+
+下一步可比較切換區局部斜率和初始點敏感性。新測試種子 20270201 已看過，後續調整另留新卡。先讀 `pairing.json`、`seeds.csv` 和 `pair_trials.csv`，圖集與 Colab 預設只報第一對。未重跑全專案測試，雲端 Colab、GPU、Drive、`full`、真實製程與實際電路整合未驗證。
+
+## 先前的 CVAE 同批共用觀測偏壓
+
 **2026-12-30 · `compact-ml` · 每批 16 顆共用觀測偏壓**
 
 基準 `e44aa5f`，程式 `c7918d0`。[第六輪報告](mos-cvae-batch-bias.md)、[圖集](figures/cvae-batch-bias/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Batch_Bias.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同批共用觀測偏壓)。三種子 CPU `pilot`、277 項測試、144 組導數與守恆檢查、本機 Jupyter `smoke` 完成。保留 V1.1、共用數學核心、GUI、求解器及跨模組介面。未見其他待提交變更或阻塞。提交推送限 `compact-ml`，共用數學核心、GUI 或跨模組介面先討論。
