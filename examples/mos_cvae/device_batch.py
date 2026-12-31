@@ -162,6 +162,15 @@ def _initial(settings):
     return net
 
 
+def _training_data(root, cfg, sign, device):
+    raw = data.read(root, cfg.profile, cfg.seed, "train")
+    tr = study._partition(raw, sign, device)
+    bank = study._partition(observations(root, cfg, raw), sign, device)
+    scales = calibration(tr, bank)
+    val = study._partition(data.read(root, cfg.profile, cfg.seed, "val"), sign, device, scales)
+    return tr, bank, scales, val
+
+
 def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
     if label in REFERENCES:
         return batch_bias.fit_one(root, out, cfg, label, sign, device, callback)
@@ -172,11 +181,7 @@ def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
     if path.exists() and json.loads(path.read_text()) != settings:
         raise ValueError(f"Incompatible run in {folder}")
     train.write_json(path, settings)
-    raw = data.read(root, cfg.profile, cfg.seed, "train")
-    tr = study._partition(raw, sign, device)
-    bank = study._partition(observations(root, cfg, raw), sign, device)
-    scales = calibration(tr, bank)
-    val = study._partition(data.read(root, cfg.profile, cfg.seed, "val"), sign, device, scales)
+    tr, bank, scales, val = _training_data(root, cfg, sign, device)
     plan = _training_plan(depth._config(cfg, sign), label, len(tr["c"]),
                           tr["v"].shape[1]-data.N_OBS)
     cfg = train.Config(**settings["config"])

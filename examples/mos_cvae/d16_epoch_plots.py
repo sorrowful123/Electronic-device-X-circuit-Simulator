@@ -86,13 +86,13 @@ def transfer(runs, group, draw="original", *, arms=ARMS, labels=LABELS):
             ax = axes[row, col]
             heading(ax, f"{KEYS[k]}   /   |VDS| = {v[ix[0], 1]:g} V")
             ax.axhline(0., color=SUB, lw=.7)
-            for arm, color, name in zip(curves, (INK, *COLORS), ("V1.1", *labels)):
+            for arm, color, name in zip(curves, (INK, *COLORS, "#932C78"), ("V1.1", *labels)):
                 y = np.median(curves[arm], axis=0)[ix, k]*factor
                 ax.plot(v[ix, 0], y, label=name, color=color,
                         lw=2.8 if arm == "ref" else 1.8, ls="--" if arm == "mixed16" else "-")
             ax.set_xlabel("|VGS| (V)", color=SUB)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper right",
-               bbox_to_anchor=(.97, .865), ncol=4, frameon=False)
+               bbox_to_anchor=(.97, .865), ncol=len(curves), frameon=False)
     return fig
 
 

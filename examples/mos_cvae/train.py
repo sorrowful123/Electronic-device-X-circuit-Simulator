@@ -38,6 +38,41 @@ class Config:
             raise ValueError("Need at least 8 retained neurons per hidden layer")
 
 
+@dataclass(frozen=True)
+class RegularizedConfig(Config):
+    """Extra D16 settings kept out of earlier experiments' checkpoint schemas."""
+    l2: float = 0.
+    extra_tune: int = 0
+    final_epochs: int = 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not np.isfinite(self.l2) or self.l2 < 0:
+            raise ValueError("Invalid L2 coefficient")
+        if not 0 <= self.extra_tune < self.tune or self.final_epochs < 1:
+            raise ValueError("Invalid phase lengths")
+
+
+def weight_norm(model):
+    """Joint Euclidean norm of linear weights. Biases are not penalized."""
+    weights = [m.weight.flatten() for m in model.modules() if isinstance(m, torch.nn.Linear)]
+    return torch.linalg.vector_norm(torch.cat(weights))
+
+
+def _epoch_seed(cfg, phase, step):
+    # Insert new tune epochs after all old draws in RNG space. This keeps
+    # the final phase paired, including shuffled samples and posterior noise.
+    if phase == "base":
+        return cfg.train_seed + step
+    start = cfg.train_seed + cfg.epochs
+    extra = cfg.extra_tune if isinstance(cfg, RegularizedConfig) else 0
+    if phase == "final":
+        return start + cfg.tune - extra + step
+    if extra and step >= cfg.tune - extra:
+        return start + step + cfg.final_epochs
+    return start + step
+
+
 def preset(profile):
     epochs, tune = {"smoke": (3, 1), "pilot": (60, 10), "full": (160, 20)}[profile]
     return Config(profile=profile, seed=default_seed(profile), epochs=epochs, tune=tune)
@@ -120,6 +155,14 @@ def epoch(model, data, scales, cfg, beta, seed, opt=None, mono=0.):
                        start=0 if train else N_OBS,
                        prior=prior_queries(batch, model.decoder.polarity, extra, model.decoder.latent) if mono else None)
         parts["loss"] = objective(parts, beta, cfg.wg, cfg.wc, mono)
+        if isinstance(cfg, RegularizedConfig):
+            # Use the same prediction + KL criterion for validation in all new arms.
+            if train:
+                parts["l2"] = weight_norm(model)
+                if cfg.l2:
+                    parts["loss"] = parts["loss"] + cfg.l2 * parts["l2"]
+            else:
+                parts["l2"] = weight_norm(model).detach()
         if train:
             parts["loss"].backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 10., error_if_nonfinite=True)
@@ -164,7 +207,7 @@ def fit_phase(name, model, train, val, scales, cfg, folder, history, callback, *
     for step in range(first, count):
         start = time.perf_counter()
         beta = cfg.beta * min(1., (step+1) / max(1., .2*count)) if warm else cfg.beta
-        seed = cfg.train_seed + step + (0 if warm else cfg.epochs) + (cfg.tune if extension else 0)
+        seed = _epoch_seed(cfg, "base" if warm else "final" if extension else "tune", step)
         samples = train if epoch_data is None else epoch_data(train, scales, seed)
         tr = epoch(model, samples, scales, cfg, beta, seed, opt, mono)
         # Fixed KL cost and posterior means for model selection, no anchor targets.

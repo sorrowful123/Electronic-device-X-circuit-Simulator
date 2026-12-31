@@ -57,6 +57,10 @@ def load(out, cfg, device="cpu"):
 
 def variation(dest, draw, seed):
     """Separate between-card signal from sensitivity to the observation bias."""
+    return _variation(dest, draw, seed, ARMS)
+
+
+def _variation(dest, draw, seed, arms):
     rows = []
     with np.load(dest/(draw+".npz")) as sweeps, np.load(dest/draw/"grid.npz") as grid:
         np.testing.assert_array_equal(grid["uid"], sweeps["uid"])
@@ -66,7 +70,7 @@ def variation(dest, draw, seed):
             return np.concatenate((transfer, output), axis=1)
 
         y = current("ref")
-        for label in ARMS:
+        for label in arms:
             pred = current(label)
             z_rms, spread = consistency(grid[label+"_z"], grid[label], grid["ref"])
             for g in range(len(data.DESIGNS)):
