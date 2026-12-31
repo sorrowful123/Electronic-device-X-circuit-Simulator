@@ -17,6 +17,7 @@ PAIRED = ("mixed16", "device16", "mixed1", "device1")
 ARMS = REFERENCES + PAIRED
 # Opt in separately so the original six-arm study and its checkpoints stay valid.
 LONG = "device16x2"
+WIDE = "device16x2E2"
 SECOND_PASS_SEED = 2000000
 
 
@@ -123,6 +124,8 @@ def epoch_rows(original, scales, seed, *, cfg, bank, plan, same):
 def spec(cfg, label, sign):
     if label in REFERENCES:
         return batch_bias.spec(cfg, label, sign)
+    if label == WIDE:
+        return dict(spec(cfg, LONG, sign), grouping=WIDE, encoder_hidden=[128, 64])
     if label == LONG:
         longer = replace(cfg, epochs=2*cfg.epochs, tune=2*cfg.tune)
         base = spec(longer, "device16", sign)
@@ -138,10 +141,25 @@ def _training_plan(cfg, label, n, queries):
     # Keep the partial last pass of D16 intact. Generating one longer pass
     # would move the RNG stream for the last 24 minibatches of the pilot.
     first = schedule(cfg, n, queries, single=label.startswith("device"))
-    if label != LONG:
+    if label not in (LONG, WIDE):
         return first
     second = replace(cfg, train_seed=cfg.train_seed + SECOND_PASS_SEED)
     return np.concatenate((first, schedule(second, n, queries, single=True)))
+
+
+def _initial(settings):
+    seed = settings["config"]["train_seed"]
+    net = obs.initial("E", settings["polarity"], seed)
+    if "encoder_hidden" in settings:
+        # Keep the decoder bit-identical to the original paired run.
+        torch.manual_seed(seed)
+        net.encoder = model.encoder_layers(net.encoder[0].in_features,
+                                           settings["encoder_hidden"], net.decoder.latent)
+        for layer in net.encoder:
+            if isinstance(layer, torch.nn.Linear):
+                torch.nn.init.xavier_uniform_(layer.weight)
+                torch.nn.init.zeros_(layer.bias)
+    return net
 
 
 def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
@@ -163,8 +181,7 @@ def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
                           tr["v"].shape[1]-data.N_OBS)
     cfg = train.Config(**settings["config"])
     sample = partial(epoch_rows, cfg=cfg, bank=bank, plan=plan, same=label.endswith("1"))
-    net = obs.initial("E", sign, cfg.train_seed)
-    net = net.to(device)
+    net = _initial(settings).to(device)
     history = []
     for phase in ("base", "tune", "final"):
         net = train.fit_phase(phase, net, tr, val, scales, cfg, folder, history, callback,

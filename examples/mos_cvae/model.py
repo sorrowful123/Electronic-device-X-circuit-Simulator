@@ -111,6 +111,12 @@ class Decoder(nn.Module):
         return (y, j) if training else (y.detach(), j.detach())
 
 
+def encoder_layers(size, hidden, latent):
+    h1, h2 = hidden
+    return nn.Sequential(nn.Linear(size, h1), nn.Tanh(), nn.Linear(h1, h2),
+                         nn.Tanh(), nn.Linear(h2, 2*latent)).double()
+
+
 class CVAE(nn.Module):
     def __init__(self, widths=(64, 64, 64), polarity=0, *, residual=False, protocol=None):
         super().__init__()
@@ -121,8 +127,7 @@ class CVAE(nn.Module):
             if not polarity or not residual:
                 raise ValueError("Observation experiment requires a split residual model")
             size, h1, h2, latent = OBS_WIDTH[protocol] + 2, 32, 32, 4
-        self.encoder = nn.Sequential(nn.Linear(size, h1), nn.Tanh(), nn.Linear(h1, h2),
-                                     nn.Tanh(), nn.Linear(h2, 2*latent)).double()
+        self.encoder = encoder_layers(size, (h1, h2), latent)
         self.decoder = Decoder(widths, polarity, residual=residual, latent=latent)
         for layer in self.modules():
             if isinstance(layer, nn.Linear):

@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from .data import DATA_VERSION, DESIGNS, N_OBS, SIZES, T0, default_seed, read
-from .model import (CVAE, compact, fit_scales, keep_indices, losses, objective,
+from .model import (CVAE, compact, encoder_layers, fit_scales, keep_indices, losses, objective,
                     observations, taylor_scores)
 
 
@@ -80,6 +80,12 @@ def load_model(path, device="cpu"):
     data = torch.load(path, map_location=device, weights_only=True)
     model = CVAE(data["widths"], data.get("polarity", 0),
                  residual=data.get("residual", False), protocol=data.get("protocol")).to(device)
+    # The observation protocol fixes the input and latent sizes, not the hidden widths.
+    if model.protocol == "E":
+        hidden = tuple(data["state"][f"encoder.{i}.weight"].shape[0] for i in (0, 2))
+        if hidden != (model.encoder[0].out_features, model.encoder[2].out_features):
+            model.encoder = encoder_layers(model.encoder[0].in_features, hidden,
+                                           model.decoder.latent).to(device)
     model.load_state_dict(data["state"])
     return model.eval(), data["scales"]
 
