@@ -19,6 +19,10 @@
 
 ## 緊湊模型與神經網路
 
+### Golden Sample 的量測假設
+
+**2026-12-31 · compact-ml**　[SDR-0003](decisions/scientific/SDR-0003-variation.md#golden-sample-的共享製程參數) 已確認同一份 Golden Sample 的 I–V、C–V 分開量測且共享製程參數。只更新建模假設，尚未變更第二十一輪的資料產生與訓練流程。
+
 ### 原 CVAE 的三項電導權重
 
 **2026-12-31 · compact-ml**　[第二十一輪方法與命令](mos-cvae-d16-ratio.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#三項電導的誤差權重)。程式 ad7b88c、3da0bbc。PyTorch 2.8 CPU 雙精度。六個第十三輪基準網路、十八個新網路，三個訓練種子，兩批各 64 顆測試元件。各極性重算權重使新批次的跨導與輸出電導 RMSE 中位數分別降 20.7%、26.7%。電容相對誤差從 8.85% 增至 18.54%，在一對固定元件的反相器掃描中 5/99 未收斂。

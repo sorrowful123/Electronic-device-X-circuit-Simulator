@@ -1,5 +1,11 @@
 # 最新交接
 
+**2026-12-31 · compact-ml · Golden Sample**
+
+從 04775ab 接續。已確認[共享製程參數假設](decisions/scientific/SDR-0003-variation.md#golden-sample-的共享製程參數)。後續可先列出 I–V、C–V 各自的 Test Key、尺寸和偏壓，再討論兩組量測如何共同辨識製程。僅更新文件並檢查連結，未更動模型或重訓。無其他已知變更或阻塞。提交與推送限本分支，共用數學核心、GUI 或跨模組介面修改前須先討論。
+
+## 先前的電導權重實驗
+
 **2026-12-31 · compact-ml · 原 CVAE 的三項電導權重**
 
 從 8f31a93 接續。訓練與檢查 ad7b88c，局部電導分解及圖表 3da0bbc。[第二十一輪](mos-cvae-d16-ratio.md) · [七頁圖表](figures/cvae-d16-ratio/CVAE-Weights.pdf) · [反相器迭代](figures/cvae-d16-ratio/newton.png) · [Colab](../examples/mos_cvae/MOS_CVAE_D16_Ratio.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#原-cvae-的三項電導權重)。所有提交與推送限本分支，共用數學核心、GUI 與跨模組介面修改前須先討論。
