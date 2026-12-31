@@ -15,6 +15,9 @@ POOL = 48
 REFERENCES = ("E", "E_batch")
 PAIRED = ("mixed16", "device16", "mixed1", "device1")
 ARMS = REFERENCES + PAIRED
+# Opt in separately so the original six-arm study and its checkpoints stay valid.
+LONG = "device16x2"
+SECOND_PASS_SEED = 2000000
 
 
 def preset(profile, seed=17):
@@ -120,10 +123,25 @@ def epoch_rows(original, scales, seed, *, cfg, bank, plan, same):
 def spec(cfg, label, sign):
     if label in REFERENCES:
         return batch_bias.spec(cfg, label, sign)
+    if label == LONG:
+        longer = replace(cfg, epochs=2*cfg.epochs, tune=2*cfg.tune)
+        base = spec(longer, "device16", sign)
+        return dict(base, grouping=LONG, extension=2*base["extension"],
+                    second_pass_seed_offset=SECOND_PASS_SEED)
     if label not in PAIRED or sign not in (1, -1):
         raise ValueError("Unknown training arm or polarity")
     return dict(obs.spec(cfg, "E", sign), grouping=label, pool=POOL, schedule_version=1,
                 budget=1 if label.endswith("1") else BATCH)
+
+
+def _training_plan(cfg, label, n, queries):
+    # Keep the partial last pass of D16 intact. Generating one longer pass
+    # would move the RNG stream for the last 24 minibatches of the pilot.
+    first = schedule(cfg, n, queries, single=label.startswith("device"))
+    if label != LONG:
+        return first
+    second = replace(cfg, train_seed=cfg.train_seed + SECOND_PASS_SEED)
+    return np.concatenate((first, schedule(second, n, queries, single=True)))
 
 
 def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
@@ -141,9 +159,9 @@ def fit_one(root, out, cfg, label, sign, device="cpu", callback=None):
     bank = study._partition(observations(root, cfg, raw), sign, device)
     scales = calibration(tr, bank)
     val = study._partition(data.read(root, cfg.profile, cfg.seed, "val"), sign, device, scales)
-    cfg = depth._config(cfg, sign)
-    plan = schedule(cfg, len(tr["c"]), tr["v"].shape[1]-data.N_OBS,
-                    single=label.startswith("device"))
+    plan = _training_plan(depth._config(cfg, sign), label, len(tr["c"]),
+                          tr["v"].shape[1]-data.N_OBS)
+    cfg = train.Config(**settings["config"])
     sample = partial(epoch_rows, cfg=cfg, bank=bank, plan=plan, same=label.endswith("1"))
     net = obs.initial("E", sign, cfg.train_seed)
     net = net.to(device)
