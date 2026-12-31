@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · D16 × 2 加寬 Encoder**
+
+基準 `ff8ae7b`，程式 `e37afea`。[第十一輪實驗、圖表與重跑方式](mos-cvae-d16-encoder.md)、[九頁圖集](figures/cvae-d16-encoder/D16-encoder.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Encoder.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-加寬-encoder)。僅在 `compact-ml` 提交及推送。V1.1、求解器、共用數學核心、GUI 和跨模組介面未改動，涉及共用部分先討論。
+
+單點輸入、四維 z、128 × 9 殘差 Decoder、電導權重 1、120 / 20 / 60 輪均沿用第十輪。E0 為 32 → 32，E2 為 128 → 64。原卡 20270211 與新卡 20270311 均已用過。新卡同設計電流差異分數 0.8104 → 0.8112，低壓跨導改善，高壓輸出電導退步。兩批各自的 792 次反相器測試中，兩側 E2 失敗 8 次，只有 PMOS 為 E2 失敗 7 次。失敗均涉及訓練種子 17 的 E2 PMOS。E0 與只加寬 NMOS 兩組都全數收斂。
+
+保留 E0 作基準，E2 NMOS 搭 E0 PMOS 供後續比較。建議在新訓練種子檢查 0.7 V 的負電導與 1.65 V 反相器工作區，尚未決定部署組合。全專案 292 項測試通過，完整包解壓重評與本機 Jupyter `smoke` 通過。雲端 Colab、GPU、Drive、`full`、暫態及實測元件未驗證。訓練資料及權重另行打包。未見其他待提交變更或阻塞。
+
+## 先前的 D16 電導擬合權重
+
 **2026-12-31 · `compact-ml` · D16 × 2 電導擬合權重 1**
 
 基準 `023a9d7`，程式 `c883666`。[第十輪報告](mos-cvae-d16-weight.md)、[八頁圖集](figures/cvae-d16-weight/D16-weight.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Weight.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-電導擬合權重)。僅於 `compact-ml` 提交與推送。V1.1、求解器、共用數學核心、GUI、跨模組介面未改動，涉及共用部分先討論。

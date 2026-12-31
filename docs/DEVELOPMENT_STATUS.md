@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### D16 加寬 Encoder
+
+**2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_encoder.py) `e37afea`。[第十一輪實驗與重跑方式](mos-cvae-d16-encoder.md)、[九頁報告](figures/cvae-d16-encoder/D16-encoder.pdf)、[元件差異](figures/cvae-d16-encoder/variation.csv)、[逐輪損失](figures/cvae-d16-encoder/loss.csv)、[電性](figures/cvae-d16-encoder/summary.csv)、[振盪與差分](figures/cvae-d16-encoder/cycle.csv)及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_Encoder.ipynb)。
+
+- `python -B -W error -m unittest discover -v` 通過 292 項，失敗與跳過均為零。新增 `tests.test_mos_d16_encoder` 三項，涵蓋初始 Decoder 與排程一致、獨立測試卡、續訓與載入檢查、差異分數及匯出。固定 37 個原始檔，本機 CPU Jupyter 跑完 `smoke` 七個程式區塊，驗證匯出壓縮包及筆記本版本。
+- CPU PyTorch float64。核對 384 張合成參數卡無重複，兩組起始 Decoder 逐值相同，每對網路共用 1,200 次更新的觀測及查詢抽樣順序。沿用前輪 E0，原卡輸出逐值相同。核對 E2 六個網路各階段最佳權重、Adam 步數、學習率及 KL 係數。重算共 2,400 輪損失、60 行逐種子電性、20 行摘要。
+- 沿用[第九輪偏壓與容許值](#d16-三階段訓練加倍)檢查 E2 的 30 組函數、稠密與稀疏雙數導數、守恆。兩批卡在兩組模型合計 2,736 個低於 −10 pS 的輸出電導經固定後驗平均、20 µV 步長五點差分確認。反相器四種配對的 30 次失敗都進入兩點振盪。60 個迭代位置的 KCL 斜率與五點差分最大差距 3.82 × 10⁻¹⁴ S。
+- 完整包解壓重評、重算交叉配對指標及彙整既存電路紀錄，11 份 CSV 逐位元組相同。另從權重重跑 V1.1 和四種配對，兩批共 7,920 筆直流紀錄的所有彙整欄位均相同。只加寬 NMOS 時兩批反相器皆收斂，新卡固定 0.7 V 的負電導點仍由 260 增至 353，尚待獨立種子驗證。
+
 ### D16 電導擬合權重
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_weight.py) `c883666`。[第十輪實驗及重跑方式](mos-cvae-d16-weight.md)、[損失](figures/cvae-d16-weight/loss.csv)、[末段最佳值](figures/cvae-d16-weight/best.csv)、[電性](figures/cvae-d16-weight/summary.csv)、[反相器](figures/cvae-d16-weight/dc_trials.csv)及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_Weight.ipynb)。
