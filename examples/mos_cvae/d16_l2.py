@@ -141,15 +141,19 @@ def _prior(models, cfg, device):
 
 def measure(root, out, cfg, width, device="cpu"):
     models = {arm: load(out, cfg, width, arm, device) for arm in ARMS}
+    return _measure(root, out, cfg, width, device, models, draws(cfg))
+
+
+def _measure(root, out, cfg, width, device, models, test_draws):
     dest = Path(out)/"eval"/width
     dest.mkdir(parents=True, exist_ok=True)
-    scores = epochs.measure_models(root, dest, cfg, device, models, draws(cfg))
+    scores = epochs.measure_models(root, dest, cfg, device, models, test_draws)
     rows = []
-    for draw, seed in draws(cfg).items():
+    for draw, seed in test_draws.items():
         test = data.read(root, cfg.profile, seed, "test")
         (dest/draw).mkdir(exist_ok=True)
         same_bias.grid(test, models, dest/draw, device)
-        rows.extend(enc._variation(dest, draw, cfg.train_seed, ARMS))
+        rows.extend(enc._variation(dest, draw, cfg.train_seed, tuple(models)))
     train.write_csv(dest/"designs.csv", rows)
     train.write_csv(dest/"prior.csv", list(_prior(models, cfg, device)))
     return scores
@@ -157,11 +161,15 @@ def measure(root, out, cfg, width, device="cpu"):
 
 def dc(root, out, cfg, draw, index, widths=("E0", "E2"), arms=ARMS):
     """Run one 33-point DC sweep per pairing using the unmodified local bench."""
-    cards = data.read(root, cfg.profile, draws(cfg)[draw], "test")
+    return _dc(root, out, cfg, draw, index, widths, arms, draws(cfg)[draw], load)
+
+
+def _dc(root, out, cfg, draw, index, widths, arms, seed, loader):
+    cards = data.read(root, cfg.profile, seed, "test")
     nets = {}
     for arm in arms:
         for width in widths:
-            nets[f"{width}-{arm}"] = load(out, cfg, width, arm)
+            nets[f"{width}-{arm}"] = loader(out, cfg, width, arm)
         if set(widths) == set(enc.ARMS):
             e0, sc = nets[f"E0-{arm}"]
             e2, sc2 = nets[f"E2-{arm}"]
@@ -177,10 +185,10 @@ def dc(root, out, cfg, draw, index, widths=("E0", "E2"), arms=ARMS):
     return rows
 
 
-def _logs(paths, width):
+def _logs(paths, width, arms=ARMS):
     rows, stages = [], []
     for seed, path in paths.items():
-        for arm in ARMS:
+        for arm in arms:
             for sign, kind in ((1, "n"), (-1, "p")):
                 dest = folder(path.parent.parent, width, arm, sign)
                 settings = json.loads((dest/"spec.json").read_text())
@@ -217,14 +225,19 @@ LABELS = ("Mono", "Free", "L2", "L2 long")
 
 
 def learning(logs, width):
-    fig, axes = page(f"{width}   /   D16 training without monotonicity loss",
+    return _learning(logs, width, ARMS, LABELS, "D16 training without monotonicity loss",
                      "Comparable losses exclude both regularizers. The common objective includes KL and derivative supervision.",
+                     "train_common", "val_common")
+
+
+def _learning(logs, width, arms, labels, title, subtitle, train_key, val_key):
+    fig, axes = page(f"{width}   /   {title}", subtitle,
                      "Lines show seed medians. Shading shows the range. Vertical lines mark the start of the tune and final phases.")
     for row, kind in enumerate("np"):
-        for ax, (key, name) in zip(axes[row], (("train_common", "Training"), ("val_common", "Validation"),
+        for ax, (key, name) in zip(axes[row], ((train_key, "Training"), (val_key, "Validation"),
                                                 ("val_conductance", "Conductance validation"))):
             heading(ax, f"{kind.upper()}MOS   /   {name}")
-            for arm, label, color in zip(ARMS, LABELS, (*plots.COLORS, "#932C78")):
+            for arm, label, color in zip(arms, labels, (*plots.COLORS, "#932C78")):
                 rows = [r for r in logs if r["polarity"] == kind and r["model"] == arm]
                 if arm in ("mono", "long"):
                     for phase in (("tune", "final") if arm == "mono" else ("final",)):
@@ -242,14 +255,18 @@ def learning(logs, width):
 
 
 def export(paths, dest, widths=("E0", "E2")):
+    return _export(paths, dest, widths, ARMS, LABELS, learning)
+
+
+def _export(paths, dest, widths, arms, labels, learning_plot):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     tables = {k: [] for k in ("loss", "stages", "seeds", "summary", "variation", "designs", "prior")}
     figures = {}
     for width in widths:
-        runs, raw, summary = plots.aggregate([Path(p)/"eval"/width for p in paths], ARMS)
+        runs, raw, summary = plots.aggregate([Path(p)/"eval"/width for p in paths], arms)
         figures[width] = runs
-        logs, stages = _logs(runs, width)
+        logs, stages = _logs(runs, width, arms)
         tables["loss"].extend(logs)
         tables["stages"].extend(stages)
         for name, items in (("seeds", raw), ("summary", summary)):
@@ -259,7 +276,7 @@ def export(paths, dest, widths=("E0", "E2")):
                 tables[name].extend(dict(width=width, **r) for r in report.read_rows(path, name+".csv"))
             rows = report.read_rows(path, "designs.csv")
             for draw in sorted({r["draw"] for r in rows}):
-                for arm in ARMS:
+                for arm in arms:
                     part = [r for r in rows if r["draw"] == draw and r["model"] == arm]
                     if len(part) != len(data.DESIGNS) or len({r["design"] for r in part}) != len(part):
                         raise ValueError("Missing or duplicate designs")
@@ -275,9 +292,9 @@ def export(paths, dest, widths=("E0", "E2")):
             plt.close(fig)
 
         for width, runs in figures.items():
-            save(learning([r for r in tables["loss"] if r["width"] == width], width), width+"-loss")
+            save(learning_plot([r for r in tables["loss"] if r["width"] == width], width), width+"-loss")
             for group, name in ((1, "nmos"), (5, "pmos")):
-                fig = plots.transfer(runs, group, "fresh", arms=ARMS, labels=LABELS)
+                fig = plots.transfer(runs, group, "fresh", arms=arms, labels=labels)
                 fig.texts[0].set_text(width+"   /   "+fig.texts[0].get_text())
                 save(fig, width+"-"+name)
     return tables["summary"]

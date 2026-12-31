@@ -39,8 +39,20 @@ class Config:
 
 
 @dataclass(frozen=True)
+class TuneConfig(Config):
+    """Longer D16 tune phase with a paired random stream for the final phase."""
+    extra_tune: int = 0
+    final_epochs: int = 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not 0 <= self.extra_tune < self.tune or self.final_epochs < 1:
+            raise ValueError("Invalid phase lengths")
+
+
+@dataclass(frozen=True)
 class RegularizedConfig(Config):
-    """Extra D16 settings kept out of earlier experiments' checkpoint schemas."""
+    """Keep the original D16 L2 configuration and positional argument order."""
     l2: float = 0.
     extra_tune: int = 0
     final_epochs: int = 0
@@ -65,7 +77,7 @@ def _epoch_seed(cfg, phase, step):
     if phase == "base":
         return cfg.train_seed + step
     start = cfg.train_seed + cfg.epochs
-    extra = cfg.extra_tune if isinstance(cfg, RegularizedConfig) else 0
+    extra = cfg.extra_tune if isinstance(cfg, (TuneConfig, RegularizedConfig)) else 0
     if phase == "final":
         return start + cfg.tune - extra + step
     if extra and step >= cfg.tune - extra:
@@ -121,6 +133,12 @@ def load_model(path, device="cpu"):
         if hidden != (model.encoder[0].out_features, model.encoder[2].out_features):
             model.encoder = encoder_layers(model.encoder[0].in_features, hidden,
                                            model.decoder.latent).to(device)
+    omega = data["state"].get("decoder.siren_omega")
+    if omega is not None:
+        if (omega.shape != (len(model.decoder.widths),) or not torch.isfinite(omega).all()
+                or (omega <= 0).any()):
+            raise ValueError("Invalid SIREN frequencies")
+        model.decoder.siren_omega = torch.empty_like(omega)
     model.load_state_dict(data["state"])
     return model.eval(), data["scales"]
 

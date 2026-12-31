@@ -71,6 +71,8 @@ class Decoder(nn.Module):
         sizes = (latent + (6 if polarity else 7), *self.widths, 4)
         self.layers = nn.ModuleList(nn.Linear(a, b, dtype=torch.float64)
                                     for a, b in zip(sizes, sizes[1:]))
+        # None keeps the state of all original tanh checkpoints unchanged.
+        self.register_buffer("siren_omega", None)
 
     def forward(self, z, c, v, temp, gates=None):
         vg, vd, vb, vs = v.unbind(-1)
@@ -83,7 +85,8 @@ class Decoder(nn.Module):
         for k, layer in enumerate(self.layers[:-1]):
             if self.residual and k % 2:
                 skip = x
-            x = torch.tanh(layer(x))
+            u = layer(x)
+            x = torch.tanh(u) if self.siren_omega is None else torch.sin(self.siren_omega[k]*u)
             if gates is not None:
                 x = x * gates[k]  # Shared across all devices and operating points.
             if self.residual and k > 0 and k % 2 == 0:
