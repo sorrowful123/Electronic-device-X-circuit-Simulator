@@ -1,5 +1,13 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · 單顆 NMOS 的五種 ANN 電流輸出**
+
+從 `144e950` 接續，程式與測試 `6342e36`。[第十七輪](mos-ann-heads.md) · [13 頁報告](figures/ann-heads/ANN-Heads.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Heads.ipynb) · [重跑與檢查](DEVELOPMENT_STATUS.md#單顆-ann-輸出函數)。先研究電流及偏導擬合，維持原 V1.1。共用數學核心、GUI 及跨模組介面修改須先討論。提交推送限本分支。
+
+完成兩種標籤、兩種取樣密度各五組三種子。C 的平面電導誤差較小，但有負值。D、E 保證汲壓方向單調，未保持源汲交換對稱。未選定部署模型。建議下一輪以 C 和 E 比較只用電流、相鄰電流差與帶噪聲的電導監督，保留獨立偏壓線，另查 E 的源汲對稱。尚未使用實測、GPU 或 ANN 電路。56 項測試通過，本機 CPU 筆記本 smoke 完成。60 組權重和原始預測在當次工作區下載包，未提交大型權重。無其他已知變更或阻塞。
+
+## 先前的偏壓殘差與校準
+
 **2026-12-31 · `compact-ml` · CVAE 偏壓殘差圖與局部斜率校準**
 
 基準 `9b0383b`。[第十六輪方法與重跑](mos-cvae-bias-maps.md)、[中文導讀與圖集](figures/cvae-bias-maps/CVAE-Bias-Maps.pdf)、[驗證](DEVELOPMENT_STATUS.md#偏壓殘差圖與局部斜率校準)。使用第十五輪 12 組權重，全程固定每顆元件的後驗平均。僅新增分析、測試和文件。提交與推送限 `compact-ml`。共用數學核心、GUI 及跨模組介面修改前先討論。

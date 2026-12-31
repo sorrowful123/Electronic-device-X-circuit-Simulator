@@ -19,6 +19,13 @@
 
 ## 緊湊模型與神經網路
 
+### 單顆 ANN 輸出函數
+
+**2026-12-31 · `compact-ml`**　[第十七輪方法與命令](mos-ann-heads.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#單顆-ann-的電流表示與監督)。程式 `6342e36`，PyTorch 2.8 CPU 雙精度，60 個模型各 1,536 步。1,024 與 4,096 個訓練偏壓共用驗證點及三個基板偏壓測試平面。加密組同時監督電流及偏導時，0.5 V 基板偏壓平面上 C、D、E 的輸出電導 RMSE 中位數為 12.34、40.72、38.37 µS，低於 −10 pS 的次數為 927、0、0（各 13,467 點）。
+
+- [加密數值驗證](figures/ann-heads/dense/audit.csv)與[原取樣](figures/ann-heads/pilot/audit.csv)各模型 106 個偏壓，用 20 µV 五點差分核對四個端點，最大絕對差小於 5.95 × 10⁻¹³ S。60 份權重重讀後每隔 83 筆重算一次，與保存值一致。逐一重算 180 列的電流 NRMSE、電導 RMSE 與負值次數。模型間精度差異另見報告。
+- [單元測試](../tests/test_mos_ann_heads.py)與既有 anchor_gm、bias_maps、single_device、mos_cvae、compact、compact_bench 共 56 項通過，零跳過。筆記本以本地固定版本的檔案快取跑完 smoke、圖表及封裝，未測雲端取檔、Drive、CUDA、實測或 ANN 電路。訓練與評估限定單顆合成元件。
+
 ### 偏壓殘差圖與局部斜率校準
 
 **2026-12-31 · `compact-ml`**　[第十六輪](mos-cvae-bias-maps.md)以第十五輪 CPU 雙精度權重計算 67 × 67 網格、另一基板偏壓單點及 1.525 V 留出線。[網格彙整](figures/cvae-bias-maps/maps.npz)包含 12 組殘差圖和參考值。[校準表](figures/cvae-bias-maps/local.csv)另列負電導次數。兩次計算的圖陣列、三份數值 CSV 和離線 HTML 相同。
