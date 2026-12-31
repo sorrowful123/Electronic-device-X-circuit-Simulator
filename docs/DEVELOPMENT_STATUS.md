@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### D16 電導擬合權重
+
+**2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_weight.py) `c883666`。[第十輪實驗及重跑方式](mos-cvae-d16-weight.md)、[損失](figures/cvae-d16-weight/loss.csv)、[末段最佳值](figures/cvae-d16-weight/best.csv)、[電性](figures/cvae-d16-weight/summary.csv)、[反相器](figures/cvae-d16-weight/dc_trials.csv)及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_Weight.ipynb)。
+
+- `python -B -W error -m unittest discover -v` 通過 289 項，失敗和跳過均為零。當中 `tests.test_mos_d16_epochs` 三項測試涵蓋第一批總損失差額、兩種權重的續訓隔離、前輪預測一致及三批測試卡的報告。筆記本固定 36 個來源檔，本機 CPU Jupyter 跑完 `smoke` 七個程式區塊並驗證匯出檔。
+- CPU PyTorch float64。三個種子分極性訓練，兩組的設定僅差 `wg`。逐項重算兩組合計 2,400 輪的訓練與驗證損失，核對六個新網路的排程與最佳權重。前輪兩批測試卡的控制組預測逐值相同。訓練、驗證及三批測試合計 448 張元件參數卡無重複。
+- 沿用[前輪五組電壓與容許值](#d16-三階段訓練加倍)，以 `tests.test_compact.check_derivatives` 檢查 30 組函數、雙數導數及守恆。三批資料四條曲線兩組權重合計 4,049 個低於 −10 pS 的輸出電導，固定後驗均值做五點差分複核後皆低於門檻。另獨立重算 90 組逐種子指標與 30 組彙總。
+- 解壓續訓包後以 CLI 重評與彙整已存電路紀錄，損失、逐種子指標、彙總、反相器四份 CSV 均逐位元組一致。反相器控制組沿用前輪原卡八對 792 次紀錄，新組 792 次皆收斂。固定 1.8 V 的輸出電導誤差仍約 29%，0.7 V 出現負電導的點增多。
+
 ### D16 三階段訓練加倍
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_epochs.py) `96bf31f`。[第九輪實驗與重跑方式](mos-cvae-d16-epochs.md)、[逐輪損失](figures/cvae-d16-epochs/loss.csv)、[階段最佳值](figures/cvae-d16-epochs/stages.csv)、[逐種子電性](figures/cvae-d16-epochs/seeds.csv)、[八對反相器](figures/cvae-d16-epochs/dc_trials.csv)及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_Epochs.ipynb)。

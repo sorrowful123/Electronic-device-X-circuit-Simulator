@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · D16 × 2 電導擬合權重 1**
+
+基準 `023a9d7`，程式 `c883666`。[第十輪報告](mos-cvae-d16-weight.md)、[八頁圖集](figures/cvae-d16-weight/D16-weight.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Weight.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-電導擬合權重)。僅於 `compact-ml` 提交與推送。V1.1、求解器、共用數學核心、GUI、跨模組介面未改動，涉及共用部分先討論。
+
+使用 `python -m examples.mos_cvae.d16_weight --root /tmp/d16-weight --seeds 17 18 19 --device cpu` 可重跑。新入口比較 D16 × 2 的 0.25 和 1，其他實驗維持原設定。各種子的新權重及評估資料另存 `wg1/`。三個種子、兩種極性均跑完 200 輪。原卡 1.8 V 輸出電導誤差中位數由 43.16% 降至 29.00%，新卡由 42.42% 降至 28.87%。原卡反相器未收斂從 3/792 降至 0/792。
+
+原卡 0.7 V 轉移曲線的負輸出電導點從 201 增至 283 個，電容驗證損失中位數上升 7.03%。可先檢視 0.6875 至 1.375 V 閘極偏壓的負電導，再比較兩組的 C–V 曲線。尚未決定部署模型。20270211、20270221、20270301 測試資料均已使用。全專案 289 項測試通過，已驗證函數、導數、守恆、壓縮包重評及本機 Jupyter `smoke`。雲端 Colab、GPU、Drive、`full` 與暫態電路未驗證。權重及訓練資料另行打包，未見其他待提交變更或阻塞。
+
+## 先前的 D16 三階段訓練加倍
+
 **2026-12-31 · `compact-ml` · D16 三階段訓練加倍**
 
 基準 `0b67e51`，程式 `96bf31f`。[第九輪報告](mos-cvae-d16-epochs.md)、[六頁圖集](figures/cvae-d16-epochs/D16-epochs.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Epochs.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-三階段訓練加倍)。僅在 `compact-ml` 提交與推送。V1.1、共用數學核心、求解器、GUI 及跨模組介面均未變更，涉及共用部分先討論。
