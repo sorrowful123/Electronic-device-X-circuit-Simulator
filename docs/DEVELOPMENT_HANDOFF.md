@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · 單顆 NMOS 擬合與 Sigmoid 對照**
+
+基準 `446bcee`，程式 `4f207d7`。[第十四輪報告](mos-ann-sigmoid.md)、[21 頁圖集](figures/ann-sigmoid/ANN-Sigmoid.pdf)、[Colab](../examples/mos_cvae/MOS_ANN_Sigmoid.ipynb) 和[驗證紀錄](DEVELOPMENT_STATUS.md#單顆-nmos-與-sigmoid)。提交與推送僅限 `compact-ml`。改動限神經網路實驗、測試與文件。未改動 V1.1、共用數學核心、GUI、求解器或跨模組介面，涉及共用部分先討論。
+
+固定一顆 V1.1 內在 NMOS 對照三層與九層、殘差、Sigmoid 及導數監督。三種子 108 組含多顆對照。電流、電導、電荷及電容一起訓練時，原本的 128 × 9 殘差 Tanh 綜合電流誤差 0.20%，256 × 3 Tanh 為 0.31%，同權重初值的 Sigmoid 為 1.35%。已驗證三層 Tanh 可等價換算成 Sigmoid。另構造兩顆同觀測電流但跨導不同的元件。多顆單點 CVAE 的三種架構對元件差異幅度均低估約 22%。
+
+現有 D16 基準未改。建議下一步固定 B、D 兩組 Decoder，配對比較單點與增加一筆獨立量測，確認同款差異分數和局部導數。觀測選擇與部署皆未決。79 項不同測試及本機 Jupyter `smoke` 通過，從下載包重算九份表格相同。未測雲端 Colab、GPU、其他幾何、溫度、PMOS、電路收斂及實測資料。權重與資料另行打包。無其他已知待提交變更或阻塞。
+
+## 先前的 D16 延長微調與 SIREN
+
 **2026-12-31 · `compact-ml` · D16 × 2 保留 mono、延長第二階段與更換 Decoder 隱藏層**
 
 基準 `573ec3b`，程式 `a80275c`。[第十三輪報告](mos-cvae-d16-siren.md)、[十八頁圖集](figures/cvae-d16-siren/D16-SIREN.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_SIREN.ipynb) 及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-延長微調與-siren)。所有提交與推送僅限 `compact-ml`。這次僅涉及神經網路實驗和文件。共用數學核心、GUI、求解器和跨模組介面均未變更，涉及共用部分先討論。

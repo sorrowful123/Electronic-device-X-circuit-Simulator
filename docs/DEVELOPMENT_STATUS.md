@@ -19,6 +19,15 @@
 
 ## 緊湊模型與神經網路
 
+### 單顆 NMOS 與 Sigmoid
+
+**2026-12-31 · `compact-ml`**　[訓練與選模](../examples/mos_cvae/single_device.py) `4f207d7`。[第十四輪方法與重跑方式](mos-ann-sigmoid.md)、[21 頁圖集](figures/ann-sigmoid/ANN-Sigmoid.pdf)、[分組比較](figures/ann-sigmoid/comparison.csv)、[等價換算](figures/ann-sigmoid/equivalence.csv)、[同電流案例](figures/ann-sigmoid/matched.csv)、[數值驗證](figures/ann-sigmoid/audit.csv) 及 [Colab](../examples/mos_cvae/MOS_ANN_Sigmoid.ipynb)。
+
+- `pilot` 使用 CPU 雙精度、種子 21 至 23。固定一顆 NMOS 的四種監督任務共 90 個網路，另外 18 個網路比較已知製程擾動與單點推斷。每個網路獨立更新 1,536 次。訓練、驗證及測試分別使用 1,024、192 及 516 個不重疊的偏壓。已核對 5,184 筆損失、最佳權重與排程。
+- 18 個三層 Tanh 網路換算為 Sigmoid 後，電流與電導的最大絕對差均小於 7.81 × 10⁻¹⁸，單位分別為 A、S。固定單顆完整監督時，128 × 9 殘差 Tanh 的綜合電流誤差 0.20%，額外加入單調性懲罰後負輸出電導由 80 降至 40 點，仍有局部負值。
+- 教師以 11 點檢查 Dense、Sparse 和五點差分。網路固定 z 後以 20 µV 五點差分驗證 3,402 點，電導與電容最大絕對差小於 1.94 × 10⁻¹³ S 與 3.18 × 10⁻²⁴ F，電流、電荷守恆。從解壓目錄重載 108 組權重未觸發重訓，八份結果及一份稽核 CSV 與打包內容逐位元相同。
+- `python -B -W error -m unittest discover -s tests -t . -p 'test_mos_*.py' -v` 通過 55 項。新增對照後執行 `python -B -W error -m unittest tests.test_mos_single_device tests.test_compact tests.test_compact_bench -v` 通過 28 項，扣除重複共 79 項，失敗及略過均為 0。本機 Jupyter `smoke` 完成 7 個程式格，核對 22 份來源和 67 個匯出檔。未驗證雲端、GPU、其他元件設計及電路實用性。
+
 ### D16 延長微調與 SIREN
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_siren.py) `a80275c`。[第十三輪實驗與重跑方式](mos-cvae-d16-siren.md)、[圖集](figures/cvae-d16-siren/D16-SIREN.pdf)、[微調配對](figures/cvae-d16-siren/tune.csv)、[驗證分項](figures/cvae-d16-siren/breakdown.csv)、[電性](figures/cvae-d16-siren/summary.csv)、[加密掃描](figures/cvae-d16-siren/dense.csv)、[反相器](figures/cvae-d16-siren/dc_summary.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_SIREN.ipynb)。
