@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期 2026-12-30。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
+更新日期 2026-12-31。M0、M1 與 M2 一維 CPU 版已完成，可使用[一維 Poisson 操作介面](#一維-poisson-操作介面)。短期任務看[交接](DEVELOPMENT_HANDOFF.md)，設計狀態看[決策](decisions/README.md)。
 
 ## 里程碑
 
@@ -18,6 +18,14 @@
 **其他方向**　[電路模擬器、緊湊模型與神經網路、元件模擬器](decisions/technical/TDR-0001-architecture.md)同等重要，頂層為 Mixed-Mode Simulation。本分支已完成[緊湊模型與獨立電路驗證](compact-v1.md)。[製程變異與 PyTorch 模型](decisions/scientific/SDR-0003-variation.md)、共用耦合介面待續。[雪崩崩潰](decisions/scientific/SDR-0002-pn.md)留作 MVP 後的進階挑戰。
 
 ## 緊湊模型與神經網路
+
+### CVAE 同顆元件的 16 個工作點
+
+**2026-12-31 · `compact-ml`**　[實驗程式](../examples/mos_cvae/device_batch.py) `dc7be4f`。[第八輪與重跑方式](mos-cvae-device-batch.md)、[首批資料](figures/cvae-device-batch/first_batch.csv)、[逐種子結果](figures/cvae-device-batch/seeds.csv)、[案例](figures/cvae-device-batch/example.png)、[八對反相器](figures/cvae-device-batch/pair_trials.csv)與 [Colab](../examples/mos_cvae/MOS_CVAE_Device_Batch.ipynb)。
+
+- `python -W error -m unittest discover -s tests -t . -p 'test_mos*.py' -v` 通過 38 項，失敗與跳過均為零。涵蓋實際批次、配對標籤、固定查詢的觀測波動、訓練續跑及圖表。Colab 筆記本用固定版本 34 個本機來源檔在 Jupyter CPU 跑完 `smoke` 的 7 個程式區塊，ZIP 檢查通過。
+- 三種子四個新組、兩極性合計 24 個新網路，另沿用 E 和 E_batch 的 12 個網路。寬域監督下，每批 16 顆改成一顆 16 點，掃描電流誤差由 2.14% 升至 4.36%，八對 DC 各 792 次失敗 51 與 384 次。三種子、兩極性的配對資料逐列比對集合和重數，訓練、驗證、測試與先驗參考合計 832 張卡未重複。檢查續訓與各階段最佳驗證權重、網格和掃描分數、固定查詢波動及彙整。
+- `tests.test_compact.check_derivatives` 以 36 個網路固定後驗，極性歸一的 G、D、B、S 電壓 (2, 0.7, −0.5, 0)、(2.5, 3, −0.5, 0)、(1, 0, 0, 0) V，108 組 DenseAD、SparseAD、五點差分與守恆均通過。步長 20 µV，相對容差 5 × 10⁻⁶，絕對容差 10⁻¹¹ S 與 2 × 10⁻²² F。六組各篩 98,688 點，低於 −10 pS 的 45,291 點經差分確認，V1.1 為零。
 
 ### CVAE 五種方法與組內變異損失
 

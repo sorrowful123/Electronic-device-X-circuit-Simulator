@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · 同一顆元件的 16 個工作點**
+
+基準 `d8cf70a`，程式 `dc7be4f`。[第八輪報告](mos-cvae-device-batch.md)、[圖集](figures/cvae-device-batch/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Device_Batch.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同顆元件的-16-個工作點)。CPU `pilot` 三個種子、38 項 MOS 測試、108 組導數與守恆檢查、本機 Jupyter `smoke` 完成。僅在 `compact-ml` 提交與推送。保持 V1.1、共用數學核心、GUI、求解器與跨模組介面原狀，涉及共用部分先討論。
+
+每批 16 筆各自編碼，未知製程參數未供訓練。寬域監督下，混合 16 顆 M16 和同一顆 16 點 D16 的掃描電流誤差為 2.14%、4.36%，掃描差異分數為 0.597、0.348，八對反相器各 792 次失敗 51、384 次。同點重建由 M1 的 10.04% 降至 D1 的 8.50%。保留混合元件配寬域監督作研究基準，未決定部署模型。
+
+建議下一步凍結 M16，比較單點和同顆多點的後驗估計，並看同顆波動和元件間差異能否同時改善。本輪未共用 z，未做跨列一致性訓練。測試種子 20270211 已看過，後續調整另留新卡。原始圖集與 Colab 預設只計第一對，八對見 `pair_trials.csv`。未重跑全專案測試，雲端 Colab、GPU、Drive、`full`、真實製程及正式電路整合未驗證。未見其他待提交變更或阻塞。
+
+## 先前的 CVAE 五種訓練方法
+
 **2026-12-30 · `compact-ml` · 五種 E 訓練方法比較**
 
 基準 `5a8b644`，程式 `4a0e720`。[第七輪報告](mos-cvae-variation.md)、[圖集](figures/cvae-variation/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Variation.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-五種方法與組內變異損失)。CPU `pilot` 三個種子完成，34 項 MOS 測試、90 組導數與守恆、本機 Jupyter `smoke` 通過。V1.1、求解器、GUI、共用數學核心及跨模組介面保持原狀。未見其他待提交變更或阻塞。提交推送限 `compact-ml`，涉及共用核心、GUI 或跨模組介面先討論。
