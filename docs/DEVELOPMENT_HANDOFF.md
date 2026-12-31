@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · D16 × 2 保留 mono、延長第二階段與更換 Decoder 隱藏層**
+
+基準 `573ec3b`，程式 `a80275c`。[第十三輪報告](mos-cvae-d16-siren.md)、[十八頁圖集](figures/cvae-d16-siren/D16-SIREN.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_SIREN.ipynb) 及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-延長微調與-siren)。所有提交與推送僅限 `compact-ml`。這次僅涉及神經網路實驗和文件。共用數學核心、GUI、求解器和跨模組介面均未變更，涉及共用部分先討論。
+
+三組保留 mono 25、電導權重 1、無 L2。Tanh 只改第二階段 20 → 60 輪，12 對末段驗證損失均降低。長版 SIREN 的九個隱藏層採正弦及配套初始化，維持線性輸出層、電流電荷轉換與殘差。新卡 `20270331` 已用過。E0 SIREN 低壓跨導誤差最低，但新卡反相器失敗 109/792。E0 Tanh 60 在兩批均為 0/792，1.8 V 負電導點卻增至 490/4800。
+
+建議下一輪先用 E0 Tanh 60 搭配未用過的訓練種子複查高偏壓負電導和反相器，保留 Tanh 20 對照。若要繼續 SIREN，可單獨降低首層頻率。部署組合未定。全專案 299 項測試與本機 Jupyter `smoke` 通過。Colab 雲端、GPU、Drive、`full`、暫態及實測元件未驗證。權重、資料和續訓狀態另行打包。無其他已知待提交變更或阻塞。
+
+## 先前的 D16 單調性與 L2
+
 **2026-12-31 · `compact-ml` · D16 × 2 移除 mono、加入 L2 與延長微調**
 
 基準 `14835cc`，程式 `ff55a32`。[第十二輪實驗及重跑方式](mos-cvae-d16-l2.md)、[十二頁圖集](figures/cvae-d16-l2/D16-L2.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_L2.ipynb) 及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-單調性與-l2)。提交與推送只限 `compact-ml`。未修改 V1.1、求解器、共用數學核心、GUI 或跨模組介面，涉及共用部分先討論。

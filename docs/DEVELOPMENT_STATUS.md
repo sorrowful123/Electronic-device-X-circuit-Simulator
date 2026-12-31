@@ -19,6 +19,16 @@
 
 ## 緊湊模型與神經網路
 
+### D16 延長微調與 SIREN
+
+**2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_siren.py) `a80275c`。[第十三輪實驗與重跑方式](mos-cvae-d16-siren.md)、[圖集](figures/cvae-d16-siren/D16-SIREN.pdf)、[微調配對](figures/cvae-d16-siren/tune.csv)、[驗證分項](figures/cvae-d16-siren/breakdown.csv)、[電性](figures/cvae-d16-siren/summary.csv)、[加密掃描](figures/cvae-d16-siren/dense.csv)、[反相器](figures/cvae-d16-siren/dc_summary.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_SIREN.ipynb)。
+
+- `pilot` 使用 V1.1 合成的 448 張相異參數卡，沿用種子 17、18、19 的 12 個控制網路並訓練 24 個新網路。兩個 Tanh 組共用初訓，長版在第二階段另抽 40 輪並重排餘弦衰減，第三階段維持配對。SIREN 從頭訓練。已核對 8,160 筆歷程的損失、階段長度、學習率及選模紀錄。
+- 12 對長版 Tanh 末段驗證總損失與電導項均降低。SIREN 與長版 Tanh 相比，總損失改善 0 對，電導項改善 1 對。新卡 E0 的 0.05 V 跨導誤差由長版 Tanh 的 11.48% 降至 SIREN 的 7.28%，1.8 V 輸出電導誤差由 25.56% 升至 34.33%。
+- 檢查 24 個新網路共 120 個偏壓點的函數值、導數及守恆。三批電性掃描中 23,620 個低於 −10 pS 的輸出電導均由 20 µV 五點差分複核。另在新卡逐設計將 25 點加密為 193 點，檢查原取樣點與總變差。
+- 兩批反相器共 15,840 次 DC 求解，含 V1.1 及九組網路組合。880 次未收斂，其中 876 次為二週期。未收斂末兩步的 1,760 筆總斜率與五點差分的最大絕對差小於 1.93 × 10⁻¹³ S。用種子 17 原卡第一對元件獨立重跑三組，逐步紀錄一致。
+- CPU 雙精度。`python -B -W error -m unittest discover -v` 通過 299 項，失敗及略過均為 0。本機 Jupyter `smoke` 執行 7 個程式格，核對 39 份來源檔及匯出包。未測雲端 Colab、GPU、Drive、`full`、暫態和量測資料。
+
 ### D16 單調性與 L2
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_l2.py) `ff55a32`。[第十二輪實驗與重跑方式](mos-cvae-d16-l2.md)、[圖集](figures/cvae-d16-l2/D16-L2.pdf)、[微調配對](figures/cvae-d16-l2/tune.csv)、[電性](figures/cvae-d16-l2/summary.csv)、[負電導](figures/cvae-d16-l2/risk.csv)、[反相器](figures/cvae-d16-l2/dc_summary.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_L2.ipynb)。
