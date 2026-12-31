@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · compact-ml · 輸出電導監督**
+
+從 0dbe1af 接續，程式及測試 40eeb0b。[第二十輪](mos-curve-gds.md) · [七頁圖表](figures/curve-gds/MOS-gds25.pdf) · [Colab](../examples/mos_cvae/MOS_Curve_gds25.ipynb) · [驗證](DEVELOPMENT_STATUS.md#輸出電導損失權重-25)。提交推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
+
+固定第十九輪 VAE。原始初始化直接加權會退步。將輸出層初始偏置減 3 後，八條組配對比較權重 0 和 25，未見掃描電導 RMSE 從 103.30 降到 51.41 µS。仍有 10.05% 負電導，集中於汲壓 0.7 V。可先檢查該區域的標籤尺度與取樣，再決定是否調整損失或改用單調輸出。尚未選定部署架構。
+
+76 項測試通過，本機 CPU 筆記本 smoke 完成。權重及陣列附交付 ZIP，Git 保存資料表與重跑流程。未測 GPU、實測或電路收斂。無其他已知變更或阻塞。
+
+## 先前的兩階段架構
+
 **2026-12-31 · `compact-ml` · 兩條轉移曲線、三維 VAE 與獨立 ANN**
 
 從 `7997cfd` 接續，程式與測試 `24676b9`。[第十九輪](mos-curve-vae.md) · [六頁圖表](figures/curve-vae/MOS-Curve-VAE.pdf) · [Colab](../examples/mos_cvae/MOS_Curve_VAE.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#兩條轉移曲線與獨立-ann)。提交推送限本分支，涉及共用數學核心、GUI 或跨模組介面須先討論。
