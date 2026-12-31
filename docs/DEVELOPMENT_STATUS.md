@@ -19,6 +19,14 @@
 
 ## 緊湊模型與神經網路
 
+### D16 單調性與 L2
+
+**2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_l2.py) `ff55a32`。[第十二輪實驗與重跑方式](mos-cvae-d16-l2.md)、[圖集](figures/cvae-d16-l2/D16-L2.pdf)、[微調配對](figures/cvae-d16-l2/tune.csv)、[電性](figures/cvae-d16-l2/summary.csv)、[負電導](figures/cvae-d16-l2/risk.csv)、[反相器](figures/cvae-d16-l2/dc_summary.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_L2.ipynb)。
+
+- **設計與結果**　V1.1 `pilot`、CPU 雙精度、448 張相異參數卡。兩種 Encoder、兩種極性、種子 17 至 19、四種設定。沿用前輪 12 個控制模型，新增 36 個。訓練與驗證共 10,080 筆逐輪紀錄，兩個 L2 組共用初訓。第二階段從 20 改為 60 輪後，12 對末段最佳驗證損失中位數下降 17.19%。E2 新卡反相器從短版 0 次失敗增至長版 67 次，兩組各 792 次。
+- **數值驗證**　檢查三階段權重、最佳輪、學習率、損失分解、180 組端點偏導與守恆。重算 360 筆逐種子電性和 120 筆摘要。三批掃描共 25,227 個低於 −10 pS 的輸出電導點，汲極電壓步距 20 µV 的五點差分均確認。20,592 次反相器 DC 檢查含 1,474 次未收斂，其中 1,473 次為二週期振盪。失敗末兩步共 2,948 點的總電流斜率和差分最大絕對誤差為 6.41 × 10⁻¹⁴ S。
+- **測試**　`python -B -W error -m unittest discover -v` 執行 296 項，全數通過，無失敗或跳過。本機 Jupyter CPU `smoke` 執行 7 個程式區塊並驗證 81 個輸出檔。解壓三個續訓包，以報告中的指令省略 `--dc` 重評，48 個末段權重檔均未改寫，`loss`、`stages`、`summary`、`seeds`、`variation`、`designs`、`prior` 七份 CSV 逐位元組相同。尚未驗證 GPU、雲端 Colab、Drive、`full`、暫態及實測元件。
+
 ### D16 加寬 Encoder
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/d16_encoder.py) `e37afea`。[第十一輪實驗與重跑方式](mos-cvae-d16-encoder.md)、[九頁報告](figures/cvae-d16-encoder/D16-encoder.pdf)、[元件差異](figures/cvae-d16-encoder/variation.csv)、[逐輪損失](figures/cvae-d16-encoder/loss.csv)、[電性](figures/cvae-d16-encoder/summary.csv)、[振盪與差分](figures/cvae-d16-encoder/cycle.csv)及 [Colab](../examples/mos_cvae/MOS_CVAE_D16_Encoder.ipynb)。

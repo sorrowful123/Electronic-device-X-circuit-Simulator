@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · D16 × 2 移除 mono、加入 L2 與延長微調**
+
+基準 `14835cc`，程式 `ff55a32`。[第十二輪實驗及重跑方式](mos-cvae-d16-l2.md)、[十二頁圖集](figures/cvae-d16-l2/D16-L2.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_L2.ipynb) 及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-單調性與-l2)。提交與推送只限 `compact-ml`。未修改 V1.1、求解器、共用數學核心、GUI 或跨模組介面，涉及共用部分先討論。
+
+沿用 E0、E2 和電導權重 1，依序比較原版、移除 mono、再加 0.00005 倍權重 L2 範數、再延長第二階段至 60 輪。12 對長短版的最終驗證損失都下降。本輪新卡 `20270321` 已用過。E2 長版低壓跨導誤差降至 9.62%，同設計電流差異分數降至 0.7014，新卡反相器失敗 67/792 次，均屬種子 18。原版 E0 和原版 E2 NMOS 搭 E0 PMOS 的兩批反相器全數收斂。
+
+保留原版 E0 作基準，三個新組供研究。建議下一輪保留 mono，只改微調排程，加未用過的訓練種子檢查局部負電導與收斂。尚未決定部署組合。全專案 296 項測試及本機 Jupyter `smoke` 通過。雲端 Colab、GPU、Drive、`full`、暫態及實測元件未驗證。資料和權重另行打包。未見其他待提交變更或阻塞。
+
+## 先前的 D16 Encoder 加寬
+
 **2026-12-31 · `compact-ml` · D16 × 2 加寬 Encoder**
 
 基準 `ff8ae7b`，程式 `e37afea`。[第十一輪實驗、圖表與重跑方式](mos-cvae-d16-encoder.md)、[九頁圖集](figures/cvae-d16-encoder/D16-encoder.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Encoder.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-加寬-encoder)。僅在 `compact-ml` 提交及推送。V1.1、求解器、共用數學核心、GUI 和跨模組介面未改動，涉及共用部分先討論。
