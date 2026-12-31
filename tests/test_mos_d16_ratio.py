@@ -13,6 +13,19 @@ from examples.mos_cvae import d16_ratio as exp, model, train
 
 
 class RatioTest(unittest.TestCase):
+    def test_near_threshold_polarity_and_counts(self):
+        from examples.mos_cvae.d16_ratio_report import local_curves
+        v = np.zeros((2, 12, 4))
+        v[:, 3:6, 0] = [[0., 1., 2.], [0., -1., -2.]]
+        v[:, 3:6, 1] = np.array([[.7], [-.7]])
+        g = np.ones((2, 12, 25))*1.e-6
+        a = dict(group=np.array([0, 4]), v=v, ref=g, **{m: g.copy() for m in exp.ARMS})
+        a["ratio"][1, 4, 6] *= -3
+        rows = list(local_curves([a, a]))
+        r = next(row for row in rows if row["model"] == "ratio" and row["polarity"] == "P"
+                 and row["abs_VGS"] == 1.)
+        self.assertEqual((r["negative"], r["points"], r["median_uS"]), (2, 2, -3.))
+
     def test_all_sweeps_per_polarity(self):
         from examples.mos_cvae.d16_ratio_report import metrics
         ref = np.ones((2, 4, 25))*1.e-6

@@ -220,6 +220,53 @@ def losses(rows):
     return fig
 
 
+def local_curves(raw):
+    """Decompose the signed slope at 0.7 V. Average terms so their sum is exact."""
+    n = raw[0]["v"].shape[1]//4
+    for label, sign in (("N", 1), ("P", -1)):
+        for name in ("ref", *exp.ARMS):
+            for j in range(n, 2*n):
+                terms = []
+                for sample in raw:
+                    mask = sample["v"][:, j, 1]*sign > 0.
+                    voltage = sample["v"][mask, j]
+                    vg = sign*(voltage[:, 0]-voltage[:, 3])
+                    vd = voltage[:, 1]-voltage[:, 3]
+                    np.testing.assert_allclose(sign*vd, .7)
+                    y = sample[name][mask, j]
+                    terms.append(np.stack([vg, y[:, 0]/vd, y[:, 6]]))
+                x, conductance, gds = np.concatenate(terms, axis=1)
+                np.testing.assert_allclose(x, x[0])
+                yield dict(polarity=label, model=name, abs_VGS=x[0], points=len(gds),
+                           negative=int((gds < -1.e-11).sum()), below_1uS=int((gds < -1.e-6).sum()),
+                           median_uS=np.median(gds)*1.e6, mean_uS=gds.mean()*1.e6,
+                           ID_over_VDS_uS=conductance.mean()*1.e6,
+                           remainder_uS=(gds-conductance).mean()*1.e6)
+
+
+def zoom(rows):
+    fig, axes = page(7, "汲壓 0.7 V 附近的負電導集中在哪裡？",
+                     "上排為各閘壓的輸出電導中位數。下排為低於 −1 µS 的比例，排除接近零的微小負值。",
+                     "每個閘壓合併所有幾何尺寸、測試元件與訓練種子。灰色虛線標示零電導，圓點為取樣位置。")
+    for i, ax in enumerate(axes):
+        label = ("N", "P")[i % 2]
+        for k, name in enumerate(("ref", *exp.ARMS)):
+            use = [r for r in rows if r["polarity"] == label and r["model"] == name
+                   and .6 <= r["abs_VGS"] <= 1.77]
+            x = [r["abs_VGS"] for r in use]
+            y = [r["median_uS"] if i < 2 else 100*r["below_1uS"]/r["points"] for r in use]
+            ax.plot(x, y, color=COLORS[k], ls=STYLES[k], lw=2., marker="o", ms=4)
+        if i < 2:
+            ax.axhline(0., color=MUTED, ls="--", lw=.8, zorder=0)
+        else:
+            ax.set_ylim(-4, 104)
+        ax.set_xlim(x[0]-.02, x[-1]+.02)
+        ax.set_title(label+"MOS    |VDS| = 0.7 V", color=INK, loc="left", fontsize=12)
+        ax.set_xlabel("|VGS|  (V)")
+        ax.set_ylabel("$g_{ds}$  (µS)" if i < 2 else "比例  (%)")
+    return fig
+
+
 def export(dest, tables, seeds):
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
@@ -228,6 +275,8 @@ def export(dest, tables, seeds):
     for seed in seeds:
         with np.load(dest.parent/f"s{seed}"/"new.npz") as f:
             raw.append(dict(f))
+    local = list(local_curves(raw))
+    train.write_csv(dest/"local.csv", local)
     installed = set(font_manager.get_font_names())
     names = ["Noto Sans CJK "+lang for lang in ("TC", "JP", "SC")]
     font = next((f for f in names if f in installed), None)
@@ -241,7 +290,8 @@ def export(dest, tables, seeds):
                           ("output", curves(4, raw, [0, 4], True)),
                           ("loss", losses(tables["history"])),
                           ("diagnostics", overview(tables["pooled"], len(raw[0]["uid"]),
-                                                   len(seeds), diagnostics=True))):
+                                                   len(seeds), diagnostics=True)),
+                          ("zoom", zoom(local))):
             pdf.savefig(fig)
             fig.savefig(dest/(name+".png"), dpi=130)
             plt.close(fig)
