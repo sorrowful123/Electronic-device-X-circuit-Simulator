@@ -25,6 +25,9 @@ ARMS = {
 }
 TASKS = {"I": "ABCDEFGHJ", "II": "ABCDEFGHJ", "III": "ABCDEFGHJ",
          "M": "BDG", "IV": "BDG", "V": "BDG"}
+# The paired observation experiment has its own entry point and report.
+GM_TASK = "Vgm"
+GM_ARMS = ("B", "D")
 SPLITS = ("train", "val", "test")
 SWEEPS = ("low", "mid", "high", "out")
 # Each case starts from scratch. Each row in a family shares the same bias grid.
@@ -59,20 +62,49 @@ def samples(root, profile, split, family):
         a = np.zeros((1, 2))
         if family:
             a = np.random.default_rng([20270401, i]).normal(size=(SIZES[profile][1][i], 2))
-        v = np.vstack((ANCHOR, biases(profile, split)))
-        base = data.MOS("n")
-        rows = []
-        with threadpool_limits(limits=1, user_api="blas"):
-            for u, w in a:
-                card = data.card(0, base.reference+.01*u, base.mu0*math.exp(.05*w))
-                raw = data.labels(card, v)
-                rows.append(dict(c=data.conditions(0)[1:], anchor=raw["y"][0, 1],
-                                 **{k: x[1:] for k, x in raw.items()}))
-        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as f:
-            np.savez(f, a=a, **{k: np.stack([r[k] for r in rows]) for k in rows[0]})
-        Path(f.name).replace(path)
+        _write_samples(path, a, biases(profile, split))
+    return _read_samples(path)
+
+
+def _card(u, w):
+    base = data.MOS("n")
+    return data.card(0, base.reference+.01*u, base.mu0*math.exp(.05*w))
+
+
+def _write_samples(path, a, points):
+    v = np.vstack((ANCHOR, points))
+    rows = []
+    with threadpool_limits(limits=1, user_api="blas"):
+        for u, w in a:
+            raw = data.labels(_card(u, w), v)
+            rows.append(dict(c=data.conditions(0)[1:], anchor=raw["y"][0, 1],
+                             **{k: x[1:] for k, x in raw.items()}))
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        np.savez(f, a=a, **{k: np.stack([r[k] for r in rows]) for k in rows[0]})
+    Path(f.name).replace(path)
+
+
+def _read_samples(path):
     with np.load(path, allow_pickle=False) as f:
         return {k: torch.from_numpy(f[k]) for k in f.files}
+
+
+def with_anchor_gm(batch):
+    """Recreate only the fixed observation from the original V1.1 card.
+
+    Round 14 cached ID but no derivative at the anchor. Check device alignment
+    before dropping the two privileged coordinates. No query labels are read.
+    """
+    gm = []
+    with threadpool_limits(limits=1, user_api="blas"):
+        for (u, w), observed in zip(batch["a"].numpy(), batch["anchor"], strict=True):
+            raw = data.labels(_card(u, w), np.array([ANCHOR]))
+            if not math.isclose(raw["y"][0, 1], float(observed),
+                                rel_tol=1e-12, abs_tol=1e-18):
+                raise ValueError("Anchor current and card do not match")
+            gm.append(raw["j"][0, 1, 0])
+    return dict(anchor_gm=batch["anchor"].new_tensor(gm),
+                **{k: v for k, v in batch.items() if k != "a"})
 
 
 class _Sigmoid(model.Decoder):
@@ -94,6 +126,18 @@ class Experiment(nn.Module):
 
 @torch.no_grad()
 def build(arm, task, seed):
+    if task == GM_TASK and arm in GM_ARMS:
+        net = build(arm, "V", seed)
+        net.task = task
+        # Add one trainable column. Preserve all paired draws and initial outputs.
+        first = net.encoder[0]
+        with torch.random.fork_rng(devices=[]):
+            wide = nn.Linear(8, first.out_features, dtype=first.weight.dtype)
+        wide.weight[:, :7].copy_(first.weight)
+        wide.weight[:, 7].zero_()
+        wide.bias.copy_(first.bias)
+        net.encoder[0] = wide
+        return net
     if task not in TASKS or arm not in ARMS:
         raise ValueError("Unknown experiment")
     if arm == "J":
@@ -120,9 +164,13 @@ def scales(batch):
         return a.square().mean((0, 1)).sqrt().clamp_min(floor)
     y, j = batch["y"], batch["j"]
     x = torch.asinh(batch["anchor"]/1e-12)
-    return dict(i=rms(y[..., 1], 1e-12), q=rms(y[..., 4:], 1e-22),
-                g=rms(j[..., 1, :], 1e-12), cap=rms(j[..., 4:, :], 1e-22),
-                mean=x.mean(), std=x.std(unbiased=False).clamp_min(1e-6))
+    stats = dict(i=rms(y[..., 1], 1e-12), q=rms(y[..., 4:], 1e-22),
+                 g=rms(j[..., 1, :], 1e-12), cap=rms(j[..., 4:, :], 1e-22),
+                 mean=x.mean(), std=x.std(unbiased=False).clamp_min(1e-6))
+    if "anchor_gm" in batch:
+        g = batch["anchor_gm"]
+        stats.update(gm_mean=g.mean(), gm_std=g.std(unbiased=False).clamp_min(1e-12))
+    return stats
 
 
 def latent(net, b, sc, noise=None):
@@ -130,12 +178,16 @@ def latent(net, b, sc, noise=None):
     c = b["c"]
     if net.task == "IV":
         return torch.cat((b["a"], torch.zeros_like(c)), -1), None
-    if net.task != "V":
+    if net.task not in ("V", GM_TASK):
         return c.new_zeros(len(c), 4), None
     x = (torch.asinh(b["anchor"]/1e-12)-sc["mean"])/sc["std"]
     vg, vd, vsb, temp = ANCHOR
     conditions = c.new_tensor([vg/3.3, vd/3.3, -vsb/3.3, temp/data.T0]).expand(len(c), -1)
-    mu, logvar = net.encoder(torch.cat((x[:, None], conditions, c), -1)).chunk(2, -1)
+    features = [x[:, None], conditions, c]
+    if net.task == GM_TASK:
+        gm = (b["anchor_gm"]-sc["gm_mean"])/sc["gm_std"]
+        features.append(gm[:, None])
+    mu, logvar = net.encoder(torch.cat(features, -1)).chunk(2, -1)
     logvar = logvar.clamp(-16., 8.)
     z = mu if noise is None else mu + noise*torch.exp(.5*logvar)
     return z, .5*(mu.square()+logvar.exp()-1.-logvar).sum(-1).mean()
@@ -178,7 +230,7 @@ def batches(b, seed, steps, device):
             order = torch.randperm(points, generator=rng).reshape(-1, size).to(device)
         ix = order[k % len(order)].reshape(devices, -1)
         rows = torch.randperm(n, generator=rng)[:devices].to(device)
-        yield {key: val[rows] if key in ("c", "a", "anchor") else val[rows[:, None], ix]
+        yield {key: val[rows] if key in ("c", "a", "anchor", "anchor_gm") else val[rows[:, None], ix]
                for key, val in b.items()}
 
 
@@ -192,7 +244,7 @@ def restore(path, device="cpu"):
 
 
 def fit(root, profile, task, arm, seed, device="cpu"):
-    if arm not in TASKS[task]:
+    if arm not in (GM_ARMS if task == GM_TASK else TASKS[task]):
         raise ValueError("Not in the paired design")
     path = Path(root)/VERSION/profile/f"s{seed}"/f"{task}-{arm}.pt"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -205,7 +257,9 @@ def fit(root, profile, task, arm, seed, device="cpu"):
         return path
 
     def read(split):
-        raw = samples(root, profile, split, task in ("IV", "V"))
+        raw = samples(root, profile, split, task in ("IV", "V", GM_TASK))
+        if task == GM_TASK:
+            raw = with_anchor_gm(raw)
         return {k: v.to(device) for k, v in raw.items()}
 
     tr, val = read("train"), read("val")
@@ -217,7 +271,7 @@ def fit(root, profile, task, arm, seed, device="cpu"):
     best, history, running = math.inf, [], 0.
     for step, batch in enumerate(batches(tr, seed, steps, device), 1):
         noise = None
-        if task == "V":
+        if task in ("V", GM_TASK):
             noise = torch.randn((len(batch["c"]), 4), dtype=torch.float64, generator=rng).to(device)
         opt.zero_grad(set_to_none=True)
         terms = loss(net, batch, sc, training=True, noise=noise, beta=1e-4*min(1., 5*step/steps))
