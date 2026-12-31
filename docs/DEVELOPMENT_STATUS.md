@@ -21,7 +21,7 @@
 
 ### Golden Sample 的量測假設
 
-**2026-12-31 · compact-ml**　[SDR-0003](decisions/scientific/SDR-0003-variation.md#golden-sample-的共享製程參數) 已確認同一份 Golden Sample 的 I–V、C–V 分開量測且共享製程參數。只更新建模假設，尚未變更第二十一輪的資料產生與訓練流程。
+**2026-12-31 · compact-ml**　[SDR-0003](decisions/scientific/SDR-0003-variation.md#golden-sample-的共享製程參數) 已確認同一份 Golden Sample 的 I–V、C–V 分開量測且共享製程參數。不同份樣本仍有製程差異，工程上取平均作代表值。平均量測值或萃取參數仍待確認。僅更新文件，可用 `git diff --check 32f5798 HEAD` 檢查格式，未更動第二十一輪的資料產生與訓練流程。
 
 ### 原 CVAE 的三項電導權重
 
