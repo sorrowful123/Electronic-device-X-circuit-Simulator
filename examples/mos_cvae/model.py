@@ -74,6 +74,9 @@ class Decoder(nn.Module):
         # None keeps the state of all original tanh checkpoints unchanged.
         self.register_buffer("siren_omega", None)
 
+    def _activate(self, k, u):
+        return torch.tanh(u) if self.siren_omega is None else torch.sin(self.siren_omega[k]*u)
+
     def forward(self, z, c, v, temp, gates=None):
         vg, vd, vb, vs = v.unbind(-1)
         sign = self.polarity or c[:, 0:1]
@@ -86,7 +89,7 @@ class Decoder(nn.Module):
             if self.residual and k % 2:
                 skip = x
             u = layer(x)
-            x = torch.tanh(u) if self.siren_omega is None else torch.sin(self.siren_omega[k]*u)
+            x = self._activate(k, u)
             if gates is not None:
                 x = x * gates[k]  # Shared across all devices and operating points.
             if self.residual and k > 0 and k % 2 == 0:
