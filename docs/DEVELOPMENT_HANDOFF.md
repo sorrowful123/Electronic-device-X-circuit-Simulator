@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · 兩條轉移曲線、三維 VAE 與獨立 ANN**
+
+從 `7997cfd` 接續，程式與測試 `24676b9`。[第十九輪](mos-curve-vae.md) · [六頁圖表](figures/curve-vae/MOS-Curve-VAE.pdf) · [Colab](../examples/mos_cvae/MOS_Curve_VAE.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#兩條轉移曲線與獨立-ann)。提交推送限本分支，涉及共用數學核心、GUI 或跨模組介面須先討論。
+
+以 V1.1 多顆合成 NMOS 測試 Choi 等人的兩階段架構。兩條轉移曲線足以辨識本批元件的大部分變異，獨立 ANN 則需要更多汲壓資料。八條組在新偏壓的電流誤差較小，仍有負電導與生成偏差。可固定兩條曲線的 Encoder 與八條曲線的 ANN 訓練資料，比較原公式和第十七輪 E 的單調輸出，另查源汲交換。未決定部署架構。
+
+70 項測試通過。本機 CPU 筆記本 smoke 完成。完整三種子權重及陣列在交付 ZIP，Git 保存重跑方式與各項數值。未驗證實測、GPU 或電路模擬，無其他已知變更或阻塞。
+
+## 先前的隱藏層比較
+
 **2026-12-31 · `compact-ml` · 單顆 NMOS 的 Tanh 與 SiLU 對照**
 
 從 `ee654c0` 接續，程式與測試 `bf65829`。[第十八輪](mos-ann-silu.md) · [10 頁圖表](figures/ann-silu/ANN-SiLU.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_SiLU.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#單顆-ann-的-silu-對照)。提交推送限本分支。共用數學核心、GUI 與跨模組介面修改須先討論。
