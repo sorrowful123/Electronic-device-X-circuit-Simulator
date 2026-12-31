@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · D16 三階段訓練加倍**
+
+基準 `0b67e51`，程式 `96bf31f`。[第九輪報告](mos-cvae-d16-epochs.md)、[六頁圖集](figures/cvae-d16-epochs/D16-epochs.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_D16_Epochs.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#d16-三階段訓練加倍)。僅在 `compact-ml` 提交與推送。V1.1、共用數學核心、求解器、GUI 及跨模組介面均未變更，涉及共用部分先討論。
+
+保留 D16、M16，另訓練 `device16x2`。CPU `pilot` 種子 17、18、19 分極性共六個網路，120 / 20 / 60 輪，末段最佳驗證損失中位數由 0.05823 降至 0.01912。原卡與新卡電流誤差均約減半，八對反相器未收斂由 384 降至 3 次。固定汲極偏壓 1.8 V 的輸出電導誤差中位數仍超過 40%。兩批測試種子 20270211、20270221 都已用過，後續調參另留新卡。
+
+目前尚未證實資料異質性是主因。若要判別分批影響，下一步可用相同 1,200 次更新對照 M16。若優先處理電性，先檢視 1.8 V 的輸出電導和 0.05 V 的跨導。尚未選定部署版。權重與訓練資料另打包，倉庫只收錄程式、圖表、紀錄和重跑方法。41 項 MOS 測試通過，已核對壓縮包重新評估結果、30 組導數與守恆及本機 Jupyter `smoke`。雲端 Colab、GPU、Drive、`full` 及正式電路整合未驗證。未見其他待提交變更或阻塞。
+
+## 先前的 CVAE 同顆元件分批
+
 **2026-12-31 · `compact-ml` · 同一顆元件的 16 個工作點**
 
 基準 `d8cf70a`，程式 `dc7be4f`。[第八輪報告](mos-cvae-device-batch.md)、[圖集](figures/cvae-device-batch/report.pdf)、[Colab](../examples/mos_cvae/MOS_CVAE_Device_Batch.ipynb)及[驗證紀錄](DEVELOPMENT_STATUS.md#cvae-同顆元件的-16-個工作點)。CPU `pilot` 三個種子、38 項 MOS 測試、108 組導數與守恆檢查、本機 Jupyter `smoke` 完成。僅在 `compact-ml` 提交與推送。保持 V1.1、共用數學核心、GUI、求解器與跨模組介面原狀，涉及共用部分先討論。
