@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · compact-ml · 原 CVAE 的三項電導權重**
+
+從 8f31a93 接續。訓練與檢查 ad7b88c，局部電導分解及圖表 3da0bbc。[第二十一輪](mos-cvae-d16-ratio.md) · [七頁圖表](figures/cvae-d16-ratio/CVAE-Weights.pdf) · [反相器迭代](figures/cvae-d16-ratio/newton.png) · [Colab](../examples/mos_cvae/MOS_CVAE_D16_Ratio.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#原-cvae-的三項電導權重)。所有提交與推送限本分支，共用數學核心、GUI 與跨模組介面修改前須先討論。
+
+延續第十三輪 D16 E0 Tanh 60，保留單調性、電荷與電容。固定比例及各極性重算均降低整體跨導與輸出電導誤差，但在汲壓大小 0.7 V、閘壓大小 1.375 V 出現系統性負電導。反相器 99 次求解分別失敗 3、5 次，權重和降至 1 仍有 1 次失敗。原版 0 次，未改預設。可先補三端等權且相同總強度的對照，再檢查小斜率的損失尺度和新的元件抽樣。未選定正式模型。
+
+106 項 MOS 測試及 7 項 Bench 測試通過。CPU 筆記本小規模續跑及封存檢查完成。完整權重、陣列及歷程隨 ZIP 交付，Git 保存程式、數據摘要和圖表。尚未實測 GPU、實際製程或跨電路收斂。無其他已知工作區變更或阻塞。
+
+## 先前的輸出電導監督
+
 **2026-12-31 · compact-ml · 輸出電導監督**
 
 從 0dbe1af 接續，程式及測試 40eeb0b。[第二十輪](mos-curve-gds.md) · [七頁圖表](figures/curve-gds/MOS-gds25.pdf) · [Colab](../examples/mos_cvae/MOS_Curve_gds25.ipynb) · [驗證](DEVELOPMENT_STATUS.md#輸出電導損失權重-25)。提交推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
