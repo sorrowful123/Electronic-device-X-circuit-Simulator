@@ -70,8 +70,8 @@ def learning(logs, by_phase=False):
     return fig
 
 
-def transfer(runs, group, draw="original"):
-    curves = {k: [] for k in ("ref", *ARMS)}
+def transfer(runs, group, draw="original", *, arms=ARMS, labels=LABELS):
+    curves = {k: [] for k in ("ref", *arms)}
     for folder in runs.values():
         with np.load(folder/(draw+".npz")) as archive:
             mask = archive["group"] == group
@@ -86,7 +86,7 @@ def transfer(runs, group, draw="original"):
             ax = axes[row, col]
             heading(ax, f"{KEYS[k]}   /   |VDS| = {v[ix[0], 1]:g} V")
             ax.axhline(0., color=SUB, lw=.7)
-            for arm, color, name in zip(curves, (INK, *COLORS), ("V1.1", *LABELS)):
+            for arm, color, name in zip(curves, (INK, *COLORS), ("V1.1", *labels)):
                 y = np.median(curves[arm], axis=0)[ix, k]*factor
                 ax.plot(v[ix, 0], y, label=name, color=color,
                         lw=2.8 if arm == "ref" else 1.8, ls="--" if arm == "mixed16" else "-")
@@ -96,22 +96,21 @@ def transfer(runs, group, draw="original"):
     return fig
 
 
-def export(paths, dest):
+def aggregate(paths, arms):
     runs, common = {}, None
     for path in map(Path, paths):
         meta = json.loads((path/"epochs.json").read_text())
         seed = meta["config"].pop("train_seed")
-        if seed in runs or meta["arms"] != list(ARMS) or (common is not None and meta != common):
+        if seed in runs or meta["arms"] != list(arms) or (common is not None and meta != common):
             raise ValueError("Use distinct seeds with matching settings")
         runs[seed], common = path, meta
     if not runs:
         raise ValueError("No completed runs")
-    logs, stages = histories(runs)
     raw = [r for path in runs.values() for r in read_rows(path, "scores.csv")]
     summary = []
     for draw in common["draws"]:
         for name in SWEEPS:
-            for arm in ARMS:
+            for arm in arms:
                 subset = [r for r in raw if (r["draw"], r["sweep"], r["model"]) == (draw, name, arm)]
                 if len(subset) != len(runs) or {int(r["seed"]) for r in subset} != set(runs):
                     raise ValueError("Missing or duplicate scores")
@@ -120,6 +119,12 @@ def export(paths, dest):
                     values = [float(r[key]) for r in subset]
                     row[key] = int(sum(values)) if key in ("negative", "points") else np.median(values)
                 summary.append(row)
+    return runs, raw, summary
+
+
+def export(paths, dest):
+    runs, raw, summary = aggregate(paths, ARMS)
+    logs, stages = histories(runs)
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     for file, rows in (("loss", logs), ("stages", stages), ("seeds", raw), ("summary", summary)):

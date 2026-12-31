@@ -87,9 +87,13 @@ def score(group, truth, pred):
 
 
 def measure(root, out, cfg, device="cpu"):
-    models = load(out, cfg, device)
+    return measure_models(root, out, cfg, device, load(out, cfg, device), draws(cfg))
+
+
+def measure_models(root, out, cfg, device, models, test_draws):
+    """Evaluate matched decoders on the same cards and save all four sweeps."""
     rows = []
-    for tag, seed in draws(cfg).items():
+    for tag, seed in test_draws.items():
         cards = data.read(root, cfg.profile, seed, "test")
         curves = sweeps(root, cfg, seed, cards)
         query = train.inputs(curves, device)
@@ -107,8 +111,8 @@ def measure(root, out, cfg, device="cpu"):
                         for r in score(cards["group"], truth, pred))
         np.savez_compressed(Path(out)/(tag+".npz"), **arrays)
     train.write_csv(Path(out)/"scores.csv", rows)
-    train.write_json(Path(out)/"epochs.json", dict(config=asdict(cfg), draws=draws(cfg),
-                     arms=list(ARMS), version=data.DATA_VERSION, anchor=batch.model.ANCHOR))
+    train.write_json(Path(out)/"epochs.json", dict(config=asdict(cfg), draws=test_draws,
+                     arms=list(models), version=data.DATA_VERSION, anchor=batch.model.ANCHOR))
     return rows
 
 

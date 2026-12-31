@@ -78,3 +78,31 @@ class EpochTests(unittest.TestCase):
             self.assertEqual(len(result), 30)
             self.assertTrue(all(np.isfinite(row["gm"]) for row in result))
             self.assertTrue((report/"report.pdf").is_file())
+
+            # Reuse the trained control. A different loss must not resume it.
+            from examples.mos_cvae import d16_weight as weights
+            weights.prepare(root, cfg, progress=lambda _: None)
+            weights.fit(root, folder, cfg)
+            self.assertEqual(before, (model/"final.pt").stat().st_mtime_ns)
+            new = folder/"wg1"/(batch.LONG+"n")
+            self.assertTrue((new/"final.pt").exists())
+            with self.assertRaises(ValueError):
+                batch.fit_one(root, folder/"wg1", cfg, batch.LONG, 1)
+
+            # The first batch has identical predictions before the first update.
+            # Only the conductance coefficient should change its objective.
+            from examples.mos_cvae.report import read_rows
+            base, high = (read_rows(d, "history.csv")[0] for d in (model, new))
+            self.assertEqual(base["train_conductance"], high["train_conductance"])
+            gain = .75 * float(base["train_conductance"])
+            self.assertGreater(gain, 0.)
+            self.assertAlmostEqual(float(high["train_loss"])-float(base["train_loss"]), gain)
+            weights.measure(root, folder, cfg)
+            summary = weights.export([folder], root/"wg-report")
+            self.assertEqual(len(summary), 30)
+            self.assertEqual({r["model"] for r in summary}, {"wg025", "wg1"})
+            self.assertEqual({r["draw"] for r in summary}, {"original", "fresh", "unseen"})
+            with np.load(folder/"original.npz") as old, np.load(folder/"wg1"/"original.npz") as pair:
+                np.testing.assert_array_equal(old[batch.LONG], pair["wg025"])
+                self.assertFalse(np.array_equal(pair["wg025"], pair["wg1"]))
+            self.assertTrue((root/"wg-report"/"report.pdf").is_file())
