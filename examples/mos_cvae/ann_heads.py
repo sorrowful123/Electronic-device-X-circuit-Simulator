@@ -46,10 +46,13 @@ def samples(root, profile, split):
 
 class Current(nn.Module):
     """V in G,D,B,S order, result in A. Only D and E enforce gds >= 0."""
-    def __init__(self, arm, seed):
+    def __init__(self, arm, seed, activation="tanh"):
         super().__init__()
         if arm not in tuple(ARMS):
             raise ValueError(arm)
+        if activation not in ("tanh", "silu"):
+            raise ValueError(activation)
+        self.activation = activation
         self.arm = arm
         # Pair round 14's exact hidden-layer draws and the first readout row.
         original = old.build("D", "II", seed).decoder.layers
@@ -87,9 +90,10 @@ class Current(nn.Module):
             mid = (drain+source)*.5
             signals = gate-mid, body-mid, d.square() if self.arm == "C" else d
         x = torch.cat((self.fixed.expand(*d.shape, -1), torch.stack(signals, -1)), -1)
-        x = self.layers[0](x).tanh()
+        act = F.silu if self.activation == "silu" else torch.tanh
+        x = act(self.layers[0](x))
         for i in range(1, len(self.layers), 2):
-            x = x + self.layers[i+1](self.layers[i](x).tanh()).tanh()
+            x = x + act(self.layers[i+1](act(self.layers[i](x))))
         h = self.out(x)
         if self.arm == "A":
             return 1e-3*h[..., 0]
@@ -134,23 +138,26 @@ def objective(net, batch, scales, use_g, training):
     return terms
 
 
-def location(root, profile, arm, seed, use_g):
-    return root/VERSION/profile/f"s{seed}"/f"{'IG' if use_g else 'I'}-{arm}.pt"
+def location(root, profile, arm, seed, use_g, activation="tanh"):
+    suffix = "" if activation == "tanh" else f"-{activation}"
+    return root/VERSION/profile/f"s{seed}"/f"{'IG' if use_g else 'I'}-{arm}{suffix}.pt"
 
 
 def restore(path, device="cpu"):
     saved = torch.load(path, map_location="cpu", weights_only=True)
     if saved["version"] != VERSION:
         raise ValueError("Checkpoint version mismatch")
-    model = Current(saved["arm"], saved["seed"])
+    # Checkpoints from round 17 used only Tanh.
+    model = Current(saved["arm"], saved["seed"], saved.setdefault("activation", "tanh"))
     model.load_state_dict(saved["state"])
     return model.to(device).eval(), saved
 
 
-def fit(root, profile, arm, seed, use_g, device="cpu"):
-    path = location(root, profile, arm, seed, use_g)
+def fit(root, profile, arm, seed, use_g, device="cpu", activation="tanh"):
+    path = location(root, profile, arm, seed, use_g, activation)
     steps, period = old.SIZES[base_profile(profile)][2:]
-    meta = dict(version=VERSION, profile=profile, arm=arm, seed=seed, use_g=use_g)
+    meta = dict(version=VERSION, profile=profile, arm=arm, seed=seed, use_g=use_g,
+                activation=activation)
     if path.exists():
         _, ck = restore(path)
         if any(ck[k] != v for k, v in meta.items()) or ck["history"][-1]["step"] != steps:
@@ -166,7 +173,7 @@ def fit(root, profile, arm, seed, use_g, device="cpu"):
     scales = {"i": tr["y"][..., 1].square().mean().sqrt().clamp_min(1e-12)}
     if use_g:
         scales["g"] = tr["j"][..., 1, :].square().mean((0, 1)).sqrt().clamp_min(1e-12)
-    net = Current(arm, seed).to(device)
+    net = Current(arm, seed, activation).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=.002)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00002)
     best, running, history = math.inf, 0., []

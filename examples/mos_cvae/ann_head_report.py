@@ -61,21 +61,25 @@ def audit(net, v):
     return values
 
 
-def evaluate(root, profile, seeds, dest):
+def evaluate(root, profile, seeds, dest, *, variants=None):
     v, ref = reference(profile)
+    pairs = variants if variants is not None else [(arm, "tanh") for arm in ann.ARMS]
     n = len(AXIS)
     total = len(BODIES)*n*n
     curves = old.SIZES[ann.base_profile(profile)][0][2]
     fields = dict(v=v.numpy(), reference=ref)
     rows, sweeps, history, checks = [], [], [], []
     for use_g, mode in ((True, "IG"), (False, "I")):
-        for arm in ann.ARMS:
+        for arm, activation in pairs:
             for seed in seeds:
-                path = ann.location(root, profile, arm, seed, use_g)
+                path = ann.location(root, profile, arm, seed, use_g, activation)
                 net, ck = ann.restore(path)
-                if (ck["arm"], ck["use_g"], ck["seed"], ck["profile"]) != (arm, use_g, seed, profile):
+                if (net.activation != activation or
+                        (ck["arm"], ck["use_g"], ck["seed"], ck["profile"]) != (arm, use_g, seed, profile)):
                     raise ValueError(f"Wrong run: {path}")
                 meta = dict(mode=mode, arm=arm, seed=seed)
+                if variants is not None:
+                    meta["activation"] = activation
                 checks.append(dict(**meta, **audit(net, v)))
                 history.extend({**meta, **r, "g": r.get("g", "")} for r in ck["history"])
                 chunks = []
@@ -83,7 +87,8 @@ def evaluate(root, profile, seeds, dest):
                     i, g = ann.response(net, part)
                     chunks.append(torch.cat((i[:, None], g[:, :3]), -1).numpy())
                 pred = np.concatenate(chunks)
-                fields[f"{mode}_{arm}_{seed}"] = pred
+                key = f"{mode}_{arm}_{seed}"
+                fields[key if variants is None else f"{key}_{activation}"] = pred
                 if arm in "DE" and pred[:, 2].min() < LIMIT:
                     raise AssertionError("Negative gds in monotonic model")
                 if arm in "CDE" and checks[-1]["zero_A"] > 1.e-16:
