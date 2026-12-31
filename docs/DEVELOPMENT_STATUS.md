@@ -19,6 +19,14 @@
 
 ## 緊湊模型與神經網路
 
+### 單點電流與跨導
+
+**2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/anchor_gm.py) `f514d16`。[第十五輪說明與指令](mos-cvae-anchor-gm.md)、[圖集](figures/cvae-anchor-gm/CVAE-ID-gm.pdf)、[偏壓範圍](figures/cvae-anchor-gm/ranges.csv)、[配對比較](figures/cvae-anchor-gm/pairs.csv)、[完整摘要](figures/cvae-anchor-gm/summary.csv)、[導數驗證](figures/cvae-anchor-gm/audit.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_ID_GM.ipynb)。
+
+- CPU 雙精度，兩個 Decoder、三個種子、兩種觀測共 12 個網路。重訓的六個 A 組與上輪 V 的尺度、權重及歷程相同。B 組僅加一個標準化觀測跨導，初始權重增量為零。資料重新產生後逐張量相同。原測試 16 顆與新測試 64 顆的所有種子配對均改善差異分數，但新批的高壓輸出電導誤差上升。256 × 3 的中位數由 6.40% 升至 6.72%，128 × 9 由 8.45% 升至 9.10%。
+- 驗證 120 顆教師的固定觀測點，跨導與五點差分最大絕對差小於 2.29 × 10⁻¹³ S。12 個網路共查 8,640 點，固定 z 後以 20 µV 五點差分檢查，電導與電容最大絕對差小於 2.46 × 10⁻¹³ S 與 3.07 × 10⁻²⁴ F，電流及電荷守恆。重載下載包的 12 組權重，10 份實驗表及兩份稽核表逐位元相同。
+- `python -B -W error -m unittest tests.test_mos_anchor_gm tests.test_mos_single_device tests.test_compact tests.test_compact_bench -v` 33 項通過，失敗及略過均為 0。本機 Jupyter `smoke` 執行 7 個程式格，核對 24 份來源及 26 個匯出檔。尚未測試 GPU、雲端 Colab、實測資料、其他幾何及溫度、PMOS、電路收斂與暫態。
+
 ### 單顆 NMOS 與 Sigmoid
 
 **2026-12-31 · `compact-ml`**　[訓練與選模](../examples/mos_cvae/single_device.py) `4f207d7`。[第十四輪方法與重跑方式](mos-ann-sigmoid.md)、[21 頁圖集](figures/ann-sigmoid/ANN-Sigmoid.pdf)、[分組比較](figures/ann-sigmoid/comparison.csv)、[等價換算](figures/ann-sigmoid/equivalence.csv)、[同電流案例](figures/ann-sigmoid/matched.csv)、[數值驗證](figures/ann-sigmoid/audit.csv) 及 [Colab](../examples/mos_cvae/MOS_ANN_Sigmoid.ipynb)。

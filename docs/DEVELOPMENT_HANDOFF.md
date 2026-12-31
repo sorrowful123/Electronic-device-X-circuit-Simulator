@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · CVAE 單一觀測點加入跨導**
+
+基準 `5544e67`，程式 `f514d16`。[第十五輪方法與重跑](mos-cvae-anchor-gm.md)、[九頁報告](figures/cvae-anchor-gm/CVAE-ID-gm.pdf)、[訓練偏壓](figures/cvae-anchor-gm/train-bias.csv)、[Colab](../examples/mos_cvae/MOS_CVAE_ID_GM.ipynb) 及[驗證](DEVELOPMENT_STATUS.md#單點電流與跨導)。提交、推送僅限 `compact-ml`。只改神經網路實驗、文件及測試。未動共用數學核心、GUI、V1.1、求解器或跨模組介面，涉及共用部分先討論。
+
+觀測 A 為 `V`，B 為 `Vgm`，分別使用同點的電流、電流加跨導。Decoder 代號沿用上輪 B、D。新 64 顆的電流差異分數分別由 0.8814、0.8786 提高至 0.8985、0.9141。高壓輸出電導誤差上升，仍低估個體差異。訓練各分量 VGS、VDS、VSB 取樣於 0 至 3.3 V，VGB 和 VDB 可超過 6 V。這些合成條件的實際適用範圍未定。
+
+33 項測試及本機筆記本 `smoke` 通過，另附的 12 組權重重新計算後 12 份 CSV 一致。雲端 Colab、GPU、PMOS、實測與電路收斂未驗證。建議下一輪先檢查觀測跨導的量測誤差對辨識的影響，再評估第二筆電流。未實作 C 組，部署方案未定。無其他已知殘留變更或阻塞。
+
+## 先前的單顆 NMOS 與 Sigmoid
+
 **2026-12-31 · `compact-ml` · 單顆 NMOS 擬合與 Sigmoid 對照**
 
 基準 `446bcee`，程式 `4f207d7`。[第十四輪報告](mos-ann-sigmoid.md)、[21 頁圖集](figures/ann-sigmoid/ANN-Sigmoid.pdf)、[Colab](../examples/mos_cvae/MOS_ANN_Sigmoid.ipynb) 和[驗證紀錄](DEVELOPMENT_STATUS.md#單顆-nmos-與-sigmoid)。提交與推送僅限 `compact-ml`。改動限神經網路實驗、測試與文件。未改動 V1.1、共用數學核心、GUI、求解器或跨模組介面，涉及共用部分先討論。
