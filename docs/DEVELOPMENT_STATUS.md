@@ -19,6 +19,13 @@
 
 ## 緊湊模型與神經網路
 
+### 單顆 ANN 的 SiLU 對照
+
+**2026-12-31 · `compact-ml`**　[第十八輪方法與命令](mos-ann-silu.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#隱藏層激活與輸出電導)。程式 `bf65829`，PyTorch 2.8 CPU 雙精度。對 C、E 做兩種資料量、兩種監督、三種子的配對。4,096 點共同監督時，0.5 V 基板偏壓平面換用 SiLU 後，C 的輸出電導 RMSE 中位數由 12.34 升至 29.08 µS，E 從 38.37 降至 23.93 µS。僅電流時 E 從 70.88 降至 66.26 µS。
+
+- 重讀 48 份權重，核對最低驗證步數，從每份 13,983 個測試偏壓每隔 83 點重算一次電流與偏導。從全陣列重算 144 列的誤差和負電導次數，與保存值一致。[加密組](figures/ann-silu/dense/audit.csv)與[原取樣](figures/ann-silu/pilot/audit.csv)各模型檢查 106 點，四端偏導與 20 µV 五點差分的最大絕對差低於 2.44 × 10⁻¹³ S。另在每模型 171 個中心縮小雙側間距，見 [continuity.csv](figures/ann-silu/dense/continuity.csv)。
+- [新增六項測試](../tests/test_mos_ann_silu.py)連同第十七輪的七組測試共 62 項通過，零跳過。本機固定原始碼快取、CPU smoke 已跑完筆記本和封裝。尚未驗證遠端取檔、Drive、GPU、實測或 ANN 電路收斂。
+
 ### 單顆 ANN 輸出函數
 
 **2026-12-31 · `compact-ml`**　[第十七輪方法與命令](mos-ann-heads.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#單顆-ann-的電流表示與監督)。程式 `6342e36`，PyTorch 2.8 CPU 雙精度，60 個模型各 1,536 步。1,024 與 4,096 個訓練偏壓共用驗證點及三個基板偏壓測試平面。加密組同時監督電流及偏導時，0.5 V 基板偏壓平面上 C、D、E 的輸出電導 RMSE 中位數為 12.34、40.72、38.37 µS，低於 −10 pS 的次數為 927、0、0（各 13,467 點）。

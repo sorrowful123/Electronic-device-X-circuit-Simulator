@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · 單顆 NMOS 的 Tanh 與 SiLU 對照**
+
+從 `ee654c0` 接續，程式與測試 `bf65829`。[第十八輪](mos-ann-silu.md) · [10 頁圖表](figures/ann-silu/ANN-SiLU.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_SiLU.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#單顆-ann-的-silu-對照)。提交推送限本分支。共用數學核心、GUI 與跨模組介面修改須先討論。
+
+只替換 C、E 九層隱藏層激活，維持 V1.1、輸出公式及損失。重用 24 個 Tanh 對照，新訓練 24 個 SiLU 模型。整體精度保留 C Tanh 作基準，要求汲壓單調時可研究 E SiLU。E 尚有源汲交換誤差，兩組在高閘壓的局部電導均偏高。尚未選定部署架構。可先固定這兩個組合，單獨檢查 asinh 電導損失對小電導與轉折區的影響，保留僅電流對照。
+
+62 項測試通過，本機 CPU 跑完筆記本 smoke。未測真實量測、GPU 或 ANN 電路。48 組權重和原始陣列附在本次工作區下載包，版本庫保存資料表、圖與重跑方式。無其他已知變更或阻塞。
+
+## 先前的電流輸出函數比較
+
 **2026-12-31 · `compact-ml` · 單顆 NMOS 的五種 ANN 電流輸出**
 
 從 `144e950` 接續，程式與測試 `6342e36`。[第十七輪](mos-ann-heads.md) · [13 頁報告](figures/ann-heads/ANN-Heads.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Heads.ipynb) · [重跑與檢查](DEVELOPMENT_STATUS.md#單顆-ann-輸出函數)。先研究電流及偏導擬合，維持原 V1.1。共用數學核心、GUI 及跨模組介面修改須先討論。提交推送限本分支。
