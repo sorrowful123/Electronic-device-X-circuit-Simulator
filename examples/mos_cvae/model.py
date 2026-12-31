@@ -163,6 +163,14 @@ def _with_variation(samples, group):
     return dict(samples, variation_group=group)
 
 
+def conductance_loss(error, scale, weights=None):
+    """Preserve the original four-terminal mean unless G, D, B weights are supplied."""
+    if weights is None:
+        return (error / scale).square().mean()
+    terms = (error[..., :3] / scale[:3]).square().mean((0, 1))
+    return torch.dot(terms, weights)
+
+
 def losses(model, batch, scales, *, noise=None, training=False, gates=None, start=0, prior=None):
     """Each device owns one latent sample. Validation uses posterior means."""
     mu, logvar = model.encode(batch["x"], batch["c"])
@@ -176,9 +184,13 @@ def losses(model, batch, scales, *, noise=None, training=False, gates=None, star
     parts = dict(linear=(err[..., 1] / scales["i"]).square().mean(),
                 log=(log_diff / 4.).square().mean(),
                 charge=(err[..., 4:] / scales["q"]).square().mean(),
-                conductance=(dj[..., 1, :] / scales["g"]).square().mean(),
+                conductance=conductance_loss(dj[..., 1, :], scales["g"], scales.get("g_weights")),
                 capacitance=(dj[..., 4:, :] / scales["cap"]).square().mean(),
                 kl=.5 * (mu.square() + logvar.exp() - 1. - logvar).sum(-1).mean())
+    if "g_weights" in scales:
+        # Store the unweighted terms for auditing the loss and its relative scale.
+        gm, gds, gmb = (dj[..., 1, :3].detach()/scales["g"][:3]).square().mean((0, 1))
+        parts.update(gm=gm, gds=gds, gmb=gmb)
     if training and "variation_group" in batch:
         # Center within actual shuffled mini-batches, never across unlike biases.
         keys = torch.cat((batch["variation_group"][:, None].to(y.dtype),
