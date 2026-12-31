@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NMOS 偏壓與誤差 ｜ CVAE 與 V1.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#143347;font:15px/1.55 system-ui,sans-serif}main{max-width:1190px;margin:22px auto;padding:0 22px}h1{font-size:27px;margin:3px 0}small{color:#007875;letter-spacing:.09em;font-weight:750}
+p{margin:4px 0 14px;color:#496479}section,article{background:white;border:1px solid #d9e3e9;border-radius:12px;padding:15px 18px}
+section,.controls,h2,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}section,.controls{flex-wrap:wrap}
+label{font-weight:600;font-size:14px}select,button{font:inherit;background:#f6fafb;padding:5px 8px;border:1px solid #cbdbe2;border-radius:6px;color:#143347;margin-left:5px}
+button{cursor:pointer;color:#006865}input{accent-color:#008380;vertical-align:middle;width:125px}output{display:inline-block;min-width:55px;text-align:right;color:#007875}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:12px 0}h2{font-size:16px;margin:0}strong{color:#007875;font:700 18px system-ui;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:auto;display:block;cursor:crosshair}
+.legend{font-size:12px;gap:8px;color:#476175}.legend i{flex:1;height:8px;border-radius:2px}
+.info{font-size:13px;color:#45627a}#details{font-variant-numeric:tabular-nums}
+@media(max-width:780px){.grid{grid-template-columns:1fr}main{padding:0 9px}h1{font-size:22px}article{padding:12px}}
+</style>
+<main><small>16　／　MOSFET　·　CVAE　+　V1.1</small>
+<h1>電流與電導在哪些偏壓偏離參考值？</h1>
+<p>點選圖面或拖動滑桿，四張圖會同步定位。殘差取 V1.1 減去 CVAE。藍色表示模型高估，橘色表示低估。右下圖只看離散程度。</p>
+<section>
+<div class="controls">
+<label>觀測<select id="obs"><option value="Vgm">電流與跨導</option><option value="V">僅電流</option></select></label>
+<label>Decoder<select id="arm"><option value="D">128 × 9 殘差</option><option value="B">256 × 3</option></select></label>
+<label>種子<select id="seed"><option value="avg">三種子彙整</option><option>21</option><option>22</option><option>23</option></select></label></div>
+<div class="controls">
+<label>V<sub>GS</sub><input type="range" id="gate" min="0" max="66" value="30"><output id="gx"></output></label>
+<label>V<sub>DS</sub><input type="range" id="drain" min="0" max="66" value="7"><output id="dy"></output></label>
+</div></section>
+<div id="panels" class="grid"></div>
+<section><b>平均輸出電導</b><span id="details"></span><button id="jump">定位最大平均電導偏差</button></section>
+<p class="info">V<sub>SB</sub> = 0.5 V　·　NMOS W/L = 10/0.55 µm　·　300.15 K　·　64 顆合成元件　·　每格 50 mV<br>
+沿用每顆元件的後驗平均 z。彙整時前三圖取三個種子的平均，第四圖將各種子的元件間樣本變異數平均後開根號。所有圖均為修正前的數據。</p>
+</main>
+<script>
+const db=__DATA__;
+const $=id=>document.getElementById(id), limits=db.limits,units=['µA','µS','µS','µA'];
+const sets=[['#172f75','#2669a5','#78b7cf','#f7f8f4','#f6b871','#ce5632','#871a37'],['#f4f8f6','#b0e2d8','#4dadab','#176881','#132c52']];
+const W=552,H=268,x0=49,y0=14,w=483,h=210;
+let maps;
+function color(map,t){
+ const u=Math.max(0,Math.min(1,t))*(map.length-1),i=Math.min(Math.floor(u),map.length-2);
+ const n=(i,c)=>parseInt(map[i].slice(c,c+2),16);
+ return 'rgb('+[1,3,5].map(c=>Math.round(n(i,c)+(u-i)*(n(i+1,c)-n(i,c)))).join(',')+')';
+}
+const panels=['平均電流殘差 ΔI<sub>D</sub>','平均跨導殘差 Δg<sub>m</sub>','平均輸出電導殘差 Δg<sub>ds</sub>','電流殘差標準差'].map((name,k)=>{
+ const box=document.createElement('article'),map=sets[+(k===3)],lo=k===3?0:-limits[k];
+ box.innerHTML='<h2><span>'+name+'</span><strong></strong></h2><canvas width="1104" height="536"></canvas><div class="legend"><span>'+lo+'</span><i style="background:linear-gradient(90deg,'+map.join(',')+')"></i><span>'+limits[k]+' '+units[k]+'</span></div>';
+ $('panels').append(box);
+ const cv=box.querySelector('canvas'),ctx=cv.getContext('2d'),base=document.createElement('canvas');
+ base.width=cv.width;base.height=cv.height;
+ const b=base.getContext('2d');b.scale(2,2);
+ function click(e){
+  const r=cv.getBoundingClientRect(),clamp=t=>Math.max(0,Math.min(66,Math.round(t*66)));
+  $('gate').value=clamp(((e.clientX-r.left)/r.width*W-x0)/w);
+  $('drain').value=clamp(1-((e.clientY-r.top)/r.height*H-y0)/h);
+  cursor();
+ }
+ cv.onclick=click;
+ cv.onpointermove=e=>{if(e.buttons===1&&e.pointerType==='mouse')click(e)};
+ return {
+  paint(){
+   b.clearRect(0,0,W,H);
+   for(let i=0;i<4489;i++){
+    const col=i%67,row=66-Math.floor(i/67);
+    b.fillStyle=color(map,(maps[i][k]-lo)/(limits[k]-lo));
+    const x=Math.max(0,col-.5),y=Math.max(0,row-.5);
+    b.fillRect(x0+x*w/66,y0+y*h/66,(Math.min(66,col+.5)-x)*w/66+.45,(Math.min(66,row+.5)-y)*h/66+.45);
+   }
+   b.strokeStyle='#92aab6';b.strokeRect(x0,y0,w,h);
+   b.fillStyle='#415e71';b.font='12px system-ui';b.textAlign='center';
+   for(let t of [0,1,2,3,3.3]){
+    b.fillText(t,x0+t*w/3.3,y0+h+17);
+    b.fillText(t,x0-13,y0+h-t*h/3.3+4)
+   }
+   b.fillText('VGS (V)',x0+w/2,H-5);b.save();b.translate(11,y0+h/2);b.rotate(-Math.PI/2);b.fillText('VDS (V)',0,0);b.restore();
+  },
+  move(g,d){
+   const x=x0+g*w/66,y=y0+h-d*h/66;
+   ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(base,0,0);ctx.save();ctx.scale(2,2);
+   ctx.strokeStyle='#19263588';ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();
+   ctx.moveTo(x,y0);ctx.lineTo(x,y0+h);ctx.moveTo(x0,y);ctx.lineTo(x0+w,y);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle='white';ctx.strokeStyle='#172b40';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+   box.querySelector('strong').textContent=maps[d*67+g][k].toFixed(2)+' '+units[k]
+  }
+ }
+});
+function cursor(){
+ const g=+$('gate').value,d=+$('drain').value;
+ $('gx').textContent=(g/20).toFixed(2)+' V';$('dy').textContent=(d/20).toFixed(2)+' V';
+ panels.forEach(t=>t.move(g,d));
+ const i=d*67+g,ref=db.ref[i],pred=ref-maps[i][2];
+ $('details').textContent='V1.1　'+ref.toFixed(2)+' µS　　　CVAE　'+pred.toFixed(2)+' µS'+(pred<-1e-5?'　（負電導）':'');
+}
+function update(){
+ const key=$('obs').value+'_'+$('arm').value+'_',s=$('seed').value;
+ maps=s==='avg'?db[key+'21'].map((row,i)=>row.map((_,k)=>{
+  const a=[21,22,23].map(j=>db[key+j][i][k]);
+  return k===3?Math.hypot(...a)/Math.sqrt(3):(a[0]+a[1]+a[2])/3
+ })):db[key+s];
+ panels.forEach(t=>t.paint());cursor()
+}
+$('jump').onclick=()=>{
+ const i=maps.reduce((p,row,j)=>Math.abs(row[2])>Math.abs(maps[p][2])?j:p,0);
+ $('gate').value=i%67;$('drain').value=Math.floor(i/67);cursor()
+};
+['gate','drain'].forEach(k=>$(k).oninput=cursor);
+['obs','arm','seed'].forEach(k=>$(k).onchange=update);
+update();
+</script></html>

@@ -1,5 +1,15 @@
 # 最新交接
 
+**2026-12-31 · `compact-ml` · CVAE 偏壓殘差圖與局部斜率校準**
+
+基準 `9b0383b`。[第十六輪方法與重跑](mos-cvae-bias-maps.md)、[中文導讀與圖集](figures/cvae-bias-maps/CVAE-Bias-Maps.pdf)、[驗證](DEVELOPMENT_STATUS.md#偏壓殘差圖與局部斜率校準)。使用第十五輪 12 組權重，全程固定每顆元件的後驗平均。僅新增分析、測試和文件。提交與推送限 `compact-ml`。共用數學核心、GUI 及跨模組介面修改前先討論。
+
+在固定設計與溫度，兩個 Decoder 都出現輸出電導高估、低估相鄰的區域。八顆驗證元件的電流殘差做五點局部二次擬合後，九層同點跨導組的內部網格電導 RMSE 中位數從 24.69 降至 14.63 µS。仍有負值。可從版本庫的彙整陣列重建互動網頁。40 項測試通過，無其他已知未提交變更或阻塞。
+
+建議下一步在新元件及其他基板偏壓檢查高估區是否移動，再考慮平滑的全域電流修正。逐點斜率試算尚未接入模型或電路，未測修正後的收斂、實測、GPU 或 PMOS。先驗散布仍過大，應與後驗的偏壓校準分開處理。
+
+## 先前的單點電流與跨導
+
 **2026-12-31 · `compact-ml` · CVAE 單一觀測點加入跨導**
 
 基準 `5544e67`，程式 `f514d16`。[第十五輪方法與重跑](mos-cvae-anchor-gm.md)、[九頁報告](figures/cvae-anchor-gm/CVAE-ID-gm.pdf)、[訓練偏壓](figures/cvae-anchor-gm/train-bias.csv)、[Colab](../examples/mos_cvae/MOS_CVAE_ID_GM.ipynb) 及[驗證](DEVELOPMENT_STATUS.md#單點電流與跨導)。提交、推送僅限 `compact-ml`。只改神經網路實驗、文件及測試。未動共用數學核心、GUI、V1.1、求解器或跨模組介面，涉及共用部分先討論。

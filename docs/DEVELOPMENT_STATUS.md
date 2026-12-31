@@ -19,6 +19,13 @@
 
 ## 緊湊模型與神經網路
 
+### 偏壓殘差圖與局部斜率校準
+
+**2026-12-31 · `compact-ml`**　[第十六輪](mos-cvae-bias-maps.md)以第十五輪 CPU 雙精度權重計算 67 × 67 網格、另一基板偏壓單點及 1.525 V 留出線。[網格彙整](figures/cvae-bias-maps/maps.npz)包含 12 組殘差圖和參考值。[校準表](figures/cvae-bias-maps/local.csv)另列負電導次數。兩次計算的圖陣列、三份數值 CSV 和離線 HTML 相同。
+
+- `python -B -W error -m unittest tests.test_mos_bias_maps tests.test_mos_anchor_gm tests.test_mos_single_device tests.test_compact tests.test_compact_bench -v` 40 項通過，失敗及跳過均為 0。[獨立檢查](figures/cvae-bias-maps/audit.csv)在固定 z 的 6,912 個工作點對照原始端點 Jacobian 和 20 µV 五點差分，電導最大絕對差小於 2.58 × 10⁻¹³ S。三張 V1.1 卡各查九點的導數，64 張參考卡各九個重合點和既有快取一致。
+- Chromium 以網頁內容載入方式核對 16 組選單狀態和峰值按鈕，另查 390 像素寬的排版。PDF 11 頁可渲染。局部校準僅為離線試算，未確認電路收斂或實際量測精度。
+
 ### 單點電流與跨導
 
 **2026-12-31 · `compact-ml`**　[程式](../examples/mos_cvae/anchor_gm.py) `f514d16`。[第十五輪說明與指令](mos-cvae-anchor-gm.md)、[圖集](figures/cvae-anchor-gm/CVAE-ID-gm.pdf)、[偏壓範圍](figures/cvae-anchor-gm/ranges.csv)、[配對比較](figures/cvae-anchor-gm/pairs.csv)、[完整摘要](figures/cvae-anchor-gm/summary.csv)、[導數驗證](figures/cvae-anchor-gm/audit.csv) 及 [Colab](../examples/mos_cvae/MOS_CVAE_ID_GM.ipynb)。
