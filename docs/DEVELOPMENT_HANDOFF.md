@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 曲線 VAE 的密集取樣與 Mono Loss**
+
+從 6f4a29c 接續，訓練與比較 3044feb，負電導診斷 d212ab1。[第二十五輪](mos-curve-dense.md) · [五頁圖集](figures/curve-dense/Curve25.pdf) · [逐次誤差](figures/curve-dense/scores.csv) · [Colab](../examples/mos_cvae/MOS_Curve_Dense.ipynb) · [驗證](DEVELOPMENT_STATUS.md#曲線-vae-的密集取樣與-mono-loss)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
+
+已重現第 20 輪 mS 初始化與 25 倍電導監督的八條曲線基準。固定三份兩條曲線 VAE，重訓 12 個 ANN。原八條、單加 Mono、單加隨機點和合用的四條測試掃描電導 RMSE 為 51.41、53.51、24.46、24.58 µS。合用時負電導幅度較小，隨機測試負值比例仍略高於原八條。閘壓 1.2 V、汲壓 0.7 V 的 V1.1 為正，所有網路和測試元件都預測為負。保留兩個密集組做後續研究，未改預設模型。下一步可固定每顆總點數與更新步數，以部分汲壓相鄰點對取代均勻點，另抽測試資料。
+
+全專案 374 項通過，新增負值幅度診斷後本輪 6 項另行通過。Colab 筆記本已用本機 CPU 小規模跑完及續跑，離線重載可重現五份表格。未測 GPU、實測資料、先驗生成和電路收斂。無其他已知變更或阻塞。
+
+## 先前的對數斜率與輸出電導
+
 **2027-01-01 · compact-ml · 對數斜率與輸出電導**
 
 從 85c36c0 接續，實驗與測試 872b64f，圖表 5a0a949。[第二十四輪](mos-ann-log-slope.md) · [五頁圖集](figures/ann-log-slope/Gds.pdf) · [曲線資料](figures/ann-log-slope/curves.csv) · [Colab](../examples/mos_cvae/MOS_ANN_Log_Slope.ipynb) · [驗證](DEVELOPMENT_STATUS.md#對數斜率與輸出電導)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。

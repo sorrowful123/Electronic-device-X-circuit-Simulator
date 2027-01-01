@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 曲線 VAE 的密集取樣與 Mono Loss
+
+**2027-01-01 · compact-ml**　[第二十五輪與重跑命令](mos-curve-dense.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#兩條曲線編碼後的密集偏壓與單調性)。程式 3044feb、d212ab1，PyTorch 2.8 CPU 雙精度。八條訓練曲線每顆另加 4,096 個隨機偏壓，四組三種子共 12 個 ANN。合用密集取樣及 25 倍單調性懲罰，四條測試掃描的輸出電導 RMSE 從 51.41 降至 24.58 µS，隨機測試從 31.89 降至 20.52 µS，負電導未消除。
+
+`python -B -W error -m unittest discover -v` 通過 374 項。曲線 VAE、電導與密集取樣相關 19 項通過，新增負值幅度診斷後另以 `python -B -W error -m unittest tests.test_mos_curve_dense -v` 通過 6 項，均無失敗或跳過，三次有重疊。三個基準組的權重與訓練紀錄和第 20 輪完全一致。抽查 24 筆新標籤並重算 12 份最佳驗證值。固定編碼五點差分與 AD 的最大差異在原掃描為 2.53 × 10⁻¹³ S，隨機測試為 3.93 × 10⁻¹³ S。本機 CPU 小規模執行及續跑筆記本，離線 ZIP 重算五份 CSV 一致。未測 Colab GPU、實測或電路收斂。
+
 ### 對數斜率與輸出電導
 
 **2027-01-01 · compact-ml**　[第二十四輪、圖表及重跑命令](mos-ann-log-slope.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#汲極電流對數斜率)。程式 872b64f、5a0a949。PyTorch 2.8 CPU 雙精度。重載三個原版 Tanh 網路，另訓練九個網路。固定 VDS = 0.7 V、VSB = 0.5 V，VGS 從 1.05 掃至 1.65 V，原版、平滑對數斜率、asinh 電導、後兩者各半的輸出電導 RMSE 中位數為 5.34、4.49、1.50、2.41 µS。三維 4,096 點則為 5.34、8.58、10.48、7.87 µS。
