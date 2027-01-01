@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 固定訓練預算的混合取樣
+
+**2027-01-01 · compact-ml**　[第二十八輪與重跑命令](mos-ann-mixed.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定訓練預算的混合取樣)。程式 5c9dd7f、ce94766。PyTorch 2.8 CPU 雙精度。沿用第 27 輪六份純 ANN 權重並從頭訓練六份混合取樣模型。每尺寸 4,096 點、6,144 次更新、三個種子、兩種汲端電導權重，Mono 維持 25。原 16 組和新 4 組留測尺寸在權重 25 時，1.8 V 掃描電導 RMSE 分別下降 16.5% 和 17.5%，兩種取樣都只有 1/20 組重現先降後升。[相鄰訓練線](figures/ann-mixed/neighbors.png)也低估轉折，原 16 組全偏壓的負電導超標點從 677 增至 711。
+
+`python -B -W error -m unittest tests.test_mos_ann_mixed tests.test_mos_ann_geometry tests.test_mos_single_device tests.test_mos_ann_coverage tests.test_mos_ann_coverage_silu tests.test_mos_log_slope -v` 通過 37 項，無失敗或跳過。另跑雙工作程序 smoke、三種子 pilot、本機 CPU 筆記本 smoke 與續跑。離線解壓 12 份模型和資料重新評估，八份 CSV 逐位元組一致。第 27 輪 150 筆評分、150 筆核對和 576 筆損失與原始檔一致。348 組模型與尺寸各抽 32 點，四端五點差分對 AD 最大差異 3.96 × 10⁻¹³ S、7.94 × 10⁻²⁴ F。[守恆核對](figures/ann-mixed/checks.csv) · [訓練紀錄](figures/ann-mixed/history.csv)。未跑全專案測試、Colab GPU、外插、實測或電路收斂。
+
 ### 純 ANN 的寬度與長度插值
 
 **2027-01-01 · compact-ml**　[第二十七輪與重跑命令](mos-ann-geometry.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#純-ann-的寬度與長度插值)。程式 059c400，PyTorch 2.8 CPU 雙精度。使用 9 組訓練尺寸，另保留 16 組測試，分開輸入寬度和長度。四端電導歸一化、Mono 25 均保留。汲端電導權重從 1 提至 25，48 個未見尺寸與種子配對的電導 RMSE 均改善，電容矩陣相對二範數誤差均上升。固定汲壓 1.8 V、基板偏壓 0 V，閘壓 2.90、3.20、3.30 V 三點的中位數曲線先降後升者只有 2 和 1 組，V1.1 為 16 組。

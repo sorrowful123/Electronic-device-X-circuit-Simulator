@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 固定訓練預算的混合取樣**
+
+從 28db9bb 接續。取樣和對照 5c9dd7f，相鄰訓練線檢查 ce94766。[第二十八輪](mos-ann-mixed.md) · [1.8 V 轉折](figures/ann-mixed/turn.png) · [相鄰訓練線](figures/ann-mixed/neighbors.png) · [六頁圖集](figures/ann-mixed/Mixed28.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Mixed.ipynb) · [驗證](DEVELOPMENT_STATUS.md#固定訓練預算的混合取樣)。提交與推送限 compact-ml，動到共用數學核心、GUI 或跨模組介面須先討論。
+
+重載第 27 輪六份純 ANN，另訓練六份混合取樣模型。每尺寸保留 3,072 個三維偏壓，加入 1,024 個基板零偏壓掃描點。汲端偏導權重為 25 時，原 16 組留測尺寸的 1.8 V 電導 RMSE 從 6.67 降至 5.57 µS，新 4 組從 6.63 降至 5.47 µS。兩種取樣都只有 1/20 組能先降再升。相鄰的訓練線也低估降幅，原留測尺寸全範圍電流誤差和負電導超標率上升。未改預設模型。
+
+37 項相關測試通過，核對 AD、守恆、原實驗數值與本機 CPU 筆記本小規模執行及續跑。未跑全專案測試、Colab GPU、真實製程、外插或電路收斂。無其他已知變更或阻塞。下一步可固定混合偏壓和更新次數，單獨比較加入相鄰閘壓的電導差值損失，另取新尺寸及偏壓驗證。
+
+## 先前的純 ANN 寬度與長度插值
+
 **2027-01-01 · compact-ml · 純 ANN 的寬度與長度插值**
 
 從 08ce7e8 接續，訓練、評估與測試 059c400。[第二十七輪](mos-ann-geometry.md) · [1.8 V 轉折](figures/ann-geometry/turn.png) · [尺寸誤差](figures/ann-geometry/errors.png) · [五頁圖集](figures/ann-geometry/Geometry27.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Geometry.ipynb) · [驗證](DEVELOPMENT_STATUS.md#純-ann-的寬度與長度插值)。提交與推送限 compact-ml，動到共用數學核心、GUI 或跨模組介面須先討論。
