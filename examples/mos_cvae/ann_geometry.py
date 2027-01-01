@@ -59,7 +59,10 @@ def _sizes(split):
 
 def read(root, profile, split, device="cpu"):
     path = directory(root, profile)/(split+".npz")
-    sizes, pts = _sizes(split), points(profile)[split]
+    return _read_dataset(path, _sizes(split), points(profile)[split], device)
+
+
+def _read_dataset(path, sizes, pts, device="cpu"):
     n, k = len(sizes), len(pts)
     with np.load(path, allow_pickle=False) as f:
         raw = dict(f)
@@ -76,21 +79,24 @@ def prepare(root, profile, workers=1):
     folder = directory(root, profile)
     folder.mkdir(exist_ok=True, parents=True)
     for split, pts in points(profile).items():
-        path = folder/(split+".npz")
-        if not path.exists():
-            sizes = _sizes(split)
-            print("Label", split, len(sizes), "x", len(pts), flush=True)
-            jobs = [(w, l, pts) for w, l in sizes]
-            if workers > 1:
-                with ProcessPoolExecutor(max_workers=workers) as pool:
-                    labels = list(pool.map(_labels, jobs))
-            else:
-                labels = list(map(_labels, jobs))
-            raw = {k: np.stack([item[k] for item in labels]) for k in labels[0]}
-            tmp = path.with_suffix(".tmp.npz")
-            np.savez(tmp, c=conditions(sizes), **raw)
-            tmp.replace(path)
-        read(root, profile, split)
+        _prepare_dataset(folder/(split+".npz"), _sizes(split), pts, workers)
+
+
+def _prepare_dataset(path, sizes, pts, workers):
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True, parents=True)
+        print("Label", path.stem, len(sizes), "x", len(pts), flush=True)
+        jobs = [(w, l, pts) for w, l in sizes]
+        if workers > 1:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                labels = list(pool.map(_labels, jobs))
+        else:
+            labels = list(map(_labels, jobs))
+        raw = {k: np.stack([item[k] for item in labels]) for k in labels[0]}
+        tmp = path.with_suffix(".tmp.npz")
+        np.savez(tmp, c=conditions(sizes), **raw)
+        tmp.replace(path)
+    _read_dataset(path, sizes, pts)
 
 
 def order(profile, seed):
@@ -145,9 +151,14 @@ def metadata(profile, weight, seed):
 
 def check(root, profile, weight, seed):
     path = checkpoint(root, profile, weight, seed)
+    return _check_checkpoint(path, metadata(profile, weight, seed))
+
+
+def _check_checkpoint(path, meta):
+    profile = meta["profile"]
     ck = torch.load(path, map_location="cpu", weights_only=True)
     steps, period = coverage.PROFILES[profile][-2:]
-    if (any(ck.get(k) != value for k, value in metadata(profile, weight, seed).items())
+    if (any(ck.get(k) != value for k, value in meta.items())
             or [h["step"] for h in ck["history"]] != list(range(period, steps+1, period))
             or ck["trace"].shape != (steps//period, 67)):
         raise ValueError(f"Mismatched geometry checkpoint {path}")
@@ -161,6 +172,12 @@ def fit(root, profile, weight, seed, device="cpu"):
         check(root, profile, weight, seed)
         return path
     tr, val = (read(root, profile, name, device) for name in ("train", "val"))
+    return _fit_dataset(path, metadata(profile, weight, seed), tr, val)
+
+
+def _fit_dataset(path, meta, tr, val):
+    profile, seed, weight = meta["profile"], meta["seed"], meta["gds_weight"]
+    device = tr["v"].device
     sc = scales(tr)
     steps, period = coverage.PROFILES[profile][-2:]
     net = single.build("D", "M", seed).to(device)
@@ -194,8 +211,7 @@ def fit(root, profile, weight, seed, device="cpu"):
                 state = {k: p.detach().cpu().clone() for k, p in net.state_dict().items()}
             if step % (period*8) == 0 or step == steps:
                 print(f"w={weight} seed={seed} step={step} val={score:.6g}", flush=True)
-    train.save(path, dict(**metadata(profile, weight, seed), state=state, scales=sc,
-                          history=history, trace=torch.stack(snapshots)))
+    train.save(path, dict(**meta, state=state, scales=sc, history=history, trace=torch.stack(snapshots)))
     return path
 
 
