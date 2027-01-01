@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 單顆標稱元件的偏壓覆蓋
+
+**2027-01-01 · compact-ml**　[第二十二輪、方法與重跑命令](mos-ann-coverage.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#單顆標稱元件的偏壓覆蓋)。程式 dea600a，PyTorch 2.8 CPU 雙精度。固定 V1.1 NMOS 的尺寸與溫度，12 個網路每次各訓練 6,144 步。48 與 4,096 個隨機訓練點的測試輸出電導 RMSE 中位數為 11.56 與 5.34 µS。密集網格的顯著負電導次數較少。密集隨機種子 22 在 VGS = 1.375 V、VDS = 0.7 V、VSB = 0.5 V 的輸出電導為 −2.89 µS，V1.1 為 +9.04 µS。Sobol 種子 21 的四端電荷誤差達 73.05%，保留該結果。
+
+`python -B -W error -m unittest discover -v` 通過 360 項，其中本輪 6 項。增補診斷後以 `python -B -W error -m unittest tests.test_mos_ann_coverage -v` 通過 7 項，均無失敗、跳過。八組資料各抽九點核對 V1.1，重載所有最佳權重。五點差分與 ANN 自動微分最大絕對差低於 2.94 × 10⁻¹³ S 與 1.98 × 10⁻²⁴ F。[偏導與守恆](figures/ann-coverage/checks.csv) · [逐次結果](figures/ann-coverage/metrics.csv)。Colab 筆記本使用本機快取原始碼，CPU 小規模首次執行、沿用權重、封存通過。從交付 ZIP 離線重跑評估與繪圖，六份 CSV 和原始評估一致。未驗證雲端 GPU、量測資料或電路收斂。
+
 ### CVAE 的標稱元件
 
 **2027-01-01 · compact-ml**　[原點對照與重跑方法](mos-cvae-d16-ratio.md#潛在向量原點與標稱元件)使用第二十一輪原版權重、三個種子，每個種子 8 種設計各 100 點。直接令 $\mathbf z=\mathbf 0$ 和取標稱觀測的後驗均值，電流 RMSE 中位數分別為 102.71 與 27.52 µA。分開載入 N、P 權重和使用原實驗成對載入流程得到相同結果。[標稱訓練提案](decisions/scientific/SDR-0003-variation.md#cvae-的標稱元件) 尚未實作。
