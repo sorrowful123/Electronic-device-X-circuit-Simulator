@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 對數斜率與輸出電導**
+
+從 85c36c0 接續，實驗與測試 872b64f，圖表 5a0a949。[第二十四輪](mos-ann-log-slope.md) · [五頁圖集](figures/ann-log-slope/Gds.pdf) · [曲線資料](figures/ann-log-slope/curves.csv) · [Colab](../examples/mos_cvae/MOS_ANN_Log_Slope.ipynb) · [驗證](DEVELOPMENT_STATUS.md#對數斜率與輸出電導)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
+
+固定原版權重後，對數中心差分仍在先前的工作點反號。重新訓練時，B 改用平滑對數斜率，C 對電導取 asinh，BC 取兩個誤差項各半。B 改善指定點附近兩段曲線，整體電導誤差增加。C 在 1 至 50 µS 小電導區的 RMSE 最低，三維整體 RMSE 最高。保留原版 A 作基準，未改預設模型。下一步可固定總權重對照 A 和 C 混合，需另抽未用於設計的偏壓測試。
+
+全專案 369 項通過。筆記本已通過本機 CPU 小規模首次執行及續跑，ZIP 含 12 份權重及標籤，離線重算四份 CSV 一致。未實測 GPU、真實量測、多元件泛化或電路收斂。無其他已知變更或阻塞。
+
+## 先前的隱藏層比較
+
 **2027-01-01 · compact-ml · 單顆 NMOS 的 Tanh 與 SiLU 配對**
 
 從 e803e32 接續，程式與測試 985a68b。[第二十三輪](mos-ann-coverage-silu.md) · [六頁圖集](figures/ann-coverage-silu/ANN-Tanh-SiLU.pdf) · [配對資料](figures/ann-coverage-silu/paired.csv) · [Colab](../examples/mos_cvae/MOS_ANN_Coverage_SiLU.ipynb) · [驗證](DEVELOPMENT_STATUS.md#單顆元件的隱藏層比較)。提交和推送限本分支，共用數學核心、GUI 或跨模組介面修改前須先討論。

@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 對數斜率與輸出電導
+
+**2027-01-01 · compact-ml**　[第二十四輪、圖表及重跑命令](mos-ann-log-slope.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#汲極電流對數斜率)。程式 872b64f、5a0a949。PyTorch 2.8 CPU 雙精度。重載三個原版 Tanh 網路，另訓練九個網路。固定 VDS = 0.7 V、VSB = 0.5 V，VGS 從 1.05 掃至 1.65 V，原版、平滑對數斜率、asinh 電導、後兩者各半的輸出電導 RMSE 中位數為 5.34、4.49、1.50、2.41 µS。三維 4,096 點則為 5.34、8.58、10.48、7.87 µS。
+
+`python -B -W error -m unittest discover -v` 通過 369 項。另執行本輪及覆蓋實驗的 11 項，調整圖表後本輪 4 項再通過，均無失敗或跳過。核對三份舊權重和八份資料檔，重載全部權重比對最低驗證損失、三維測試集 RMSE、三條掃描及對數差分。五點中心差分與 ANN 偏導的最大絕對差低於 2.38 × 10⁻¹³ S 與 2.99 × 10⁻²⁴ F。[數值檢查](figures/ann-log-slope/checks.csv) · [分區指標](figures/ann-log-slope/scores.csv)。以快取原始碼在本機 CPU 執行筆記本小規模測試、續跑與打包，解壓交付 ZIP 後離線重算四份 CSV 一致。未測雲端 GPU、實測資料和電路收斂。
+
 ### 單顆元件的隱藏層比較
 
 **2027-01-01 · compact-ml**　[第二十三輪與重跑命令](mos-ann-coverage-silu.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定偏壓覆蓋下的激活函數)。程式 985a68b。PyTorch 2.8 CPU 雙精度，四種偏壓取樣、三個種子。比較 12 個第二十二輪 Tanh 基準與 12 個新訓練的 SiLU 網路。三個密集組合計九對，SiLU 有七對在小電導區降低 RMSE，僅一對改善整體跨導。密集組在 0.7 V 掃描線低於 −1 µS 的次數從 67 降至 20，三維測試集則從 156 增至 173。
