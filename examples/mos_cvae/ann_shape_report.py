@@ -92,6 +92,14 @@ def summarize(rows):
     return out
 
 
+def _verify_selected(net, val, sc, hist, ck):
+    best = min(hist, key=lambda r: r["val"])
+    score = geo.objective(net, val, sc, 1).item()
+    np.testing.assert_allclose(score, best["val"], rtol=1e-8, atol=1e-13)
+    np.testing.assert_allclose(geo.trace(net), ck["trace"][hist.index(best)], rtol=1e-7, atol=1e-12)
+    return best["step"]
+
+
 def _restore(root, profile, job, val, scales):
     ck = exp.check(root, profile, *job)
     net, sc, hist = single.restore(exp.checkpoint(root, profile, *job))
@@ -99,11 +107,26 @@ def _restore(root, profile, job, val, scales):
         if k in ("asinh", "delta") and exp.baseline(profile, *job[:2]):
             continue
         torch.testing.assert_close(value, sc[k], rtol=1e-10, atol=0.)
-    best = min(hist, key=lambda r: r["val"])
-    score = geo.objective(net, val, sc, 1).item()
-    np.testing.assert_allclose(score, best["val"], rtol=1e-8, atol=1e-13)
-    np.testing.assert_allclose(geo.trace(net), ck["trace"][hist.index(best)], rtol=1e-7, atol=1e-12)
-    return net, sc, hist, best["step"]
+    return net, sc, hist, _verify_selected(net, val, sc, hist, ck)
+
+
+def _score_curves(net, sc, run, best, tests, scan, target, scan_sizes, describe):
+    """Use identical bias splits, per-device metrics and audits for architecture comparisons."""
+    scores, checks, signals = [], [], []
+    for sizes, split, batch, reference in tests:
+        for i, size in enumerate(sizes):
+            pred = ref._predict(net, ref._device(batch, i), sc)
+            scores.append(dict(**run, **describe(size), split=split, best_step=best,
+                               **ref.metrics(reference[i], pred)))
+    for i, size in enumerate(scan_sizes):
+        b = ref._device(scan, i)
+        curve = ref._predict(net, b, sc)
+        signals.append(curve)
+        checks.append(dict(**run, **describe(size), **ref.assess.audit(net, b, curve)))
+        for name, truth, pred in zip(ref.SCANS, np.split(target[i], 3), np.split(curve, 3)):
+            scores.append(dict(**run, **describe(size), split=name, best_step=best,
+                               **ref.metrics(truth, pred)))
+    return scores, checks, signals
 
 
 def _measure(root, profile, jobs):
@@ -118,32 +141,19 @@ def _measure(root, profile, jobs):
         run = dict(model=label(act, case), seed=seed)
         print("Score", *job, flush=True)
         net, sc, hist, best = _restore(root, profile, job, val, scales)
-        scores, checks, signals = [], [], []
-        for sizes, split, batch, reference in tests:
-            for i, size in enumerate(sizes):
-                pred = ref._predict(net, ref._device(batch, i), sc)
-                scores.append(dict(**run, **size_meta(size), split=split, best_step=best,
-                                   **ref.metrics(reference[i], pred)))
-        for i, size in enumerate(SIZES):
-            b = ref._device(scan, i)
-            curve = ref._predict(net, b, sc)
-            signals.append(curve)
-            checks.append(dict(**run, **size_meta(size), **ref.assess.audit(net, b, curve)))
-            for name, truth, pred in zip(ref.SCANS, np.split(target[i], 3), np.split(curve, 3)):
-                scores.append(dict(**run, **size_meta(size), split=name, best_step=best,
-                                   **ref.metrics(truth, pred)))
+        scores, checks, signals = _score_curves(net, sc, run, best, tests, scan, target, SIZES, size_meta)
         results[job] = (np.stack(signals), scores, [dict(**run, **r) for r in hist],
                         checks, dict(**run, **crossings(net)))
     return target, results
 
 
-def _bend_rows(model, seed, target, pred):
+def _bend_rows(model, seed, target, pred, *, sizes=SIZES, describe=size_meta):
     rows = []
-    for size, y, p in zip(SIZES, target, pred):
+    for size, y, p in zip(sizes, target, pred, strict=True):
         actual, estimate = y[67:134], p[67:134]
         b = prev.bend(actual, estimate)
         err = (estimate[:, 6]-actual[:, 6])*1.e6
-        rows.append(dict(model=model, seed=seed, **size_meta(size), **b,
+        rows.append(dict(model=model, seed=seed, **describe(size), **b,
                          end_rmse_uS=np.sqrt(np.mean(err[58:]**2)),
                          delta_rmse_uS=np.sqrt(np.mean(np.diff(err)**2))))
     return rows

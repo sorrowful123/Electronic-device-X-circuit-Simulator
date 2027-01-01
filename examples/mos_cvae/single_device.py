@@ -25,7 +25,9 @@ ARMS = {
 }
 # Coverage-only variants must also be restorable without changing the original study.
 _ARCHITECTURES = {**ARMS, "D_silu": (*ARMS["D"][:-1], "silu"),
-                  "D_selu": (*ARMS["D"][:-1], "selu")}
+                  "D_selu": (*ARMS["D"][:-1], "selu"),
+                  "D_wide": (192, 9, True, "tanh"),
+                  "D_deep": (128, 19, True, "tanh")}
 TASKS = {"I": "ABCDEFGHJ", "II": "ABCDEFGHJ", "III": "ABCDEFGHJ",
          "M": "BDG", "IV": "BDG", "V": "BDG"}
 # The paired observation experiment has its own entry point and report.

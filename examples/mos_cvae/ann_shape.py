@@ -138,6 +138,11 @@ def fit(root, profile, activation, case, seed, device="cpu"):
     if path.exists():
         check(root, profile, activation, case, seed)
         return path
+    return _fit_case(root, path, meta, device)
+
+
+def _fit_case(root, path, meta, device):
+    profile, seed = meta["profile"], meta["seed"]
     tr = geo._read_dataset(training_path(root, profile), geo.TRAIN, points(profile), device)
     val = geo.read(root, profile, "val", device)
     indices = masks = None
