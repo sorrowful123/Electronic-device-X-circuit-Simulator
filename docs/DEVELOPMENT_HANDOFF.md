@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 電導損失與激活函數**
+
+接續 8c5b8bb，程式與測試 0cb439f。[第 29 輪](mos-ann-shape.md) · [五頁圖集](figures/ann-shape/Shape29.pdf) · [SELU 跳變](figures/ann-shape/jumps.png) · [Colab](../examples/mos_cvae/MOS_ANN_Shape.ipynb) · [驗證](DEVELOPMENT_STATUS.md#電導損失與激活函數)。提交和推送只限 compact-ml，共用數學核心、GUI、跨模組介面請先討論。
+
+沿用第 28 輪資料與三份 A 模型，另完成 27 份訓練。新增四組尺寸的全域輸出電導以純線性 A 最好。AC1 混入 25% Asinh，小電導誤差降低 22.9%，低於 −1 µS 的點由 182 降至 1，但全域誤差增加 22.5%。P1 加入相鄰差值，24 個留測尺寸中重現先降後升的從 A 的 1 組升至 7 組，負電導超標增加。SELU-A 三個種子都有電導跳變，保留為研究選項。未更動預設模型。
+
+全專案測試啟動時的 402 項與補測後的 46 項相關測試均通過。驗證本機 CPU 筆記本小規模執行及續跑、封存重算與數值偏導。未跑 Colab GPU、真實量測、電路收斂及所有激活函數與損失的交叉組合。無其他已知變更或阻塞。下一步可固定 Tanh，先測更小的 Asinh 比例，再以配對批次控制差值項，檢查負值、電荷與轉折的取捨。
+
+## 先前的固定訓練預算混合取樣
+
 **2027-01-01 · compact-ml · 固定訓練預算的混合取樣**
 
 從 28db9bb 接續。取樣和對照 5c9dd7f，相鄰訓練線檢查 ce94766。[第二十八輪](mos-ann-mixed.md) · [1.8 V 轉折](figures/ann-mixed/turn.png) · [相鄰訓練線](figures/ann-mixed/neighbors.png) · [六頁圖集](figures/ann-mixed/Mixed28.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Mixed.ipynb) · [驗證](DEVELOPMENT_STATUS.md#固定訓練預算的混合取樣)。提交與推送限 compact-ml，動到共用數學核心、GUI 或跨模組介面須先討論。

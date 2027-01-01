@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 電導損失與激活函數
+
+**2027-01-01 · compact-ml**　[第 29 輪、方法與重跑命令](mos-ann-shape.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#電導損失與激活函數)。程式 0cb439f，PyTorch 2.8 CPU 雙精度。三個種子、十組設定。比較五種電導損失配比、配對與差值項、直接替換 SELU。新四組的全偏壓電導 RMSE 為 A 3.73、AC1 4.56、P1 4.23、SELU-A 15.09 µS。高閘壓轉折仍不穩定。保留既有預設。
+
+`python3 -B -W error -m unittest discover -v` 在啟動時收集 402 項。另補兩項測試後執行 `python -B -W error -m unittest tests.test_mos_ann_shape tests.test_mos_ann_mixed tests.test_mos_ann_geometry tests.test_mos_single_device tests.test_mos_ann_coverage tests.test_mos_ann_coverage_silu tests.test_mos_log_slope -v`，收集 46 項。兩次皆無失敗或跳過，覆蓋範圍重疊。另完成雙工作程序 AC2 × Tanh／SELU 小規模訓練、單工作程序重載、本機筆記本 smoke 與續跑。重算 2,970 條掃描指標，針對 990 組模型與尺寸核對五點差分與 AD，Tanh 最大電流偏導誤差低於 3.74 × 10⁻¹³ S，SELU 達 8.48 µS。檢查[第一層激活輸入零點](figures/ann-shape/jumps.csv)及[守恆](figures/ann-shape/checks.csv)。封存檔解壓離線重算六份 CSV 及所有掃描陣列一致。未在 Colab GPU、真實製程或電路中驗證。
+
 ### 固定訓練預算的混合取樣
 
 **2027-01-01 · compact-ml**　[第二十八輪與重跑命令](mos-ann-mixed.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定訓練預算的混合取樣)。程式 5c9dd7f、ce94766。PyTorch 2.8 CPU 雙精度。沿用第 27 輪六份純 ANN 權重並從頭訓練六份混合取樣模型。每尺寸 4,096 點、6,144 次更新、三個種子、兩種汲端電導權重，Mono 維持 25。原 16 組和新 4 組留測尺寸在權重 25 時，1.8 V 掃描電導 RMSE 分別下降 16.5% 和 17.5%，兩種取樣都只有 1/20 組重現先降後升。[相鄰訓練線](figures/ann-mixed/neighbors.png)也低估轉折，原 16 組全偏壓的負電導超標點從 677 增至 711。
