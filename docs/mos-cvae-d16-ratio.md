@@ -109,3 +109,52 @@ python -B -m examples.mos_cvae.d16_ratio --root /tmp/mos-ratio --profile pilot -
 - 續訓沿用相同目錄。完整權重存在時可加 `--evaluate-only`。產物位於 `pilot/report`，`pilot/s17` 等目錄有各組訓練歷程與 `new.npz`、`previous.npz`。檔內 `columns` 對應各電性欄，`v` 為 G、D、B、S 實際端電壓。相同 `uid` 在不同資料種子下代表不同元件。
 - [總誤差](figures/cvae-d16-ratio/pooled.csv) · [各條掃描峰值正規化](figures/cvae-d16-ratio/scores.csv) · [各條掃描絕對誤差](figures/cvae-d16-ratio/bias.csv) · [0.7 V 局部偏導](figures/cvae-d16-ratio/local.csv) · [元件變異](figures/cvae-d16-ratio/variation.csv) · [先驗抽樣](figures/cvae-d16-ratio/prior.csv) · [反相器](figures/cvae-d16-ratio/dc.csv) · [數值檢查](figures/cvae-d16-ratio/checks.csv) · [損失曲線](figures/cvae-d16-ratio/loss.png)。
 - 電路檢查沿用本地 Bench，沒有修改共用求解器。先驗抽樣只檢查負電導。所有結果來自合成資料，尚未證實真實製程分布、老化、雜訊、暫態或跨電路收斂。
+
+## 潛在向量原點與標稱元件
+
+2027-01-01 補測。沿用原版 D16 E0 Tanh 60（`long`）的既有權重。對 [V1.1 資料產生器](../examples/mos_cvae/data.py) 的八種設計，將 reference 與遷移率的隨機擾動都設為零。比較兩種查詢方式，第一種直接給 Decoder 四維零向量，第二種用該設計的標稱電流與已知條件編碼，固定後驗均值掃描。Encoder 沿用原實驗的單點觀測，$|V_{GS}|=1.5$ V、$|V_{DS}|=1.8$ V、$V_{SB}=0$ V。
+
+| 查詢方式 | $I_D$ (µA) | $g_m$ (µS) | $g_{ds}$ (µS) | 電荷 | 電容 | 負輸出電導 |
+|---|---:|---:|---:|---:|---:|---:|
+| 零向量 | 102.71 | 102.35 | 140.61 | 15.12% | 15.94% | 105 / 2400 |
+| 標稱觀測的後驗均值 | 27.52 | 52.22 | 89.38 | 1.88% | 8.67% | 83 / 2400 |
+
+每個種子共 800 個偏壓點，溫度 300.15 K。前三欄為 RMSE，電荷與電容為相對二範數誤差，各取三個種子的中位數。末欄合計三個種子中 $g_{ds} < -10$ pS 的點數，同一組 V1.1 參考點重複用於各種子。這個對照僅反映原版在標稱元件的表現。加入標稱監督後的精度和對製程變異的影響仍待驗證。
+
+使用上節的 pilot 權重，在倉庫根目錄執行下列 Python。若沿用封存檔，將 `root` 指向解壓後的 `pilot` 目錄。
+
+```python
+from pathlib import Path
+import numpy as np
+import torch
+from examples.mos_cvae import data, train, evaluate, d16_ratio
+from examples.mos_cvae.d16_ratio_report import metrics
+
+torch.set_num_threads(1)
+root = Path("/tmp/mos-ratio/pilot")
+x = np.linspace(0, 3.3, 25)
+grid = [(g, d, .5, data.T0) for d in (.05, .7, 1.8) for g in x]
+grid += [(2.5, d, .5, data.T0) for d in x]
+
+def nominal(points):
+    rows = []
+    for g, (kind, w, length) in enumerate(data.DESIGNS):
+        base = data.MOS(kind)
+        card = data.card(g, base.reference, base.mu0)
+        rows.append(dict(group=g, c=data.conditions(g), **data.labels(card, np.array(points))))
+    return {k: np.stack([r[k] for r in rows]) for k in rows[0]}
+
+obs, raw = nominal(data.OBS), nominal(grid)
+query = train.inputs(raw, "cpu")
+ref = evaluate.components(raw["y"], raw["j"])
+assert ref.shape == (8, 100, 25) and (ref[..., 6] >= -1e-11).all()
+for seed in d16_ratio.SEEDS:
+    net, sc = d16_ratio.load(root / f"s{seed}", d16_ratio.preset("pilot", seed), "long")
+    b = train.inputs(obs, "cpu", sc)
+    with torch.no_grad():
+        mu = net.encode(b["x"], b["c"])[0]
+    for label, z in (("zero", torch.zeros_like(mu)), ("mu", mu)):
+        pred = evaluate.predict(net, query, z)
+        row = next(r for r in metrics(raw["c"][:, 0], ref, pred) if r["polarity"] == "both")
+        print(seed, label, row)
+```

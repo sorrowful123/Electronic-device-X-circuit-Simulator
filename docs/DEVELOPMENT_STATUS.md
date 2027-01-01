@@ -19,6 +19,10 @@
 
 ## 緊湊模型與神經網路
 
+### CVAE 的標稱元件
+
+**2027-01-01 · compact-ml**　[原點對照與重跑方法](mos-cvae-d16-ratio.md#潛在向量原點與標稱元件)使用第二十一輪原版權重、三個種子，每個種子 8 種設計各 100 點。直接令 $\mathbf z=\mathbf 0$ 和取標稱觀測的後驗均值，電流 RMSE 中位數分別為 102.71 與 27.52 µA。分開載入 N、P 權重和使用原實驗成對載入流程得到相同結果。[標稱訓練提案](decisions/scientific/SDR-0003-variation.md#cvae-的標稱元件) 尚未實作。
+
 ### Golden Sample 的量測假設
 
 **2026-12-31 · compact-ml**　[SDR-0003](decisions/scientific/SDR-0003-variation.md#golden-sample-的共享製程參數) 已確認同一份 Golden Sample 的 I–V、C–V 分開量測且共享製程參數。樣本間差異用於研究製程變異，平均僅用於萃取代表性緊湊模型參數。量產代表性與平均步驟仍待確認。僅更新文件，可用 `git diff --check b64b56e HEAD` 檢查格式，未更動第二十一輪的資料產生與訓練流程。
