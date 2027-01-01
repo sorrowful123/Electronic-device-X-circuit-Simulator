@@ -8,6 +8,20 @@ from . import curve_dense as exp, curve_vae as cv, curve_results as cr
 from .train import write_csv
 
 
+def negative_rms(g):
+    """Root of the unscaled Mono term in µS. The denominator counts all samples."""
+    return 1.e6*np.sqrt(np.mean(np.minimum(g, 0.)**2))
+
+
+def training_signs(ann, codes):
+    grid = torch.from_numpy(np.vstack((cv.grid("obs"), cv.grid("extra"))))
+    v = grid.expand(len(codes), -1, -1)
+    z = codes[:, None].expand(-1, len(grid), -1)
+    g = cv.response(ann, v, z)[..., 2].numpy()
+    return dict(train8_count=g.size, train8_negative=int((g < -1.e-11).sum()),
+                train8_negative_rms_uS=negative_rms(g))
+
+
 def metrics(pred, ref):
     if not np.isfinite(pred).all() or not np.isfinite(ref).all():
         raise ArithmeticError("Nonfinite test data")
@@ -17,7 +31,7 @@ def metrics(pred, ref):
     g = pred[..., 2]
     return dict(id_pct=100*rms[0]/peak[0], gm_pct=100*rms[1]/peak[1], gds_uS=1.e6*rms[2],
                 negative=int((g < -1.e-11).sum()), below_minus_1uS=int((g < -1.e-6).sum()),
-                min_uS=1.e6*g.min(), count=g.size)
+                negative_rms_uS=negative_rms(g), min_uS=1.e6*g.min(), count=g.size)
 
 
 def aggregate(rows):
@@ -25,7 +39,7 @@ def aggregate(rows):
     for arm, sweep in dict.fromkeys((r["arm"], r["sweep"]) for r in rows):
         group = [r for r in rows if r["arm"] == arm and r["sweep"] == sweep]
         row = dict(arm=arm, sweep=sweep)
-        for key in ("id_pct", "gm_pct", "gds_uS"):
+        for key in ("id_pct", "gm_pct", "gds_uS", "negative_rms_uS"):
             row[key] = np.median([r[key] for r in group])
         for key in ("negative", "below_minus_1uS", "count"):
             row[key] = sum(r[key] for r in group)
@@ -45,10 +59,7 @@ def evaluate(root, profile, seeds, raw, test):
     small = (test[..., 4] >= 1.e-6) & (test[..., 4] <= 50.e-6)
     signals = {}
     for seed in seeds:
-        path = cv.folder(root, profile)/f"s{seed}"/"model.pt"
-        ck = torch.load(path, weights_only=True, map_location="cpu")
-        if (ck["version"], ck["profile"], ck["seed"]) != (cv.VERSION, profile, seed):
-            raise ValueError("Mismatched VAE checkpoint")
+        ck, (train_codes, _) = exp.gd.frozen_codes(root, profile, seed, raw, "cpu")
         code = cr.identify(ck, raw)[0]
         for arm in exp.ARMS:
             meta = dict(seed=seed, arm=arm)
@@ -69,7 +80,8 @@ def evaluate(root, profile, seeds, raw, test):
                     if small.any():
                         rows.append(dict(**meta, sweep="small", **metrics(pred[small], truth[small])))
                     continue
-                checks.append(dict(**meta, **cr.audit(ann, code), scale_S=state["scale_S"],
+                checks.append(dict(**meta, **cr.audit(ann, code), **training_signs(ann, train_codes),
+                                   scale_S=state["scale_S"],
                                    selected_step=best["step"], variation_r2=cr.scores(pred, ref)["variation_r2"]))
                 signals[seed, arm] = pred
                 for k, points, a, b in zip(cv.SWEEPS, sweeps, np.split(pred, 4, axis=1),

@@ -87,6 +87,7 @@ class DenseTest(unittest.TestCase):
         self.assertEqual(result["negative"], 2)
         self.assertEqual(result["below_minus_1uS"], 1)
         self.assertEqual(result["count"], 4)
+        self.assertAlmostEqual(result["negative_rms_uS"], np.sqrt((4.+.25+1.e-12)/4))
         self.assertAlmostEqual(result["min_uS"], -2.)
         rows = [dict(result, seed=s, arm="base", sweep="probe") for s in (1, 2, 3)]
         rows[1]["gds_uS"] *= 4
@@ -94,5 +95,18 @@ class DenseTest(unittest.TestCase):
         self.assertEqual(stats["count"], 12)
         self.assertEqual(stats["negative"], 6)
         self.assertEqual(stats["gds_uS"], result["gds_uS"])
+        self.assertEqual(stats["negative_rms_uS"], result["negative_rms_uS"])
         with self.assertRaises(ArithmeticError):
             metrics(pred*np.nan, ref)
+
+    def test_training_signs_use_the_eight_lines_and_frozen_codes(self):
+        from examples.mos_cvae.curve_dense_report import training_signs
+        code = torch.tensor([[0., 0., 0.], [2., 0., 0.]], dtype=torch.double)
+
+        def linear(v, z):
+            return (z[..., 0]-1.)*v[..., 1]*1.e-6
+
+        diag = training_signs(linear, code)
+        self.assertEqual(diag["train8_count"], 1296)
+        self.assertEqual(diag["train8_negative"], 648)
+        self.assertAlmostEqual(diag["train8_negative_rms_uS"], np.sqrt(.5))
