@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 固定零向量的標稱元件**
+
+從 13d4497 接續。[第 32 輪](mos-zero-latent.md) · [1.8 V 轉折](figures/zero-latent/nominal.png) · [圖集](figures/zero-latent/Zero32.pdf) · [驗證](DEVELOPMENT_STATUS.md#固定零向量的標稱元件)。僅在 compact-ml 提交和推送。共用數學核心、GUI 或跨模組介面修改前先討論。
+
+凍結第 31 輪固定編碼組的 3 份 VAE 及 12 份電流 ANN。單一尺寸 V1.1 NMOS 的 30 × 5 原始零向量在四條掃描的電流 NRMSE 為 0.216%，輸出電導 RMSE 為 9.14 µS。直接把縮放後輸入填零會偏到訓練範圍角落。64 顆有變異元件仍需逐顆編碼。兩條標稱轉移曲線的編碼能降低電流誤差，但高閘壓轉折仍有偏差。
+
+24 項相關測試通過，核對 AD、基準評分、三頁圖與離線重跑。沒有重訓或改預設。未跑全專案測試、實測資料或電路收斂，無其他已知變更或阻塞。下一步可固定 30 × 5，在同一批偏壓對照原始零和標稱編碼的負電導分布，再決定是否需改局部訓練取樣。
+
+## 先前的小型電流 ANN 的寬深與泛化
+
 **2027-01-01 · compact-ml · 小型電流 ANN 的寬深與泛化**
 
 從 fbfd4ae 接續，程式與測試 78dccab，繪圖 c6e4a67。[第 31 輪](mos-small-ann.md) · [尺寸泛化](figures/small-ann/generalization.png) · [六頁圖集](figures/small-ann/Small31.pdf) · [Colab](../examples/mos_cvae/MOS_Small_ANN.ipynb) · [驗證](DEVELOPMENT_STATUS.md#小型電流-ann-的寬深與泛化)。提交與推送只限 compact-ml。修改共用數學核心、GUI 或跨模組介面前先討論。

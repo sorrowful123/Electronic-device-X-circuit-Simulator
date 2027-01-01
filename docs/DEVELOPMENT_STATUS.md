@@ -19,6 +19,16 @@
 
 ## 緊湊模型與神經網路
 
+### 固定零向量的標稱元件
+
+**2027-01-01 · compact-ml**　[第 32 輪與重跑方法](mos-zero-latent.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定零向量的標稱元件)。三個種子、四種 ANN 架構，固定原始零、縮放後零、生成噪聲零或標稱編碼。30 × 5 原始零在四條掃描、1,024 個隨機偏壓的電導 RMSE 為 9.14、7.37 µS。掃描只一個種子重現 1.8 V 的先降後升，隨機偏壓仍有 14/3,072 點低於 −1 µS。
+
+~~~bash
+python -B -W error -m unittest tests.test_mos_zero_latent tests.test_mos_small_ann tests.test_mos_curve_vae tests.test_mos_curve_gds -v
+~~~
+
+24 項通過，無失敗或跳過。CPU 雙精度逐一核對 12 份原逐顆編碼基準，從曲線重算 144 組標稱誤差。電壓五點差分步距 20 µV，48 組各 39 個偏壓，與自動微分最大差 3.55 × 10⁻¹³ S。離線解壓後重跑，CSV、NPZ 與 PNG 位元一致，另檢視 PDF 三頁。未跑全專案、GPU、量測或電路收斂。
+
 ### 小型電流 ANN 的寬深與泛化
 
 **2027-01-01 · compact-ml**　[第 31 輪與重跑命令](mos-small-ann.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#小型電流-ann-的寬深與泛化) · [Colab](../examples/mos_cvae/MOS_Small_ANN.ipynb)。程式 78dccab、圖表 c6e4a67。以第 20 輪的兩層電流模型比較 30 × 2、60 × 2、30 × 5、60 × 5。30 × 5 在 20 組未見尺寸的四條掃描及隨機偏壓，電導 RMSE 為 13.86、11.60 µS。固定編碼的 64 顆測試元件分別為 9.95、7.92 µS。高閘壓轉折仍不穩定。
