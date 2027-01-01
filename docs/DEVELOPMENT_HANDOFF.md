@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 小型電流 ANN 的寬深與泛化**
+
+從 fbfd4ae 接續，程式與測試 78dccab，繪圖 c6e4a67。[第 31 輪](mos-small-ann.md) · [尺寸泛化](figures/small-ann/generalization.png) · [六頁圖集](figures/small-ann/Small31.pdf) · [Colab](../examples/mos_cvae/MOS_Small_ANN.ipynb) · [驗證](DEVELOPMENT_STATUS.md#小型電流-ann-的寬深與泛化)。提交與推送只限 compact-ml。修改共用數學核心、GUI 或跨模組介面前先討論。
+
+本輪起點是第 20 輪的 30 → 30 Tanh 電流 ANN。三個種子均重現當時的八條曲線、mS 初始化、電導監督係數 25 的最佳權重與全程 Loss。另做四輸入純 ANN 的 W、L 內插。加深至 30 × 5，20 組未見尺寸的四條掃描電導 RMSE 從 33.89 降至 13.86 µS，固定 VAE 編碼的 64 顆未見元件從 51.41 降至 9.95 µS。60 × 5 在已見尺寸更準，未見尺寸退步，固定編碼組另有兩個種子明顯失準。
+
+三個種子共 24 份 ANN，33 項相關測試通過。核對偏導、4,464 條曲線、離線重算與本機 CPU 筆記本 smoke 及重跑。未跑全專案測試、Colab GPU、量測資料或電路收斂。此組僅有電流，沒有端電荷輸出。未改預設，沒有其他已知變更或阻塞。後續建議保留 30 × 5 作為電導比較基準，並以 60 × 2 比對高閘壓轉折。兩者分別在整體電導與局部形狀有優勢，還需新資料驗證。
+
+## 先前的寬深網路與低比例 Asinh
+
 **2027-01-01 · compact-ml · 寬深網路與低比例 Asinh**
 
 從 1b0ca69 接續，程式與測試 9a92304。[第 30 輪](mos-ann-capacity.md) · [六頁圖集](figures/ann-capacity/Capacity30.pdf) · [分種子電荷](figures/ann-capacity/charge.png) · [Colab](../examples/mos_cvae/MOS_ANN_Capacity.ipynb) · [驗證](DEVELOPMENT_STATUS.md#寬深網路與低比例-asinh)。僅在 compact-ml 提交及推送。共用數學核心、GUI 或跨模組介面修改請先討論。

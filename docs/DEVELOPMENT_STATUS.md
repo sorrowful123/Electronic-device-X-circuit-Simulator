@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 小型電流 ANN 的寬深與泛化
+
+**2027-01-01 · compact-ml**　[第 31 輪與重跑命令](mos-small-ann.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#小型電流-ann-的寬深與泛化) · [Colab](../examples/mos_cvae/MOS_Small_ANN.ipynb)。程式 78dccab、圖表 c6e4a67。以第 20 輪的兩層電流模型比較 30 × 2、60 × 2、30 × 5、60 × 5。30 × 5 在 20 組未見尺寸的四條掃描及隨機偏壓，電導 RMSE 為 13.86、11.60 µS。固定編碼的 64 顆測試元件分別為 9.95、7.92 µS。高閘壓轉折仍不穩定。
+
+`python -B -W error -m unittest tests.test_mos_small_ann tests.test_mos_curve_vae tests.test_mos_curve_gds tests.test_mos_curve_dense tests.test_mos_curve_joint -v` 通過 33 項，無跳過。比對第 20 輪三份原模型權重和訓練紀錄，重算 4,464 條掃描。各模型抽 39 點以五點差分核對自動微分，最大差異小於 3.31 × 10⁻¹³ S。封存後離線重算六份 CSV 與掃描陣列一致。驗證本機 CPU 筆記本 smoke 和重跑，另核對互動圖 4,512 組選擇。尚未驗證全專案、Colab GPU、實測或電路收斂。
+
 ### 寬深網路與低比例 Asinh
 
 **2027-01-01 · compact-ml**　[第 30 輪與重跑命令](mos-ann-capacity.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#寬深網路與低比例-asinh) · [Colab](../examples/mos_cvae/MOS_ANN_Capacity.ipynb)。程式 9a92304。三個種子、十二組設定，比較 128 × 9、192 × 9、128 × 19 的 Tanh 殘差純 ANN。全新四個尺寸的 P1 全域電導 RMSE 依序為 4.59、5.17、5.08 µS，單點含偏導計時為各架構 P1 和 F5 六份權重的中位數 3.25、4.10、5.45 ms。加大網路出現部分種子的基體電荷失準。F4 的典型誤差與 F6 的小電導精度值得保留，轉折仍有偏差。未更動預設。
