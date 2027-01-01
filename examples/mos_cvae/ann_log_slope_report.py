@@ -145,7 +145,8 @@ def plot(dest, direct_only=False):
 
     def page(title, note, arms, rows=2, cols=2):
         fig, axes = plt.subplots(rows, cols, squeeze=False, figsize=(13.2, 4.65+rows*1.95))
-        fig.subplots_adjust(left=.083, bottom=.125, top=.71, right=.965, hspace=.64, wspace=.21)
+        fig.subplots_adjust(left=.083, bottom=.125, top=.66 if rows == 1 else .71,
+                            right=.965, hspace=.64, wspace=.21)
         fig.text(.052, .934, "MOSFET    /    ANN    24      •      OUTPUT  CONDUCTANCE", size=11,
                  weight="bold", color=colors["B"])
         fig.text(.95, .934, "V1.1    /    NMOS     10 × 0.55 µm", ha="right", size=10, color=sub)
@@ -169,7 +170,8 @@ def plot(dest, direct_only=False):
         sel = (x >= lo-1e-10) & (x <= hi+1e-10)
         ax.grid(color="#dfe8ec", lw=.8)
         ax.set_axisbelow(True)
-        ax.axhline(0, lw=.9, c=sub)
+        if sweep != "strong" or lo == 0.:
+            ax.axhline(0, lw=.9, c=sub)
         if sweep != "strong":
             ax.axvline(1.375 if gate else .7, c="#718a9f", ls=":", lw=1.15)
         for k in ("ref", *arms):
