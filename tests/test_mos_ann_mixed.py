@@ -124,3 +124,17 @@ class MixedTests(unittest.TestCase):
         med = [r for r in bends if r["seed"] == "median"]
         self.assertEqual(len(med), 4*len(report.SIZES))
         self.assertAlmostEqual(med[0]["fall_uS"], 5.)
+
+    def test_adjacent_training_lines_use_only_added_rows(self):
+        from examples.mos_cvae import ann_mixed_neighbors as local
+        x = mix.training_points("pilot")
+        for drain in local.DRAINS:
+            indices = local.indices("pilot", drain)
+            self.assertEqual(len(indices), 64)
+            self.assertTrue((indices >= 3072).all())
+            self.assertTrue((x[indices, 1] == drain).all())
+            self.assertTrue((x[indices, 2] == 0.).all())
+            self.assertTrue((np.diff(x[indices, 0]) > 0.).all())
+            self.assertEqual((x[indices, 0] >= 2.4).sum(), 17)
+        with self.assertRaises(ValueError):
+            local.indices("pilot", 1.8)

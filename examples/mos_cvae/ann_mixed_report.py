@@ -189,4 +189,6 @@ def evaluate(root, profile, seeds, workers=1):
                         **{f"{m}_w{w}_s{s}": v for (m, w, s), v in scans.items()})
     from .ann_mixed_plots import plot
     plot(folder, profile, medians, tables, seeds)
+    from . import ann_mixed_neighbors
+    ann_mixed_neighbors.evaluate(root, profile, seeds, folder)
     return folder
