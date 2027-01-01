@@ -175,23 +175,26 @@ def fit(root, profile, weight, seed, device="cpu"):
     return _fit_dataset(path, metadata(profile, weight, seed), tr, val)
 
 
-def _fit_dataset(path, meta, tr, val):
+def _fit_dataset(path, meta, tr, val, *, indices=None, extra_scales=None, train_step=None):
     profile, seed, weight = meta["profile"], meta["seed"], meta["gds_weight"]
     device = tr["v"].device
     sc = scales(tr)
+    if extra_scales is not None:
+        sc.update(extra_scales)
     steps, period = coverage.PROFILES[profile][-2:]
-    net = single.build("D", "M", seed).to(device)
+    net = single.build(meta["arm"], "M", seed).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=.002)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00002)
     rows = torch.arange(len(TRAIN), device=device)[:, None]
-    batches = torch.from_numpy(order(profile, seed)).to(device)
+    batches = torch.from_numpy(order(profile, seed) if indices is None else indices).to(device)
     history, snapshots = [], []
     best, running = math.inf, 0.
     for step, idx in enumerate(batches, 1):
         b = {k: tr[k][rows, idx] for k in ("v", "temp", "y", "j")}
         b["c"] = tr["c"]
         opt.zero_grad(set_to_none=True)
-        loss = objective(net, b, sc, weight, training=True)
+        loss = (objective(net, b, sc, weight, training=True) if train_step is None
+                else train_step(net, b, sc, step-1))
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 5., error_if_nonfinite=True)
         opt.step()
@@ -210,7 +213,8 @@ def _fit_dataset(path, meta, tr, val):
                 best = score
                 state = {k: p.detach().cpu().clone() for k, p in net.state_dict().items()}
             if step % (period*8) == 0 or step == steps:
-                print(f"w={weight} seed={seed} step={step} val={score:.6g}", flush=True)
+                run = path.stem if train_step else f"w={weight} seed={seed}"
+                print(run, f"step={step} val={score:.6g}", flush=True)
     train.save(path, dict(**meta, state=state, scales=sc, history=history, trace=torch.stack(snapshots)))
     return path
 

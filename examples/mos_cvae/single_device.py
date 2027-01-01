@@ -24,7 +24,8 @@ ARMS = {
     "J": (256, 3, False, "sigmoid"),  # B's *initial function*, then optimize as sigmoid.
 }
 # Coverage-only variants must also be restorable without changing the original study.
-_ARCHITECTURES = {**ARMS, "D_silu": (*ARMS["D"][:-1], "silu")}
+_ARCHITECTURES = {**ARMS, "D_silu": (*ARMS["D"][:-1], "silu"),
+                  "D_selu": (*ARMS["D"][:-1], "selu")}
 TASKS = {"I": "ABCDEFGHJ", "II": "ABCDEFGHJ", "III": "ABCDEFGHJ",
          "M": "BDG", "IV": "BDG", "V": "BDG"}
 # The paired observation experiment has its own entry point and report.
@@ -119,12 +120,17 @@ class _SiLU(model.Decoder):
         return nn.functional.silu(u)
 
 
+class _SELU(model.Decoder):
+    def _activate(self, k, u):
+        return nn.functional.selu(u)
+
+
 class Experiment(nn.Module):
     def __init__(self, arm, task):
         super().__init__()
         self.task = task
         width, depth, skip, act = _ARCHITECTURES[arm]
-        decoder = {"sigmoid": _Sigmoid, "silu": _SiLU}.get(act, model.Decoder)
+        decoder = {"sigmoid": _Sigmoid, "silu": _SiLU, "selu": _SELU}.get(act, model.Decoder)
         self.decoder = decoder((width,)*depth, 1, residual=skip, latent=4)
         self.encoder = model.encoder_layers(7, (32, 32), 4) if task == "V" else None
         if act == "siren":
