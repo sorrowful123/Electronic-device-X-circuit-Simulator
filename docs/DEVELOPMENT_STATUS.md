@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 純 ANN 的寬度與長度插值
+
+**2027-01-01 · compact-ml**　[第二十七輪與重跑命令](mos-ann-geometry.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#純-ann-的寬度與長度插值)。程式 059c400，PyTorch 2.8 CPU 雙精度。使用 9 組訓練尺寸，另保留 16 組測試，分開輸入寬度和長度。四端電導歸一化、Mono 25 均保留。汲端電導權重從 1 提至 25，48 個未見尺寸與種子配對的電導 RMSE 均改善，電容矩陣相對二範數誤差均上升。固定汲壓 1.8 V、基板偏壓 0 V，閘壓 2.90、3.20、3.30 V 三點的中位數曲線先降後升者只有 2 和 1 組，V1.1 為 16 組。
+
+`python -B -W error -m unittest tests.test_mos_ann_geometry tests.test_mos_single_device tests.test_mos_ann_coverage tests.test_mos_ann_coverage_silu tests.test_mos_log_slope -v` 通過 30 項，無失敗或跳過。另跑雙工作程序 smoke 和三種子 pilot。逐一重載六份最佳權重核對驗證損失。150 組模型與尺寸各取 32 點，四端五點差分與 AD 最大差異在 2.74 × 10⁻¹³ S、7.33 × 10⁻²⁴ F 以內。[守恆核對](figures/ann-geometry/checks.csv) · [訓練紀錄](figures/ann-geometry/history.csv)。筆記本在本機 CPU 以 smoke 執行及續跑，離線解壓重算七份 CSV 一致。未跑全專案測試、Colab GPU、外插、實測或電路收斂。
+
 ### 聯合訓練與輸出電導轉折
 
 **2027-01-01 · compact-ml**　[第二十六輪與重跑命令](mos-curve-joint.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#聯合訓練與輸出電導轉折)。程式 235c57e，PyTorch 2.8 CPU 雙精度。以 30 × 2 電流 ANN 兼任條件式解碼器，聯合訓練兩組各三個種子。固定汲壓 1.8 V 掃描，無 Mono 的電導 RMSE 中位數從 17.89 降到 14.71 µS，有 Mono 從 15.47 降到 15.09 µS。兩組均未穩定重現 2.90 至 3.20 V 的下降，其他偏壓仍有負電導。

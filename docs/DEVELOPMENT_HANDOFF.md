@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 純 ANN 的寬度與長度插值**
+
+從 08ce7e8 接續，訓練、評估與測試 059c400。[第二十七輪](mos-ann-geometry.md) · [1.8 V 轉折](figures/ann-geometry/turn.png) · [尺寸誤差](figures/ann-geometry/errors.png) · [五頁圖集](figures/ann-geometry/Geometry27.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Geometry.ipynb) · [驗證](DEVELOPMENT_STATUS.md#純-ann-的寬度與長度插值)。提交與推送限 compact-ml，動到共用數學核心、GUI 或跨模組介面須先討論。
+
+第 22 輪純 ANN 加入實際變動的 W 和 L。固定 V1.1 標稱 NMOS、300.15 K，9 個尺寸訓練，16 個尺寸留測。三個配對種子、兩個汲端電導權重，共六次訓練。權重由 1 改為 25 後，未見尺寸 gds RMSE 從 6.68 降至 4.38 µS，電流和電容矩陣誤差上升。兩組逐點中位數曲線都低估全部 16 個尺寸的高閘壓電導降幅。未改預設模型。
+
+30 項相關測試通過，已核對 AD、守恆、筆記本小規模執行與續跑，以及離線封存重算。未跑全專案測試、Colab GPU、尺寸外插、真實製程與電路收斂。無其他已知變更或阻塞。原區域每個尺寸只抽到一個鄰近偏壓，後續可在相同網路、點數與步數下比較均勻抽樣和局部配對抽樣，用新的測試尺寸和偏壓判讀效果。
+
+## 先前的聯合訓練與輸出電導轉折
+
 **2027-01-01 · compact-ml · 聯合訓練與輸出電導轉折**
 
 從 305b5d7 接續，模型與測試 235c57e。[第二十六輪](mos-curve-joint.md) · [1.8 V 疊圖](figures/curve-joint/gds18.png) · [五頁圖集](figures/curve-joint/Joint26.pdf) · [逐次轉折](figures/curve-joint/turns.csv) · [Colab](../examples/mos_cvae/MOS_Curve_Joint.ipynb) · [驗證](DEVELOPMENT_STATUS.md#聯合訓練與輸出電導轉折)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
