@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 寬深網路與低比例 Asinh
+
+**2027-01-01 · compact-ml**　[第 30 輪與重跑命令](mos-ann-capacity.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#寬深網路與低比例-asinh) · [Colab](../examples/mos_cvae/MOS_ANN_Capacity.ipynb)。程式 9a92304。三個種子、十二組設定，比較 128 × 9、192 × 9、128 × 19 的 Tanh 殘差純 ANN。全新四個尺寸的 P1 全域電導 RMSE 依序為 4.59、5.17、5.08 µS，單點含偏導計時為各架構 P1 和 F5 六份權重的中位數 3.25、4.10、5.45 ms。加大網路出現部分種子的基體電荷失準。F4 的典型誤差與 F6 的小電導精度值得保留，轉折仍有偏差。未更動預設。
+
+執行 `python3 -B -W error -m unittest discover -v` 通過 411 項，新增電荷報表後執行 `python3 -B -W error -m unittest tests.test_mos_ann_capacity tests.test_mos_ann_shape -v` 通過 16 項，範圍重疊。重現上一輪 864 筆評分、198 筆數值檢查和 576 筆訓練紀錄。重算 3,996 條掃描與 1,332 組模型及尺寸的[偏導與守恆檢查](figures/ann-capacity/checks.csv)。另核對本機 CPU 筆記本 smoke、重跑沿用權重與雙工作程序只評估 F5。封存解壓後以 CPU 離線重算 36 份權重，七份非計時 CSV 完全一致，所有掃描陣列逐值相同。未實測部署、Colab GPU、實際量測或電路收斂。
+
 ### 電導損失與激活函數
 
 **2027-01-01 · compact-ml**　[第 29 輪、方法與重跑命令](mos-ann-shape.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#電導損失與激活函數)。程式 0cb439f，PyTorch 2.8 CPU 雙精度。三個種子、十組設定。比較五種電導損失配比、配對與差值項、直接替換 SELU。新四組的全偏壓電導 RMSE 為 A 3.73、AC1 4.56、P1 4.23、SELU-A 15.09 µS。高閘壓轉折仍不穩定。保留既有預設。

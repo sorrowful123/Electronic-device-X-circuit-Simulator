@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 寬深網路與低比例 Asinh**
+
+從 1b0ca69 接續，程式與測試 9a92304。[第 30 輪](mos-ann-capacity.md) · [六頁圖集](figures/ann-capacity/Capacity30.pdf) · [分種子電荷](figures/ann-capacity/charge.png) · [Colab](../examples/mos_cvae/MOS_ANN_Capacity.ipynb) · [驗證](DEVELOPMENT_STATUS.md#寬深網路與低比例-asinh)。僅在 compact-ml 提交及推送。共用數學核心、GUI 或跨模組介面修改請先討論。
+
+V1.1 標稱 NMOS 純 ANN。重載第 29 輪六份權重，另訓練 30 份。128 × 9 的 F4（1% Asinh 加相鄰差值）在四組新尺寸的全域與 1.8 V 掃描誤差為 4.47、4.79 µS。F6 的小電導誤差最低。28 組未見尺寸的轉折方向吻合數為 B-P1 8、B-F4 5、W-P1 9。192 × 9 和 128 × 19 各在 P1、F5 做配對，12 份大網路中 6 份的基體電荷接近零。固定訓練排程下沒有充足證據更換預設。
+
+全專案 411 項與相關 16 項測試通過，核對 3,996 條掃描、本機 CPU 筆記本執行及續跑。尚未驗證 Colab GPU、實測資料、尺寸外插或實際電路。無其他已知變更或阻塞。建議保留原架構的 P1、F4、F6 對照，若繼續研究容量，固定批次後分開測試初始學習率和殘差分支縮放，追蹤基體電荷進入 Softplus 前的數值。
+
+## 先前的電導損失與激活函數
+
 **2027-01-01 · compact-ml · 電導損失與激活函數**
 
 接續 8c5b8bb，程式與測試 0cb439f。[第 29 輪](mos-ann-shape.md) · [五頁圖集](figures/ann-shape/Shape29.pdf) · [SELU 跳變](figures/ann-shape/jumps.png) · [Colab](../examples/mos_cvae/MOS_ANN_Shape.ipynb) · [驗證](DEVELOPMENT_STATUS.md#電導損失與激活函數)。提交和推送只限 compact-ml，共用數學核心、GUI、跨模組介面請先討論。
