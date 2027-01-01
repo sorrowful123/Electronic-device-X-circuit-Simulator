@@ -55,7 +55,7 @@ def _transfer(n, task, seeds, signals):
     if task == "device":
         count = len(signals["device_ref"])
         title = "固定 VAE 編碼，改變電流 ANN 的寬度與深度"
-        note = "每顆測試元件以兩條轉移曲線取得固定編碼。上排先平均元件再取種子中位數，下排只看同一顆。"
+        note = "上排先平均元件再取種子中位數，下排只看同一顆。逐點中位數可能掩蓋單次失準，請對照分種子誤差。"
         examples = [(None, f"{count} 顆測試元件平均"), (0, "測試元件 0")]
     else:
         title = "純 ANN    /    加寬、加深能否保留轉折？"
@@ -84,8 +84,8 @@ def _electrical(n, seeds, signals):
 
 
 def _generalization(n, tasks, out):
-    fig, axes = page(n, "相同偏壓測試    /    泛化誤差", "在各組內合併所有點計算 RMSE，再取種子中位數。右欄為電流 RMSE 除以 V1.1 絕對峰值。",
-                     "左欄單位為 µS，右欄為百分比。四條掃描與獨立隨機偏壓分開評估。", False)
+    fig, axes = page(n, "未見偏壓測試    /    泛化誤差", "在各組內合併所有點計算 RMSE，再取種子中位數。右欄為電流 RMSE 除以 V1.1 絕對峰值。",
+                     "縱軸使用對數尺度。尺寸類別為純 ANN，固定 z 為另一組有觀測資料的測試元件。", False)
     scores = {(r["group"], r["sweep"], r["arm"]): r for r in out["summary"]}
     for row, split in enumerate(("probe", "random")):
         for col, field in enumerate(("gds_uS", "id_pct")):
@@ -97,7 +97,9 @@ def _generalization(n, tasks, out):
                 labels["device"] = "固定 z"
             x = np.arange(len(labels))
             for j, k in enumerate(exp.ARMS):
-                a.bar(x+(j-1.5)*.2, [scores[g, split, k][field] for g in labels], width=.185, color=COLORS[k])
+                a.scatter(x+(j-1.5)*.18, [scores[g, split, k][field] for g in labels],
+                          s=36, marker="os^D"[j], color=COLORS[k])
+            a.set_yscale("log")
             a.set_xticks(x, labels.values())
             a.set_title(("四條掃描" if row == 0 else "隨機偏壓")+"    /    "+("gds  (µS)" if col == 0 else "ID  (%)"),
                         fontsize=11, loc="left", pad=8)
