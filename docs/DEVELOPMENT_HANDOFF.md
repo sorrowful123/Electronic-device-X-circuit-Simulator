@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 聯合訓練與輸出電導轉折**
+
+從 305b5d7 接續，模型與測試 235c57e。[第二十六輪](mos-curve-joint.md) · [1.8 V 疊圖](figures/curve-joint/gds18.png) · [五頁圖集](figures/curve-joint/Joint26.pdf) · [逐次轉折](figures/curve-joint/turns.csv) · [Colab](../examples/mos_cvae/MOS_Curve_Joint.ipynb) · [驗證](DEVELOPMENT_STATUS.md#聯合訓練與輸出電導轉折)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。
+
+兩條轉移曲線編碼後直接用 30 × 2 電流 ANN 解碼。六次聯合訓練與上輪密集組使用相同的 4,744 點和電流網路初始值。四條掃描的電導 RMSE 中位數，無 Mono 從 24.46 降至 22.46 µS，有 Mono 從 24.58 降至 21.84 µS。固定汲壓 1.8 V，閘壓 2.90 到 3.20 V 的 V1.1 下降 39.09 µS，兩組各僅種子 22 淨下降，幅度都太小。保留原版作對照，未改預設模型。下一步可同點數、同步數對照均勻隨機點與部分相鄰汲壓點對，用新抽樣的元件及偏壓檢查轉折與負電導。
+
+相關 33 項通過。筆記本已在本機 CPU 小規模執行與續跑，解壓離線重算六份 CSV 一致。未跑全專案測試、Colab GPU、先驗生成、實測與電路收斂。無其他已知變更或阻塞。
+
+## 先前的曲線 VAE 密集取樣
+
 **2027-01-01 · compact-ml · 曲線 VAE 的密集取樣與 Mono Loss**
 
 從 6f4a29c 接續，訓練與比較 3044feb，負電導診斷 d212ab1。[第二十五輪](mos-curve-dense.md) · [五頁圖集](figures/curve-dense/Curve25.pdf) · [逐次誤差](figures/curve-dense/scores.csv) · [Colab](../examples/mos_cvae/MOS_Curve_Dense.ipynb) · [驗證](DEVELOPMENT_STATUS.md#曲線-vae-的密集取樣與-mono-loss)。提交與推送限本分支，修改共用數學核心、GUI 或跨模組介面前須先討論。

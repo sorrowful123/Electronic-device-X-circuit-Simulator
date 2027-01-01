@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 聯合訓練與輸出電導轉折
+
+**2027-01-01 · compact-ml**　[第二十六輪與重跑命令](mos-curve-joint.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#聯合訓練與輸出電導轉折)。程式 235c57e，PyTorch 2.8 CPU 雙精度。以 30 × 2 電流 ANN 兼任條件式解碼器，聯合訓練兩組各三個種子。固定汲壓 1.8 V 掃描，無 Mono 的電導 RMSE 中位數從 17.89 降到 14.71 µS，有 Mono 從 15.47 降到 15.09 µS。兩組均未穩定重現 2.90 至 3.20 V 的下降，其他偏壓仍有負電導。
+
+`python -B -W error -m unittest tests.test_mos_curve_joint tests.test_mos_curve_dense tests.test_mos_curve_gds tests.test_mos_curve_vae tests.test_mos_cvae -v` 通過 33 項，無失敗或跳過。比對第 25 輪 84 筆評分與資料，重載六份新權重核對驗證損失。對六個新模型的 64 顆元件逐一檢查 1.8 V 掃描的 67 點，固定編碼、汲壓步長 20 µV 時五點差分與 AD 最大差異 4.05 × 10⁻¹³ S 以內。筆記本以本機 CPU 小規模執行及續跑，離線重算 ZIP 六份 CSV 一致。未跑全專案測試、Colab GPU、實測、先驗生成或電路收斂。
+
 ### 曲線 VAE 的密集取樣與 Mono Loss
 
 **2027-01-01 · compact-ml**　[第二十五輪與重跑命令](mos-curve-dense.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#兩條曲線編碼後的密集偏壓與單調性)。程式 3044feb、d212ab1，PyTorch 2.8 CPU 雙精度。八條訓練曲線每顆另加 4,096 個隨機偏壓，四組三種子共 12 個 ANN。合用密集取樣及 25 倍單調性懲罰，四條測試掃描的輸出電導 RMSE 從 51.41 降至 24.58 µS，隨機測試從 31.89 降至 20.52 µS，負電導未消除。
