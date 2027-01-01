@@ -103,11 +103,15 @@ def generate(root, profile, workers=1):
     return raw
 
 
+def curve_encoder():
+    return nn.Sequential(nn.Linear(162, 256), nn.Tanh(), nn.Linear(256, 128),
+                         nn.Tanh(), nn.Linear(128, 64), nn.Tanh(), nn.Linear(64, 6))
+
+
 class VAE(nn.Module):
     def __init__(self):
         super().__init__()
-        self.encoder = nn.Sequential(nn.Linear(162, 256), nn.Tanh(), nn.Linear(256, 128),
-                                     nn.Tanh(), nn.Linear(128, 64), nn.Tanh(), nn.Linear(64, 6))
+        self.encoder = curve_encoder()
         self.decode = nn.Sequential(nn.Linear(3, 64), nn.Tanh(), nn.Linear(64, 128),
                                     nn.Tanh(), nn.Linear(128, 256), nn.Tanh(), nn.Linear(256, 162))
 
@@ -155,10 +159,10 @@ def response(net, v, z):
     return torch.cat((i.detach().unsqueeze(-1), g), -1)
 
 
-def optimize(net, objective, stage, history, smoke):
+def optimize(net, objective, stage, history, smoke, *, groups=None):
     is_vae = stage == "vae"
     steps, period = (4, 2) if smoke else ((2000, 20) if is_vae else (20000, 200))
-    opt = torch.optim.Adam(net.parameters(), lr=.001 if is_vae else .005)
+    opt = torch.optim.Adam(net.parameters() if groups is None else groups, lr=.001 if is_vae else .005)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00002)
     total = torch.zeros((), dtype=torch.float64, device=next(net.parameters()).device)
     best = math.inf

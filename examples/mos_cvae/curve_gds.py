@@ -60,11 +60,12 @@ def labels(root, profile, raw, workers=1):
     return result
 
 
-def objective(net, v, z, target, slope, scale, training, *, mono=0.):
+def objective(net, v, z, target, slope, scale, training, *, mono=0., joint=False):
     # The outer validation loop uses no_grad, but its voltage derivative is still needed.
     with torch.enable_grad():
         v = v.detach().requires_grad_(True)
-        y = net.log_g(v, z.detach())
+        # z is independent of the query voltage. Joint training needs dgds/dz.
+        y = net.log_g(v, z if joint else z.detach())
         current = v[..., 1]*10.**y
         grad, = torch.autograd.grad(current.sum(), v, create_graph=training)
     base = cv.ann_loss(y if training else y.detach(), target)
