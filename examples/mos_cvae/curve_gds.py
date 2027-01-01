@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from threadpoolctl import threadpool_limits
 
-from . import curve_vae as cv, data
+from . import curve_vae as cv, data, model
 from .train import save, write_csv
 
 WEIGHT = 25.
@@ -60,7 +60,7 @@ def labels(root, profile, raw, workers=1):
     return result
 
 
-def objective(net, v, z, target, slope, scale, training):
+def objective(net, v, z, target, slope, scale, training, *, mono=0.):
     # The outer validation loop uses no_grad, but its voltage derivative is still needed.
     with torch.enable_grad():
         v = v.detach().requires_grad_(True)
@@ -68,7 +68,10 @@ def objective(net, v, z, target, slope, scale, training):
         current = v[..., 1]*10.**y
         grad, = torch.autograd.grad(current.sum(), v, create_graph=training)
     base = cv.ann_loss(y if training else y.detach(), target)
-    return base + WEIGHT*((grad[..., 1]-slope)/scale).square().mean()
+    loss = base + WEIGHT*((grad[..., 1]-slope)/scale).square().mean()
+    if mono:
+        loss = loss + mono*model.monotonicity(grad[..., 1], scale)
+    return loss
 
 
 def initial(seed, device, shifted):
@@ -81,15 +84,12 @@ def initial(seed, device, shifted):
     return ann
 
 
-def fit(root, profile, seed, raw, slopes, device="cpu", *, shifted=False):
+def frozen_codes(root, profile, seed, raw, device):
     baseline = cv.folder(root, profile)/f"s{seed}"/"model.pt"
     ck = torch.load(baseline, weights_only=True, map_location="cpu")
     if ((ck["profile"], ck["version"], ck["seed"]) != (profile, cv.VERSION, seed)
             or "gds_weight" in ck):
         raise ValueError("Expected the matching current-only baseline")
-    variant = (SHIFT if shifted else RUN) if slopes is not None else (CONTROL if shifted else "gds0")
-    dest = cv.folder(Path(root)/variant, profile)/f"s{seed}"
-    dest.mkdir(parents=True, exist_ok=True)
     splits = ("train", "val")
     net = cv.VAE().double().to(device)
     net.load_state_dict(ck["vae"])
@@ -99,6 +99,15 @@ def fit(root, profile, seed, raw, slopes, device="cpu", *, shifted=False):
             x = torch.from_numpy(raw[split+"_obs"]).to(device).log10()
             mu = net.encode((x-ck["center"].to(device))/ck["scale"].to(device))[0]
             codes.append((mu-ck["lo"].to(device))/ck["span"].to(device))
+    return ck, codes
+
+
+def fit(root, profile, seed, raw, slopes, device="cpu", *, shifted=False):
+    ck, codes = frozen_codes(root, profile, seed, raw, device)
+    variant = (SHIFT if shifted else RUN) if slopes is not None else (CONTROL if shifted else "gds0")
+    dest = cv.folder(Path(root)/variant, profile)/f"s{seed}"
+    dest.mkdir(parents=True, exist_ok=True)
+    splits = ("train", "val")
     history, models, scales = [], {}, {}
     for arm in cv.ARMS:
         ann = initial(seed+10000, device, shifted)
