@@ -1,5 +1,6 @@
 """Evaluate frozen nominal decoders. All saved raw signals use SI units."""
 import argparse
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -61,9 +62,11 @@ def audit(net, batch, pred):
     return out
 
 
-def evaluate(root, profile, seeds=exp.SEEDS):
+def evaluate(root, profile, seeds=exp.SEEDS, activation="tanh"):
     torch.set_num_threads(1)
-    folder = exp.directory(root, profile)/"report"
+    if activation not in exp.DECODERS:
+        raise ValueError(activation)
+    folder = exp.directory(root, profile)/("report" if activation == "tanh" else "silu-report")
     folder.mkdir(exist_ok=True, parents=True)
     holdout = {s: exp.read(root, profile, s) for s in ("test", "plane", "sweeps")}
     rows, checks, history, local, diagnostics = [], [], [], [], []
@@ -71,7 +74,7 @@ def evaluate(root, profile, seeds=exp.SEEDS):
     for arm in exp.ARMS:
         train = exp.read(root, profile, arm)
         for seed in fields["seeds"]:
-            path = exp.checkpoint(root, profile, arm, seed)
+            path, _ = exp.check_run(root, profile, arm, seed, activation)
             net, sc, log = single.restore(path)
             meta = dict(arm=arm, seed=seed)
             history.extend({**meta, **h} for h in log)
@@ -106,9 +109,35 @@ def evaluate(root, profile, seeds=exp.SEEDS):
     return folder
 
 
+def compare(root, profile, seeds=exp.SEEDS):
+    """Pair independent test metrics, the 0.7 V sweep and its 1.375 V probe."""
+    seeds = tuple(dict.fromkeys(seeds))
+    if not seeds:
+        raise ValueError("Specify at least one seed")
+    dest = exp.directory(root, profile)/"comparison"
+    dest.mkdir(exist_ok=True, parents=True)
+    pairs = {(a, str(s)): dict(arm=a, seed=s) for a in exp.ARMS for s in seeds}
+    for act in exp.DECODERS:
+        folder = evaluate(root, profile, seeds, act)
+        for file in ("metrics", "detail", "local"):
+            with (folder/f"{file}.csv").open(encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    pair = pairs[r.pop("arm"), r.pop("seed")]
+                    split = r.pop("split", None)
+                    if split not in (None, "test", "mid"):
+                        continue
+                    prefix = "mid_" if split == "mid" else ("local_" if file == "local" else "")
+                    pair.update({f"{act}_{prefix}{k}": v for k, v in r.items()})
+    write_csv(dest/"paired.csv", list(pairs.values()))
+    return dest
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--profile", choices=exp.PROFILES, default="pilot")
     parser.add_argument("--seeds", type=int, nargs="+", default=exp.SEEDS)
-    print(evaluate(**vars(parser.parse_args())))
+    parser.add_argument("--compare", action="store_true")
+    options = vars(parser.parse_args())
+    run = compare if options.pop("compare") else evaluate
+    print(run(**options))

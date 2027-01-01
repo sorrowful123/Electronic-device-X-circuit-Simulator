@@ -23,6 +23,8 @@ ARMS = {
     "H": (128, 9, True, "sigmoid"),
     "J": (256, 3, False, "sigmoid"),  # B's *initial function*, then optimize as sigmoid.
 }
+# Coverage-only variants must also be restorable without changing the original study.
+_ARCHITECTURES = {**ARMS, "D_silu": (*ARMS["D"][:-1], "silu")}
 TASKS = {"I": "ABCDEFGHJ", "II": "ABCDEFGHJ", "III": "ABCDEFGHJ",
          "M": "BDG", "IV": "BDG", "V": "BDG"}
 # The paired observation experiment has its own entry point and report.
@@ -112,12 +114,17 @@ class _Sigmoid(model.Decoder):
         return u.sigmoid()
 
 
+class _SiLU(model.Decoder):
+    def _activate(self, k, u):
+        return nn.functional.silu(u)
+
+
 class Experiment(nn.Module):
     def __init__(self, arm, task):
         super().__init__()
         self.task = task
-        width, depth, skip, act = ARMS[arm]
-        decoder = _Sigmoid if act == "sigmoid" else model.Decoder
+        width, depth, skip, act = _ARCHITECTURES[arm]
+        decoder = {"sigmoid": _Sigmoid, "silu": _SiLU}.get(act, model.Decoder)
         self.decoder = decoder((width,)*depth, 1, residual=skip, latent=4)
         self.encoder = model.encoder_layers(7, (32, 32), 4) if task == "V" else None
         if act == "siren":
@@ -138,7 +145,7 @@ def build(arm, task, seed):
         wide.bias.copy_(first.bias)
         net.encoder[0] = wide
         return net
-    if task not in TASKS or arm not in ARMS:
+    if task not in TASKS or arm not in _ARCHITECTURES:
         raise ValueError("Unknown experiment")
     if arm == "J":
         return equivalent_sigmoid(build("B", task, seed)).train()
@@ -151,7 +158,7 @@ def build(arm, task, seed):
             if isinstance(layer, nn.Linear):
                 nn.init.xavier_uniform_(layer.weight, generator=rng)
                 nn.init.zeros_(layer.bias)
-        if ARMS[arm][-1] == "siren":
+        if _ARCHITECTURES[arm][-1] == "siren":
             for k, layer in enumerate(net.decoder.layers[:-1]):
                 n = layer.in_features
                 half = 1/n if k == 0 else math.sqrt(6/n)

@@ -11,6 +11,7 @@ from . import data, single_device as single, train
 
 VERSION = "coverage01"
 ARMS = ("sparse", "random", "grid", "sobol")
+DECODERS = {"tanh": "D", "silu": "D_silu"}
 SEEDS = (21, 22, 23)
 # Cube edge, validation, independent volume test, plane edge, sweep, steps, log period.
 PROFILES = {"smoke": (4, 16, 32, 5, 13, 6, 3),
@@ -75,27 +76,38 @@ def prepare(root, profile):
             raise ValueError(f"Incompatible nominal data at {path}")
 
 
-def checkpoint(root, profile, arm, seed):
-    return directory(root, profile)/f"{arm}-{seed}.pt"
+def checkpoint(root, profile, arm, seed, activation="tanh"):
+    if activation not in DECODERS:
+        raise ValueError(activation)
+    prefix = "" if activation == "tanh" else f"{activation}-"
+    return directory(root, profile)/f"{prefix}{arm}-{seed}.pt"
 
 
-def fit(root, profile, arm, seed, device="cpu"):
+def check_run(root, profile, arm, seed, activation):
+    """Validate identity before reusing weights or including them in a comparison."""
     if arm not in ARMS:
         raise ValueError(arm)
-    steps, period = PROFILES[profile][-2:]
-    path = checkpoint(root, profile, arm, seed)
+    path = checkpoint(root, profile, arm, seed, activation)
     meta = dict(version=single.VERSION, experiment=VERSION, profile=profile,
-                arm="D", task="M", sampling=arm, seed=seed)
+                arm=DECODERS[activation], task="M", sampling=arm, seed=seed)
     if path.exists():
         saved = torch.load(path, map_location="cpu", weights_only=True)
-        if any(saved[k] != v for k, v in meta.items()) or saved["history"][-1]["step"] != steps:
+        if (any(saved.get(k) != v for k, v in meta.items())
+                or saved["history"][-1]["step"] != PROFILES[profile][-2]):
             raise ValueError(f"Unexpected checkpoint at {path}")
+    return path, meta
+
+
+def fit(root, profile, arm, seed, device="cpu", activation="tanh"):
+    path, meta = check_run(root, profile, arm, seed, activation)
+    if path.exists():
         return path
+    steps, period = PROFILES[profile][-2:]
     # Identical loss denominators across arms. No validation/test statistics.
     scales = single.scales(read(root, profile, "sparse", device))
     tr = read(root, profile, arm, device)
     val = read(root, profile, "val", device)
-    net = single.build("D", "M", seed).to(device)
+    net = single.build(meta["arm"], "M", seed).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=.002)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00002)
     history, running, best = [], 0., np.inf
@@ -129,12 +141,13 @@ def _job(args):
     return fit(*args)
 
 
-def run(root, profile="pilot", seeds=SEEDS, workers=1, device="cpu"):
+def run(root, profile="pilot", seeds=SEEDS, workers=1, device="cpu", activation="tanh"):
     if workers < 1 or (device != "cpu" and workers != 1):
         raise ValueError("Use positive workers, one on GPU")
     torch.set_num_threads(1)
     prepare(root, profile)
-    jobs = [(root, profile, arm, seed, device) for seed in dict.fromkeys(seeds) for arm in ARMS]
+    jobs = [(root, profile, arm, seed, device, activation)
+            for seed in dict.fromkeys(seeds) for arm in ARMS]
     if workers == 1:
         for job in jobs:
             _job(job)
@@ -150,4 +163,5 @@ if __name__ == "__main__":
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--activation", choices=DECODERS, default="tanh")
     run(**vars(parser.parse_args()))
