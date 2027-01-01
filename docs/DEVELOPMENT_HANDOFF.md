@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-01 · compact-ml · 單顆 NMOS 的 Tanh 與 SiLU 配對**
+
+從 e803e32 接續，程式與測試 985a68b。[第二十三輪](mos-ann-coverage-silu.md) · [六頁圖集](figures/ann-coverage-silu/ANN-Tanh-SiLU.pdf) · [配對資料](figures/ann-coverage-silu/paired.csv) · [Colab](../examples/mos_cvae/MOS_ANN_Coverage_SiLU.ipynb) · [驗證](DEVELOPMENT_STATUS.md#單顆元件的隱藏層比較)。提交和推送限本分支，共用數學核心、GUI 或跨模組介面修改前須先討論。
+
+沿用第二十二輪的 12 個 Tanh 網路，另訓練 12 個 SiLU 網路。僅替換九個隱藏層的激活函數，保留 25 倍單調性懲罰。SiLU 在 48 點組改善整體擬合，在密集隨機組的輸出電導 RMSE 卻從 5.34 增至 7.00 µS。密集隨機種子 22 的局部輸出電導仍為負。保留 Tanh 基準，未改預設模型。後續可在相同點數和更新預算下比較小電導區相鄰汲壓取樣，另抽獨立測試集。
+
+全專案 364 項及含新增圖表檢查的相關 19 項測試通過，兩次有重疊。筆記本已在本機 CPU 小規模執行及續跑，ZIP 保存兩種權重、資料與重跑程式，離線重算可重現統計表。未測 Colab GPU、多元件泛化、實際量測或電路收斂。無其他已知變更或阻塞。
+
+## 先前的偏壓覆蓋實驗
+
 **2027-01-01 · compact-ml · 單顆標稱 NMOS 的擬合能力**
 
 從 519a56c 接續，程式與測試 dea600a。[第二十二輪](mos-ann-coverage.md) · [六頁圖集](figures/ann-coverage/ANN-Coverage.pdf) · [Colab](../examples/mos_cvae/MOS_ANN_Coverage.ipynb) · [驗證紀錄](DEVELOPMENT_STATUS.md#單顆標稱元件的偏壓覆蓋)。提交與推送限本分支，共用數學核心、GUI 或跨模組介面修改前須先討論。

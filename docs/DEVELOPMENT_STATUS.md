@@ -19,6 +19,12 @@
 
 ## 緊湊模型與神經網路
 
+### 單顆元件的隱藏層比較
+
+**2027-01-01 · compact-ml**　[第二十三輪與重跑命令](mos-ann-coverage-silu.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定偏壓覆蓋下的激活函數)。程式 985a68b。PyTorch 2.8 CPU 雙精度，四種偏壓取樣、三個種子。比較 12 個第二十二輪 Tanh 基準與 12 個新訓練的 SiLU 網路。三個密集組合計九對，SiLU 有七對在小電導區降低 RMSE，僅一對改善整體跨導。密集組在 0.7 V 掃描線低於 −1 µS 的次數從 67 降至 20，三維測試集則從 156 增至 173。
+
+`python -B -W error -m unittest discover -v` 通過 364 項，包含本輪三項。增補圖表配對檢查後，`python -B -W error -m unittest tests.test_mos_ann_coverage_silu tests.test_mos_ann_coverage tests.test_mos_single_device -v` 通過 19 項，本輪四項亦單獨重跑通過。均無失敗或跳過。核對八份資料、三組初始化及 24 份權重，重新計算的五份 Tanh CSV 與前輪一致。SiLU 端點偏導對五點差分最大絕對差低於 9.73 × 10⁻¹⁴ S 與 1.80 × 10⁻²⁴ F。[數值檢查](figures/ann-coverage-silu/checks.csv) · [逐次配對](figures/ann-coverage-silu/paired.csv)。筆記本採本機快取原始碼，CPU 小規模執行、續跑與封存通過。從交付 ZIP 重算評估與圖表，全部 CSV 一致。未測雲端 GPU、實測資料或電路收斂。
+
 ### 單顆標稱元件的偏壓覆蓋
 
 **2027-01-01 · compact-ml**　[第二十二輪、方法與重跑命令](mos-ann-coverage.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#單顆標稱元件的偏壓覆蓋)。程式 dea600a，PyTorch 2.8 CPU 雙精度。固定 V1.1 NMOS 的尺寸與溫度，12 個網路每次各訓練 6,144 步。48 與 4,096 個隨機訓練點的測試輸出電導 RMSE 中位數為 11.56 與 5.34 µS。密集網格的顯著負電導次數較少。密集隨機種子 22 在 VGS = 1.375 V、VDS = 0.7 V、VSB = 0.5 V 的輸出電導為 −2.89 µS，V1.1 為 +9.04 µS。Sobol 種子 21 的四端電荷誤差達 73.05%，保留該結果。
