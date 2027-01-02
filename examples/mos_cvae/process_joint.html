@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 35 輪 ｜ Encoder 與 ANN 聯合訓練</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.55 system-ui,sans-serif;margin:auto;padding:2.6vw 3vw;color:#162f48;max-width:1510px;background:#f4f7fa}
+h1{font-size:clamp(21px,3vw,32px);margin:8px 0}
+b{color:#007c83;letter-spacing:.03em}
+p{margin:4px 0 15px;color:#496783}
+header,section,footer{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header,article,footer{background:white;border:1px solid #dce6ed;padding:16px;border-radius:12px}
+label{display:flex;align-items:center;gap:8px}
+select{font:inherit;padding:5px;border:1px solid #bccfdb;border-radius:6px;color:#162f48;background:#fff}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:10px 0 18px}
+article{padding:14px 10px}
+section{margin-top:18px;gap:24px;font-weight:600}
+h2{font-size:16px;margin:0 5px}
+svg{width:100%;cursor:crosshair;display:block}
+td,th{padding:5px 3px;border-top:1px solid #e5ecf1;text-align:right;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}
+table{width:100%;font-size:14px;border-collapse:collapse}
+footer{margin:12px 0}
+input{accent-color:#007c83}
+#point{flex:1;min-width:140px}
+output{font-variant-numeric:tabular-nums;min-width:125px}
+@media(max-width:940px){main{grid-template-columns:1fr}article{max-width:590px;width:100%;margin:auto}}
+</style>
+<b>MOSFET　/　V1.1　 ·　 35</b>
+<h1>省去曲線重建 Decoder，電性有什麼變化？</h1>
+<p>使用相同的測試元件和偏壓。可選取個別元件，點擊曲線或拖曳滑桿，對照各組的預測與參考值。</p>
+<header>
+<label>電性<select id="field"><option value="2">gds (µS)</option><option value="1">gm (mS)</option><option value="0">ID (mA)</option></select></label>
+<label>掃描<select id="sweep"><option value="1">VDS = 1.8 V</option><option value="0">VDS = 0.7 V</option><option value="2">VGS = 1.5 V</option><option value="3">VGS = 2.8 V</option></select></label>
+<label>測試元件<select id="device"><option value="-1">64 顆平均</option></select></label>
+<label>種子<select id="seed"><option value="0">逐點中位數</option><option>21</option><option>22</option><option>23</option></select></label>
+<label><input type="checkbox" id="zoom" checked>放大 2.5 至 3.3 V</label>
+</header>
+<section><span>━　V1.1 參考</span><span style="color:#bc580f">┄　兩階段 VAE + ANN</span><span style="color:#007c83">━　聯合訓練 Encoder + ANN</span></section>
+<footer><output id="volts" for="point"></output><input id="point" type="range" aria-label="掃描電壓" min="50" max="66" value="58"></footer>
+<main></main>
+<p>三組共用前幾項製程偏差，同一序號在不同組有額外的製程變異。平均曲線先對元件取平均，再依設定選種子或取中位數。表中差值為預測減 V1.1，單位與所選電性相同。</p>
+<p>標稱 NMOS　W 10 µm　L 0.55 µm　300.15 K　VSB 0 V　／　合成測試資料　／　顯示值經四捨五入</p>
+<script type="application/json" id="signals">__SIGNALS__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#signals").textContent);
+const get=id=>document.getElementById(id);
+const labels=["P2　參考電壓殘差、遷移率","P4　再加 W、L","P7　再加氧化層厚度、摻雜、飽和速度"];
+const colors=["#162f48","#bc580f","#007c83"], names=["V1.1","兩階段","聯合"];
+for(let i=0;i<64;i++) get("device").add(new Option("第 "+(i+1)+" 顆",i));
+const main=document.querySelector("main");
+const point=get("point");
+let values, start, end, xLabel, field;
+const fmt=v=>Math.abs(v)>0 && Math.abs(v)<.001?v.toExponential(2):v.toFixed(field===2?2:4);
+function update(){
+  const sweep=+get("sweep").value, device=+get("device").value, seed=+get("seed").value;
+  field=+get("field").value;
+  xLabel=sweep<2?"VGS":"VDS";
+  start=get("zoom").checked?50:0;
+  end=66;
+  point.min=start;
+  const read=key=>Array.from({length:end-start+1},(_,k)=>{
+    const pos=sweep*67+start+k, rows=data[key];
+    const v=device<0?rows.reduce((s,r)=>s+r[pos][field],0)/rows.length:rows[device][pos][field];
+    return v*(field===2?1e6:1e3);
+  });
+  function line(key){
+    if(seed) return read(key+seed);
+    const lines=[21,22,23].map(s=>read(key+s));
+    return lines[0].map((_,i)=>lines.map(r=>r[i]).sort((a,b)=>a-b)[1]);
+  }
+  values=["P2","P4","P7"].map(g=>[read(g+"_ref"),line(g+"_two_"),line(g+"_joint_")]);
+  draw();
+}
+function draw(){
+  const p=+point.value, raw=values.flat(2);
+  const low=Math.min(...raw),high=Math.max(...raw),span=Math.max(1e-16,high-low);
+  const x=i=>60+(i-start)*316/(end-start), y=v=>223-191*(v-low)/span;
+  get("volts").value=xLabel+" = "+(p*.05).toFixed(2)+" V";
+  main.innerHTML=values.map((lines,j)=>{
+    let svg="";
+    for(let k=0;k<=4;k++){
+      const i=start+(end-start)*k/4,v=low+span*k/4;
+      svg+='<path d="M60 '+y(v)+'H376 M'+x(i)+' 32V223" stroke="#dce6ed"/>';
+      svg+='<text x="53" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toPrecision(3))+'</text>';
+      svg+='<text x="'+x(i)+'" y="243" text-anchor="middle">'+(i*.05).toFixed(2)+'</text>';
+    }
+    svg+='<text x="60" y="17">'+get("field").selectedOptions[0].text+'</text>';
+    svg+='<text x="218" y="264" text-anchor="middle">'+xLabel+' (V)</text>';
+    svg+='<path d="M'+x(p)+' 26V228" stroke="#8798ad"/>';
+    let rows="";
+    lines.forEach((line,i)=>{
+      const v=line[p-start],pts=line.map((a,k)=>x(k+start)+","+y(a)).join(" ");
+      svg+='<polyline points="'+pts+'" fill="none" stroke-width="2.5" stroke="'+colors[i]+'" stroke-dasharray="'+(i===1?"6 4":"none")+'"/>';
+      svg+='<circle cx="'+x(p)+'" cy="'+y(v)+'" r="3.5" fill="'+colors[i]+'"/>';
+      rows+='<tr style="color:'+colors[i]+'"><td>'+names[i]+'</td><td>'+fmt(v)+'</td><td>'+(i?fmt(v-lines[0][p-start]):"—")+'</td></tr>';
+    });
+    return '<article><h2>'+labels[j]+'</h2><svg viewBox="0 0 400 280" font-size="12" fill="#496783">'+svg+'</svg><table><tr><th>方法</th><th>讀值</th><th>差值</th></tr>'+rows+'</table></article>';
+  }).join("");
+}
+main.addEventListener("click",e=>{
+  const svg=e.target.closest("svg");
+  if(!svg) return;
+  const box=svg.getBoundingClientRect();
+  point.value=Math.round(start+((e.clientX-box.left)*400/box.width-60)*(end-start)/316);
+  draw();
+});
+document.querySelector("header").addEventListener("change",update);
+point.addEventListener("input",draw);
+update();
+</script>
+</html>
