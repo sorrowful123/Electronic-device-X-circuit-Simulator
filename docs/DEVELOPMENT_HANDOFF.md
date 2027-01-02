@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-02 · compact-ml · 移除獨立重建網路的聯合訓練**
+
+從 cbe576a 接續，實驗程式 f4e465b。[第 35 輪](mos-process-joint.md) · [七頁圖集](figures/process-joint/Direct35.pdf) · [Colab](../examples/mos_cvae/MOS_Process_Joint.ipynb) · [驗證](DEVELOPMENT_STATUS.md#移除獨立重建網路的聯合訓練)。只在 compact-ml 提交和推送。變更共用數學核心、GUI 或跨模組介面前先討論。
+
+依要求省去獨立重建兩條曲線的 Decoder。三維隨機 Encoder 直接連到 30 × 5 電流 ANN。完成 P2、P4、P7 各三個種子的聯合訓練及第 33 輪凍結 Encoder 對照。P7 四條掃描的電導 RMSE 從 17.34 降到 13.53 µS，1.8 V 高閘壓區卻從 13.74 增到 17.25 µS，三個種子中兩個預測錯下降方向。未更改模型預設。
+
+51 項相關測試通過，離線解壓重算結果一致。無其他已知變更或阻塞。權重、完整陣列與大型互動頁不提交，可用上方指令重建。未跑全專案、GPU、實測或電路收斂。下一步可固定 P7 的網路、更新次數與抽樣預算，在轉折區補相鄰汲壓的訓練點，用新的留測掃描檢查平均誤差、變異與負電導。
+
+## 先前的同製程尺寸與編碼軌跡
+
 **2027-01-02 · compact-ml · 同製程的尺寸與編碼軌跡**
 
 從 92f86a1 接續。[第 34 輪](mos-encoder-path.md) · [互動圖](figures/encoder-path/Path34.html) · [圖集](figures/encoder-path/Path34.pdf) · [驗證](DEVELOPMENT_STATUS.md#同製程的尺寸與編碼軌跡)。僅在 compact-ml 提交和推送，修改共用數學核心、GUI 或跨模組介面前先討論。

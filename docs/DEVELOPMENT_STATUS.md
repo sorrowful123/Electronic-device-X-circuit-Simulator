@@ -19,6 +19,17 @@
 
 ## 緊湊模型與神經網路
 
+### 移除獨立重建網路的聯合訓練
+
+**2027-01-02 · compact-ml**　[第 35 輪、重跑指令及量測定義](mos-process-joint.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#移除獨立重建網路的聯合訓練) · [圖集](figures/process-joint/Direct35.pdf)。實驗程式 f4e465b。P2、P4、P7 各三個種子，兩種方法共 18 份電性模型。固定掃描輸出電導 RMSE 由 8.46、13.35、17.34 變為 10.69、12.74、13.53 µS。P7 的元件間電導變異 R² 從 0.835 提高到 0.960，隨機偏壓仍有 492/98,304 點低於 −1 µS。
+
+~~~sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 MPLBACKEND=Agg
+python -B -W error -m unittest tests.test_mos_process_joint tests.test_mos_curve_joint tests.test_mos_process tests.test_mos_encoder_path tests.test_mos_curve_vae tests.test_mos_small_ann tests.test_mos_curve_gds tests.test_mos_zero_latent tests.test_mos_curve_dense -v
+~~~
+
+51 項通過，無失敗或跳過。18 份權重各抽 39 個偏壓，AD 對四階中心差分最大絕對差 2.604 × 10⁻¹³ S。原九組預測與第 33 輪逐值一致。從獨立壓縮包重建 8 份 CSV、7 張 PNG、互動 HTML 和 22 個陣列一致。離線互動頁檢查桌面及手機寬度、108 個讀值與滑桿。Colab 筆記本以固定版本本機原始碼在 CPU 跑過 smoke。未驗證雲端下載、GPU、全專案、實測或電路收斂。
+
 ### 同製程的尺寸與編碼軌跡
 
 **2027-01-02 · compact-ml**　[第 34 輪](mos-encoder-path.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#同製程的尺寸與編碼軌跡)。P7 的 3 個種子、4 條路徑共 2,172 筆，沿用第 33 輪的資料與 VAE。每個尺寸重新編碼兩條轉移曲線。
