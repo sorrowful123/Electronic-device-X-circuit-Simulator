@@ -112,13 +112,20 @@ def _current(hs, hd, k, gamma, delta, uc):
 
 def labels(d, pts):
     """Return ID, gm and gds in SI for a single device at [VGS, VDS] pairs."""
+    return _at_design(d, pts, BASE.width, BASE.length)
+
+
+def _at_design(d, pts, width, length):
+    """Apply the same process shifts to a specified nominal W and L in metres."""
+    if not (0 < width < np.inf and 0 < length < np.inf):
+        raise ValueError("Invalid design geometry")
     d = np.asarray(d, dtype=float)
     if d.shape != (7,) or not (abs(d) <= LIMIT).all() or not (abs(derived(d)) <= LIMIT).all():
         raise ValueError("Process shift out of bounds")
     if not np.isfinite(pts).all() or (pts[:, 1] < 0).any():
         raise ValueError("Expected finite biases with nonnegative VDS")
     cox, psi, gamma, n, ref = (1+derived(d))*[sep.COX, sep.PSI, sep.GAMMA, sep.N, BASE.reference]
-    width, length = BASE.width*(1+d[2]), BASE.length*(1+d[3])
+    width, length = width*(1+d[2]), length*(1+d[3])
     mu, speed = BASE.mu0*(1+d[1]), BASE.speed*(1+d[6])
     voltage = torch.tensor(pts, dtype=torch.float64, requires_grad=True)
     vg, vd = voltage.unbind(1)

@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-02 · compact-ml · 同製程的尺寸與編碼軌跡**
+
+從 92f86a1 接續。[第 34 輪](mos-encoder-path.md) · [互動圖](figures/encoder-path/Path34.html) · [圖集](figures/encoder-path/Path34.pdf) · [驗證](DEVELOPMENT_STATUS.md#同製程的尺寸與編碼軌跡)。僅在 compact-ml 提交和推送，修改共用數學核心、GUI 或跨模組介面前先討論。
+
+凍結第 33 輪 P7 三份 VAE，固定第一顆留測元件七項相對偏差。設計尺寸從 10 × 0.55 到 20 × 1.00 µm，同步走到中點時已累積約 84% 至 87% 的後驗路程。終點電流全部超出訓練範圍。固定 W/L 的小幅對照也有位移。僅調整實驗用 DC 程式以支援設計尺寸，未重訓或修改預設。
+
+33 項測試通過，離線重算兩份 CSV 一致，已檢查互動圖。無其他已知變更或阻塞。未跑全專案、GPU、實測或電路收斂。下一步可在多組製程下比較同尺寸跨製程與同製程跨尺寸的距離，再評估 Encoder 加入已知 W、L 條件的效益。
+
+## 先前的受限製程變異
+
 **2027-01-02 · compact-ml · 受限製程變異與 30 × 5**
 
 從 04a6661 接續，程式及測試 59697f3。[第 33 輪](mos-process.md) · [六頁圖集](figures/process/Variation33.pdf) · [Colab](../examples/mos_cvae/MOS_Process.ipynb) · [驗證](DEVELOPMENT_STATUS.md#受限製程變異)。提交和推送限 compact-ml，修改共用數學核心、GUI 或跨模組介面前先討論。

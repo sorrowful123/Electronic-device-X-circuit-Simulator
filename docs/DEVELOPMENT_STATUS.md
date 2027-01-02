@@ -19,6 +19,17 @@
 
 ## 緊湊模型與神經網路
 
+### 同製程的尺寸與編碼軌跡
+
+**2027-01-02 · compact-ml**　[第 34 輪](mos-encoder-path.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#同製程的尺寸與編碼軌跡)。P7 的 3 個種子、4 條路徑共 2,172 筆，沿用第 33 輪的資料與 VAE。每個尺寸重新編碼兩條轉移曲線。
+
+~~~bash
+python -B -W error -m unittest tests.test_mos_encoder_path tests.test_mos_process tests.test_mos_zero_latent tests.test_mos_small_ann tests.test_mos_curve_vae tests.test_mos_curve_gds -v
+python -B -W error -m examples.mos_cvae.encoder_path --root /tmp/mos33 --out /tmp/mos34
+~~~
+
+CPU 33 項通過，無跳過或失敗。起點電流與留測資料、固定長度時加倍寬度的電流比皆通過相對容差 1e−12。步距減半後三種子的同步總路程相對差皆低於 2.4e−6。離線包獨立重算 paths.csv、summary.csv 逐位元組相同。Chromium 離線檢查 24 組端點、旋轉、重設、縮放、逐步切換及 375 px 版寬。未評估實測資料或跨尺寸預測準確度。
+
 ### 受限製程變異
 
 **2027-01-02 · compact-ml**　[第 33 輪、假設與重跑方法](mos-process.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#受限製程變異) · [Colab](../examples/mos_cvae/MOS_Process.ipynb)。程式 59697f3。三組配對的合成 NMOS，P7 的輸入變動為 −4.775% 至 +4.915%。四條掃描電流 NRMSE 0.321%，電導 RMSE 17.34 µS。隨機偏壓的電導 RMSE 10.59 µS，533/98,304 點低於 −1 µS。
