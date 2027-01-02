@@ -19,6 +19,16 @@
 
 ## 緊湊模型與神經網路
 
+### 受限製程變異
+
+**2027-01-02 · compact-ml**　[第 33 輪、假設與重跑方法](mos-process.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#受限製程變異) · [Colab](../examples/mos_cvae/MOS_Process.ipynb)。程式 59697f3。三組配對的合成 NMOS，P7 的輸入變動為 −4.775% 至 +4.915%。四條掃描電流 NRMSE 0.321%，電導 RMSE 17.34 µS。隨機偏壓的電導 RMSE 10.59 µS，533/98,304 點低於 −1 µS。
+
+~~~bash
+python -B -W error -m unittest tests.test_mos_process tests.test_mos_zero_latent tests.test_mos_small_ann tests.test_mos_curve_vae tests.test_mos_curve_gds -v
+~~~
+
+29 項通過，無失敗或跳過。40 顆舊資料範圍內元件的 10,720 個掃描點與 V1.1 Dual Number 比較，電流與偏導最大絕對差 3.01 × 10⁻¹⁶ A 以內、5.29 × 10⁻¹⁶ S 以內。64 顆 P7 各 7 點五點差分，步距 20 µV，與教師偏導最大差 1.38 × 10⁻¹² S。另核對九份 ANN 各 39 點、63 組掃描及標稱評分、六頁圖集與離線重算。筆記本使用本機固定版本程式碼通過 CPU smoke 及續跑。未跑全專案、Colab GPU、實測或電路收斂。
+
 ### 固定零向量的標稱元件
 
 **2027-01-01 · compact-ml**　[第 32 輪與重跑方法](mos-zero-latent.md) · [SDR-0003](decisions/scientific/SDR-0003-variation.md#固定零向量的標稱元件)。三個種子、四種 ANN 架構，固定原始零、縮放後零、生成噪聲零或標稱編碼。30 × 5 原始零在四條掃描、1,024 個隨機偏壓的電導 RMSE 為 9.14、7.37 µS。掃描只一個種子重現 1.8 V 的先降後升，隨機偏壓仍有 14/3,072 點低於 −1 µS。

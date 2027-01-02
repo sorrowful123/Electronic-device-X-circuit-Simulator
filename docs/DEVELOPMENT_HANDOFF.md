@@ -1,5 +1,15 @@
 # 最新交接
 
+**2027-01-02 · compact-ml · 受限製程變異與 30 × 5**
+
+從 04a6661 接續，程式及測試 59697f3。[第 33 輪](mos-process.md) · [六頁圖集](figures/process/Variation33.pdf) · [Colab](../examples/mos_cvae/MOS_Process.ipynb) · [驗證](DEVELOPMENT_STATUS.md#受限製程變異)。提交和推送限 compact-ml，修改共用數學核心、GUI 或跨模組介面前先討論。
+
+截斷常態以 ±5% 為上限，逐顆固定。P2 為參考電壓殘差、遷移率，P4 加寬度、長度，P7 加厚度、相對摻雜與飽和速度。三種子各自重訓 VAE 和 30 × 5 ANN，64 顆留測元件的四條掃描電導 RMSE 依序 8.46、13.35、17.34 µS。P7 電流的中心化 R² 為 0.965，轉折降幅仍偏小。未改模型預設，只有實驗用 DC 路徑。
+
+29 項測試通過，已驗證離線重跑、本機 CPU 筆記本小規模執行及續跑。沒有其他已知變更或阻塞。未跑全專案、GPU、實測與電路收斂。下一步可固定 P7 與更新預算，比較汲壓 0.7 V 高閘壓區及 1.8 V 轉折區的取樣，另留新元件和偏壓驗證。現有抽樣尺度及物理近似待量測校準。
+
+## 先前的固定零向量與標稱元件
+
 **2027-01-01 · compact-ml · 固定零向量的標稱元件**
 
 從 13d4497 接續。[第 32 輪](mos-zero-latent.md) · [1.8 V 轉折](figures/zero-latent/nominal.png) · [圖集](figures/zero-latent/Zero32.pdf) · [驗證](DEVELOPMENT_STATUS.md#固定零向量的標稱元件)。僅在 compact-ml 提交和推送。共用數學核心、GUI 或跨模組介面修改前先討論。
